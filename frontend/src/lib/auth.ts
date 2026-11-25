@@ -68,6 +68,13 @@ export async function verifyMfa(mfaToken: string, code: string): Promise<LoginRe
   return finishLogin(data);
 }
 
+/** Development only: sign in as a listed user without a password (`/api/dev/login`). */
+export async function devLogin(userId: string): Promise<LoginResult> {
+  const { data, error } = await apiClient.POST("/api/dev/login", { body: { userId } });
+  if (error) throw error;
+  return finishLogin(data);
+}
+
 /** Start impersonating another user. */
 export async function impersonate(userId: string): Promise<void> {
   const original = getUser();

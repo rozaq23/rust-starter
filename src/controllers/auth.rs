@@ -97,7 +97,7 @@ fn access_token(
 }
 
 /// Open a session: access token in the body, refresh token in the cookie.
-async fn start_session(
+pub(crate) async fn start_session(
     ctx: &AppContext,
     user: &users::Model,
     headers: &HeaderMap,
@@ -138,13 +138,13 @@ async fn login(
 ) -> Result<Response> {
     let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
         tracing::debug!(email = params.email, "login attempt with unknown email");
-        return unauthorized("Invalid email or password.");
+        return access::unauthenticated("Email atau kata sandi salah.");
     };
     if !user.verify_password(&params.password) {
-        return unauthorized("Invalid email or password.");
+        return access::unauthenticated("Email atau kata sandi salah.");
     }
     if !user.is_active {
-        return unauthorized("This account has been disabled.");
+        return access::unauthenticated("Akun ini dinonaktifkan.");
     }
     if user.mfa_enabled() {
         let token = mfa_signer(&ctx)?
@@ -168,16 +168,16 @@ async fn mfa_verify(
     Json(params): Json<MfaVerifyParams>,
 ) -> Result<Response> {
     let Ok(claims) = mfa_signer(&ctx)?.validate(&params.mfa_token) else {
-        return unauthorized("The sign-in step expired. Please log in again.");
+        return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     };
     let Ok(user) = users::Model::find_by_pid(&ctx.db, &claims.claims.pid).await else {
-        return unauthorized("The sign-in step expired. Please log in again.");
+        return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     };
     if !user.is_active || !user.mfa_enabled() {
-        return unauthorized("The sign-in step expired. Please log in again.");
+        return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     }
     if !check_mfa_code(&ctx, &user, &params.code).await? {
-        return unauthorized("Invalid verification code.");
+        return access::unauthenticated("Kode verifikasi salah.");
     }
     start_session(&ctx, &user, &headers).await
 }

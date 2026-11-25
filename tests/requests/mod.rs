@@ -7,4 +7,5 @@ pub mod users;
 
 pub mod roles;
 
+mod dev;
 pub mod permissions;

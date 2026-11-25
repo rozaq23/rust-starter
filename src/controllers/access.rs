@@ -19,6 +19,14 @@ pub fn forbidden<T>(message: &str) -> Result<T> {
     ))
 }
 
+/// 401 that keeps its message (`unauthorized()` replaces it with a generic text).
+pub fn unauthenticated<T>(message: &str) -> Result<T> {
+    Err(Error::CustomError(
+        StatusCode::UNAUTHORIZED,
+        ErrorDetail::new("unauthorized", message),
+    ))
+}
+
 fn claim<'a>(claims: &'a UserClaims, name: &str) -> Option<&'a str> {
     claims.claims.get(name).and_then(serde_json::Value::as_str)
 }

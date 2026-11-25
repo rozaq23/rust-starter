@@ -128,6 +128,10 @@ export interface paths {
     delete: Op<Empty, never, Id>;
   }>;
 
+  // ── dev only (src/controllers/dev.rs; absent in production) ──
+  "/api/dev/users": Item<{ get: Op<UserInfo[]> }>;
+  "/api/dev/login": Item<{ post: Op<LoginResponse, { userId: string }> }>;
+
   // ── catalogs (src/controllers/permissions.rs) ──
   "/api/permissions": Item<{ get: Op<PermissionItem[]> }>;
   "/api/features": Item<{ get: Op<Feature[]> }>;

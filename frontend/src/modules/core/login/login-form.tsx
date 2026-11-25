@@ -12,6 +12,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiClientError } from "@/lib/api-error";
 import { login, verifyMfa } from "@/lib/auth";
+import { DevQuickLogin } from "./dev-quick-login";
 import { cn } from "@/lib/utils";
 
 import { greetingNow } from "@/lib/wib-clock";
@@ -71,18 +72,27 @@ export function LoginForm({ layout }: { layout: LoginFormLayout }) {
         setMfaToken(result.mfaToken);
         return;
       }
-      toast.success("Login berhasil!");
-      const rect = submitRef.current?.getBoundingClientRect();
-      setFlood({ x: rect ? rect.left + rect.width / 2 : window.innerWidth / 2, y: rect ? rect.top + rect.height / 2 : window.innerHeight / 2 });
-      window.setTimeout(() => navigate({ to: "/dashboard" }), FLOOD_MS);
+      enter(submitRef.current);
     } catch (error) {
-      const message = error instanceof ApiClientError ? error.userMessage : "Terjadi kesalahan saat login.";
-      toast.error(message);
-      setErrorMessage(message);
-      shake();
+      fail(error);
     } finally {
       setIsLoading(false);
     }
+  }
+
+  /** Signed in: flood the screen from `origin`, then open the dashboard. */
+  function enter(origin: HTMLElement | null) {
+    toast.success("Login berhasil!");
+    const rect = origin?.getBoundingClientRect();
+    setFlood({ x: rect ? rect.left + rect.width / 2 : window.innerWidth / 2, y: rect ? rect.top + rect.height / 2 : window.innerHeight / 2 });
+    window.setTimeout(() => navigate({ to: "/dashboard" }), FLOOD_MS);
+  }
+
+  function fail(error: unknown) {
+    const message = error instanceof ApiClientError ? error.userMessage : "Terjadi kesalahan saat login.";
+    toast.error(message);
+    setErrorMessage(message);
+    shake();
   }
 
   const row = layout === "row";
@@ -196,6 +206,14 @@ export function LoginForm({ layout }: { layout: LoginFormLayout }) {
           </p>
         )}
 
+        {!mfaToken && (
+          <DevQuickLogin
+            className={cn(row && "md:col-span-3")}
+            disabled={isLoading || Boolean(flood)}
+            onDone={enter}
+            onError={fail}
+          />
+        )}
       </form>
 
       {/* Portaled: a backdrop-filter card would otherwise trap this fixed overlay inside itself. */}

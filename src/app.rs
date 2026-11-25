@@ -64,13 +64,19 @@ impl Hooks for App {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
+    fn routes(ctx: &AppContext) -> AppRoutes {
+        let routes = AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::permissions::routes())
             .add_route(controllers::roles::routes())
             .add_route(controllers::users::routes())
             .add_route(controllers::me::routes())
-            .add_route(controllers::auth::routes())
+            .add_route(controllers::auth::routes());
+        // One-click sign-in on the login page: development and test only, never production.
+        if controllers::dev::enabled(&ctx.environment) {
+            routes.add_route(controllers::dev::routes())
+        } else {
+            routes
+        }
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DownloadWorker::build(ctx)).await?;
