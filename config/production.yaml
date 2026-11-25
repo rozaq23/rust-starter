@@ -3,7 +3,7 @@
 # This is the production environment. It differs from development in one
 # deliberate way: anything that is a secret or an address takes no default.
 # `get_env(name="X")` with no `default` fails at startup if `X` is unset, which
-# is what you want — a production app that silently falls back to a development
+# is what you want â€” a production app that silently falls back to a development
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
@@ -87,7 +87,7 @@ mailer:
 
 # Database Configuration
 database:
-  # Database connection URI. Required — there is no safe default for a
+  # Database connection URI. Required â€” there is no safe default for a
   # production database.
   uri: <%= get_env(name="DATABASE_URL") %>
   # When enabled, the sql query will be logged.
@@ -119,4 +119,15 @@ auth:
     # committed to the repository is a secret your users can forge tokens with.
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    expiration: 900 # 15 minutes; renewed with the refresh token (settings.refresh_token_days)
+
+# App settings, typed in src/data/settings.rs (read via Settings::from_context).
+settings:
+  # Shown as the issuer in authenticator apps (2FA).
+  app_name: <%= get_env(name="APP_NAME", default="Starter") %>
+  # Lifetime of a login session (refresh token cookie).
+  refresh_token_days: 30
+  # Lifetime of an impersonation access token.
+  impersonation_minutes: 30
+  # Send the refresh cookie only over HTTPS.
+  secure_cookies: true

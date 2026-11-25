@@ -1,11 +1,20 @@
+use std::collections::BTreeSet;
+
 use async_trait::async_trait;
-use chrono::{offset::Local, Duration};
+use chrono::{offset::Local, Duration, Utc};
 use loco_rs::{auth::jwt, hash, prelude::*};
+use sea_orm::LoaderTrait;
 use serde::{Deserialize, Serialize};
-use serde_json::Map;
+use serde_json::{Map, Value};
+use totp_rs::{Builder, Secret, Totp};
 use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
+use super::{_entities::user_roles, roles};
+
+/// Number of one-time recovery codes issued when 2FA is enabled.
+const RECOVERY_CODE_COUNT: usize = 10;
+const MAX_PAGE_SIZE: u64 = 100;
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
@@ -22,6 +31,64 @@ pub struct RegisterParams {
     pub email: String,
     pub password: String,
     pub name: String,
+}
+
+/// Query of `GET /api/users`. `banned=true` lists deactivated users.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListParams {
+    pub page: Option<u64>,
+    pub page_size: Option<u64>,
+    pub search: Option<String>,
+    pub role_id: Option<i64>,
+    pub banned: Option<bool>,
+}
+
+/// Body of `POST /api/users` (an admin creating an account).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateParams {
+    pub email: String,
+    pub password: String,
+    pub name: Option<String>,
+}
+
+/// What a user may do, resolved from their active roles.
+#[derive(Debug, Default)]
+pub struct Permissions {
+    pub super_admin: bool,
+    keys: BTreeSet<String>,
+}
+
+impl Permissions {
+    #[must_use]
+    pub fn can(&self, key: &str) -> bool {
+        self.super_admin || self.keys.contains(key)
+    }
+
+    /// Every granted key; a super admin is expanded to the whole catalog.
+    #[must_use]
+    pub fn keys(&self) -> Vec<String> {
+        if self.super_admin {
+            roles::PERMISSIONS
+                .iter()
+                .map(|(k, _, _)| (*k).to_string())
+                .collect()
+        } else {
+            self.keys.iter().cloned().collect()
+        }
+    }
+}
+
+fn totp(secret_base32: &str, issuer: &str, account: &str) -> ModelResult<Totp> {
+    let secret = Secret::try_from_base32(secret_base32).map_err(|e| ModelError::Any(e.into()))?;
+    Builder::new()
+        .with_secret(secret)
+        .with_skew(1)
+        .with_issuer(Some(issuer))
+        .with_account_name(account)
+        .build()
+        .map_err(|e| ModelError::Any(e.into()))
 }
 
 #[derive(Debug, Validate, Deserialize)]
@@ -256,9 +323,10 @@ impl Model {
             password: ActiveValue::set(password_hash),
             name: ActiveValue::set(params.name.clone()),
             ..Default::default()
-        }
-        .insert(&txn)
-        .await?;
+        };
+        // Validate here so bad input is a 400 (a failure inside `before_save` surfaces as a 500).
+        user.validate()?;
+        let user = user.insert(&txn).await?;
 
         txn.commit().await?;
 
@@ -271,9 +339,202 @@ impl Model {
     ///
     /// when could not convert user claims to jwt token
     pub fn generate_jwt(&self, secret: &str, expiration: u64) -> ModelResult<String> {
+        self.generate_jwt_with(secret, expiration, Map::new())
+    }
+
+    /// Creates a JWT carrying extra claims (`sid` = session, `imp` = impersonator).
+    ///
+    /// # Errors
+    ///
+    /// when could not convert user claims to jwt token
+    pub fn generate_jwt_with(
+        &self,
+        secret: &str,
+        expiration: u64,
+        claims: Map<String, Value>,
+    ) -> ModelResult<String> {
         jwt::JWT::new(secret)
-            .generate_token(expiration, self.pid.to_string(), Map::new())
+            .generate_token(expiration, self.pid.to_string(), claims)
             .map_err(ModelError::from)
+    }
+
+    /// The name shown in the UI.
+    #[must_use]
+    pub fn shown_name(&self) -> &str {
+        self.display_name.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Roles assigned to this user.
+    ///
+    /// # Errors
+    /// DB query error.
+    pub async fn roles(&self, db: &DatabaseConnection) -> ModelResult<Vec<roles::Model>> {
+        Ok(self
+            .find_related(roles::Entity)
+            .order_by_asc(roles::roles::Column::Id)
+            .all(db)
+            .await?)
+    }
+
+    /// Permissions granted by the user's active roles.
+    ///
+    /// # Errors
+    /// DB query error.
+    pub async fn permissions(&self, db: &DatabaseConnection) -> ModelResult<Permissions> {
+        let mut permissions = Permissions::default();
+        for role in self.roles(db).await?.into_iter().filter(|r| r.is_active) {
+            for key in role.permission_keys() {
+                if key == roles::WILDCARD {
+                    permissions.super_admin = true;
+                } else {
+                    permissions.keys.insert(key);
+                }
+            }
+        }
+        Ok(permissions)
+    }
+
+    /// One page of users with their roles, plus the total matching count.
+    ///
+    /// # Errors
+    /// DB query error.
+    pub async fn list(
+        db: &DatabaseConnection,
+        params: &ListParams,
+    ) -> ModelResult<(Vec<(Self, Vec<roles::Model>)>, u64)> {
+        let mut query = Entity::find().order_by_asc(users::Column::Id);
+        if let Some(search) = params
+            .search
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            query = query.filter(
+                Condition::any()
+                    .add(users::Column::Name.contains(search))
+                    .add(users::Column::DisplayName.contains(search))
+                    .add(users::Column::Email.contains(search)),
+            );
+        }
+        if let Some(banned) = params.banned {
+            query = query.filter(users::Column::IsActive.eq(!banned));
+        }
+        if let Some(role_id) = params.role_id {
+            query = query
+                .inner_join(user_roles::Entity)
+                .filter(user_roles::Column::RoleId.eq(role_id));
+        }
+        let page_size = params.page_size.unwrap_or(20).clamp(1, MAX_PAGE_SIZE);
+        let page = params.page.unwrap_or(1).max(1);
+        let paginator = query.paginate(db, page_size);
+        let total = paginator.num_items().await?;
+        let users = paginator.fetch_page(page - 1).await?;
+        let roles = users.load_many(roles::Entity, db).await?;
+        Ok((users.into_iter().zip(roles).collect(), total))
+    }
+
+    /// `(total, active)` user counts.
+    ///
+    /// # Errors
+    /// DB query error.
+    pub async fn counts(db: &DatabaseConnection) -> ModelResult<(u64, u64)> {
+        let total = Entity::find().count(db).await?;
+        let active = Entity::find()
+            .filter(users::Column::IsActive.eq(true))
+            .count(db)
+            .await?;
+        Ok((total, active))
+    }
+
+    /// An admin creates an account; it gets the default role.
+    ///
+    /// # Errors
+    /// `EntityAlreadyExists` for a taken email, `Validation` for bad input.
+    pub async fn create_by_admin(
+        db: &DatabaseConnection,
+        params: &CreateParams,
+    ) -> ModelResult<Self> {
+        let name = params
+            .name
+            .clone()
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| {
+                params
+                    .email
+                    .split('@')
+                    .next()
+                    .unwrap_or_default()
+                    .to_string()
+            });
+        let user = Self::create_with_password(
+            db,
+            &RegisterParams {
+                email: params.email.clone(),
+                password: params.password.clone(),
+                name,
+            },
+        )
+        .await?;
+        let default_role = roles::Model::find_by_key(db, roles::DEFAULT_ROLE).await?;
+        user.set_roles(db, &[default_role.id]).await?;
+        Ok(user)
+    }
+
+    /// Replace the user's roles.
+    ///
+    /// # Errors
+    /// `EntityNotFound` when a role id does not exist, DB errors.
+    pub async fn set_roles(&self, db: &DatabaseConnection, role_ids: &[i64]) -> ModelResult<()> {
+        let txn = db.begin().await?;
+        let found = roles::Entity::find()
+            .filter(roles::roles::Column::Id.is_in(role_ids.iter().copied()))
+            .count(&txn)
+            .await?;
+        if found != role_ids.iter().collect::<BTreeSet<_>>().len() as u64 {
+            return Err(ModelError::EntityNotFound);
+        }
+        user_roles::Entity::delete_many()
+            .filter(user_roles::Column::UserId.eq(self.id))
+            .exec(&txn)
+            .await?;
+        for role_id in role_ids.iter().collect::<BTreeSet<_>>() {
+            user_roles::ActiveModel {
+                user_id: ActiveValue::set(self.id),
+                role_id: ActiveValue::set(*role_id),
+                ..Default::default()
+            }
+            .insert(&txn)
+            .await?;
+        }
+        txn.commit().await?;
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn mfa_enabled(&self) -> bool {
+        self.mfa_enabled_at.is_some()
+    }
+
+    /// `otpauth://` URI of the (pending or enabled) 2FA secret, for the QR code.
+    ///
+    /// # Errors
+    /// When the user has no 2FA secret.
+    pub fn mfa_otpauth_uri(&self, issuer: &str) -> ModelResult<String> {
+        let secret = self
+            .mfa_secret
+            .as_deref()
+            .ok_or(ModelError::EntityNotFound)?;
+        totp(secret, issuer, &self.email)?
+            .to_url()
+            .map_err(|e| ModelError::Any(e.into()))
+    }
+
+    /// Whether `code` is the current TOTP code of the user's 2FA secret.
+    #[must_use]
+    pub fn verify_totp(&self, issuer: &str, code: &str) -> bool {
+        self.mfa_secret.as_deref().is_some_and(|secret| {
+            totp(secret, issuer, &self.email).is_ok_and(|t| t.check_current(code.trim()).is_some())
+        })
     }
 }
 
@@ -378,5 +639,103 @@ impl ActiveModel {
         self.magic_link_token = ActiveValue::set(None);
         self.magic_link_expiration = ActiveValue::set(None);
         self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// # Errors
+    /// DB error.
+    pub async fn set_active(mut self, db: &DatabaseConnection, active: bool) -> ModelResult<Model> {
+        self.is_active = ActiveValue::set(active);
+        Ok(self.update(db).await?)
+    }
+
+    /// # Errors
+    /// `Validation` for a too-short name, DB error.
+    pub async fn update_profile(
+        mut self,
+        db: &DatabaseConnection,
+        name: String,
+        display_name: Option<String>,
+    ) -> ModelResult<Model> {
+        self.name = ActiveValue::set(name);
+        self.display_name = ActiveValue::set(display_name.filter(|d| !d.trim().is_empty()));
+        self.validate()?;
+        Ok(self.update(db).await?)
+    }
+
+    /// # Errors
+    /// DB error.
+    pub async fn set_avatar_key(
+        mut self,
+        db: &DatabaseConnection,
+        key: Option<String>,
+    ) -> ModelResult<Model> {
+        self.avatar_key = ActiveValue::set(key);
+        Ok(self.update(db).await?)
+    }
+
+    /// Start 2FA enrollment with a fresh secret; 2FA stays off until confirmed.
+    ///
+    /// # Errors
+    /// DB error.
+    pub async fn begin_mfa_enrollment(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        let secret = Secret::from(hash::random_string(32).as_bytes()).to_base32();
+        self.mfa_secret = ActiveValue::set(Some(secret));
+        self.mfa_enabled_at = ActiveValue::set(None);
+        self.mfa_recovery_codes = ActiveValue::set(None);
+        Ok(self.update(db).await?)
+    }
+
+    /// Turn 2FA on; returns the plain recovery codes (shown once, stored hashed).
+    ///
+    /// # Errors
+    /// DB or hashing error.
+    pub async fn enable_mfa(
+        mut self,
+        db: &DatabaseConnection,
+    ) -> ModelResult<(Model, Vec<String>)> {
+        let codes: Vec<String> = (0..RECOVERY_CODE_COUNT)
+            .map(|_| hash::random_string(10).to_lowercase())
+            .collect();
+        let hashed = codes
+            .iter()
+            .map(|c| hash::hash_password(c).map_err(|e| ModelError::Any(e.into())))
+            .collect::<ModelResult<Vec<_>>>()?;
+        self.mfa_enabled_at = ActiveValue::set(Some(Utc::now().into()));
+        self.mfa_recovery_codes = ActiveValue::set(Some(serde_json::json!(hashed)));
+        Ok((self.update(db).await?, codes))
+    }
+
+    /// # Errors
+    /// DB error.
+    pub async fn disable_mfa(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        self.mfa_secret = ActiveValue::set(None);
+        self.mfa_enabled_at = ActiveValue::set(None);
+        self.mfa_recovery_codes = ActiveValue::set(None);
+        Ok(self.update(db).await?)
+    }
+
+    /// Use up a recovery code. `Ok(true)` when it matched (and is now gone).
+    ///
+    /// # Errors
+    /// DB error.
+    pub async fn consume_recovery_code(
+        mut self,
+        db: &DatabaseConnection,
+        code: &str,
+    ) -> ModelResult<bool> {
+        let code = code.trim().to_lowercase();
+        let mut hashes: Vec<String> = self
+            .mfa_recovery_codes
+            .as_ref()
+            .clone()
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default();
+        let Some(pos) = hashes.iter().position(|h| hash::verify_password(&code, h)) else {
+            return Ok(false);
+        };
+        hashes.remove(pos);
+        self.mfa_recovery_codes = ActiveValue::set(Some(serde_json::json!(hashes)));
+        self.update(db).await?;
+        Ok(true)
     }
 }

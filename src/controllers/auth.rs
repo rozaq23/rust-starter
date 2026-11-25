@@ -1,273 +1,437 @@
+//! Sign-in for the admin SPA.
+//!
+//! A login opens a *session*: a short-lived JWT access token (`auth.jwt.expiration`)
+//! returned in the body, plus a long-lived, single-use refresh token in an httpOnly
+//! cookie scoped to `/api/auth`. The SPA keeps the access token in memory and calls
+//! `refresh-token` to get a new one (the cookie rotates each time).
+
+use axum::http::HeaderMap;
+use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
+use loco_rs::{auth::jwt::JWT as JwtSigner, prelude::*};
+use serde::Deserialize;
+use serde_json::{json, Map};
+
 use crate::{
-    mailers::auth::AuthMailer,
-    models::{
-        _entities::users,
-        users::{LoginParams, RegisterParams},
+    controllers::access::{self, IMPERSONATOR_CLAIM, SESSION_CLAIM},
+    data::settings::Settings,
+    models::{sessions, users, users::LoginParams},
+    views::auth::{
+        CurrentResponse, ImpersonationResponse, LoginResponse, MfaEnrollment, MfaStatus,
+        RecoveryCodes, SessionList, TokenResponse, UserInfo,
     },
-    views::auth::{CurrentResponse, LoginResponse},
 };
-use loco_rs::prelude::*;
-use regex::Regex;
-use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
 
-pub static EMAIL_DOMAIN_RE: OnceLock<Regex> = OnceLock::new();
+const REFRESH_COOKIE: &str = "refresh_token";
+const REFRESH_COOKIE_PATH: &str = "/api/auth";
+/// Seconds a user has to type their 2FA code after the password step.
+const MFA_TOKEN_SECONDS: u64 = 300;
+/// Shortest accepted password (self-service and admin resets).
+pub const MIN_PASSWORD_LENGTH: usize = 8;
 
-fn get_allow_email_domain_re() -> &'static Regex {
-    EMAIL_DOMAIN_RE.get_or_init(|| {
-        Regex::new(r"@example\.com$|@gmail\.com$").expect("Failed to compile regex")
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MfaVerifyParams {
+    pub mfa_token: String,
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangePasswordParams {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CodeParams {
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RevokeSessionParams {
+    pub session_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImpersonateParams {
+    pub user_id: String,
+}
+
+/// The 2FA step token is signed with a key derived from the JWT secret, so it can
+/// never be mistaken for (or used as) an access token.
+fn mfa_signer(ctx: &AppContext) -> Result<JwtSigner> {
+    use base64::Engine;
+    // Loco base64-decodes the secret, so the derived key must be valid base64 too.
+    let secret = &ctx.config.get_jwt_config()?.secret;
+    let derived = base64::engine::general_purpose::STANDARD.encode(format!("{secret}:mfa"));
+    Ok(JwtSigner::new(&derived))
+}
+
+fn refresh_cookie(token: String, settings: &Settings) -> Cookie<'static> {
+    Cookie::build((REFRESH_COOKIE, token))
+        .path(REFRESH_COOKIE_PATH)
+        .http_only(true)
+        .secure(settings.secure_cookies)
+        .same_site(SameSite::Strict)
+        .max_age(time::Duration::days(settings.refresh_token_days))
+        .build()
+}
+
+fn cleared_cookie(settings: &Settings) -> Cookie<'static> {
+    let mut cookie = refresh_cookie(String::new(), settings);
+    cookie.set_max_age(time::Duration::ZERO);
+    cookie
+}
+
+fn access_token(
+    ctx: &AppContext,
+    user: &users::Model,
+    session: &sessions::Model,
+) -> Result<String> {
+    let jwt = ctx.config.get_jwt_config()?;
+    let mut claims = Map::new();
+    claims.insert(SESSION_CLAIM.into(), json!(session.pid.to_string()));
+    Ok(user.generate_jwt_with(&jwt.secret, jwt.expiration, claims)?)
+}
+
+/// Open a session: access token in the body, refresh token in the cookie.
+async fn start_session(
+    ctx: &AppContext,
+    user: &users::Model,
+    headers: &HeaderMap,
+) -> Result<Response> {
+    let settings = Settings::from_context(ctx)?;
+    let (ip, agent) = access::client_info(headers);
+    let (session, refresh) =
+        sessions::Model::start(&ctx.db, user.id, ip, agent, settings.refresh_token_days).await?;
+    let roles = user.roles(&ctx.db).await?;
+    format::render()
+        .cookies(&[refresh_cookie(refresh, &settings)])?
+        .json(LoginResponse {
+            mfa_required: false,
+            mfa_token: None,
+            access_token: Some(access_token(ctx, user, &session)?),
+            user: Some(UserInfo::new(user, &roles)),
+        })
+}
+
+/// A 2FA code: the current TOTP code, or one of the unused recovery codes.
+async fn check_mfa_code(ctx: &AppContext, user: &users::Model, code: &str) -> Result<bool> {
+    let settings = Settings::from_context(ctx)?;
+    if user.verify_totp(&settings.app_name, code) {
+        return Ok(true);
+    }
+    Ok(user
+        .clone()
+        .into_active_model()
+        .consume_recovery_code(&ctx.db, code)
+        .await?)
+}
+
+#[debug_handler]
+async fn login(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    Json(params): Json<LoginParams>,
+) -> Result<Response> {
+    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
+        tracing::debug!(email = params.email, "login attempt with unknown email");
+        return unauthorized("Invalid email or password.");
+    };
+    if !user.verify_password(&params.password) {
+        return unauthorized("Invalid email or password.");
+    }
+    if !user.is_active {
+        return unauthorized("This account has been disabled.");
+    }
+    if user.mfa_enabled() {
+        let token = mfa_signer(&ctx)?
+            .generate_token(MFA_TOKEN_SECONDS, user.pid.to_string(), Map::new())
+            .map_err(|e| Error::Any(e.into()))?;
+        return format::json(LoginResponse {
+            mfa_required: true,
+            mfa_token: Some(token),
+            access_token: None,
+            user: None,
+        });
+    }
+    start_session(&ctx, &user, &headers).await
+}
+
+/// Second login step when 2FA is on.
+#[debug_handler]
+async fn mfa_verify(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    Json(params): Json<MfaVerifyParams>,
+) -> Result<Response> {
+    let Ok(claims) = mfa_signer(&ctx)?.validate(&params.mfa_token) else {
+        return unauthorized("The sign-in step expired. Please log in again.");
+    };
+    let Ok(user) = users::Model::find_by_pid(&ctx.db, &claims.claims.pid).await else {
+        return unauthorized("The sign-in step expired. Please log in again.");
+    };
+    if !user.is_active || !user.mfa_enabled() {
+        return unauthorized("The sign-in step expired. Please log in again.");
+    }
+    if !check_mfa_code(&ctx, &user, &params.code).await? {
+        return unauthorized("Invalid verification code.");
+    }
+    start_session(&ctx, &user, &headers).await
+}
+
+/// New access token from the refresh cookie; the refresh token rotates.
+#[debug_handler]
+async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<Response> {
+    let settings = Settings::from_context(&ctx)?;
+    let session = match jar.get(REFRESH_COOKIE) {
+        Some(cookie) => sessions::Model::find_by_token(&ctx.db, cookie.value())
+            .await
+            .ok(),
+        None => None,
+    };
+    let Some(session) = session else {
+        return format::render()
+            .status(401)
+            .cookies(&[cleared_cookie(&settings)])?
+            .json(json!({"error": "unauthorized", "description": "No active session."}));
+    };
+    let user = users::Entity::find_by_id(session.user_id)
+        .one(&ctx.db)
+        .await?;
+    let Some(user) = user.filter(|u| u.is_active) else {
+        session.into_active_model().revoke(&ctx.db).await?;
+        return format::render()
+            .status(401)
+            .cookies(&[cleared_cookie(&settings)])?
+            .json(json!({"error": "unauthorized", "description": "No active session."}));
+    };
+    let (session, refresh) = session
+        .into_active_model()
+        .rotate(&ctx.db, settings.refresh_token_days)
+        .await?;
+    let roles = user.roles(&ctx.db).await?;
+    format::render()
+        .cookies(&[refresh_cookie(refresh, &settings)])?
+        .json(TokenResponse {
+            access_token: access_token(&ctx, &user, &session)?,
+            user: UserInfo::new(&user, &roles),
+        })
+}
+
+#[debug_handler]
+async fn logout(State(ctx): State<AppContext>, jar: CookieJar) -> Result<Response> {
+    let settings = Settings::from_context(&ctx)?;
+    if let Some(cookie) = jar.get(REFRESH_COOKIE) {
+        if let Ok(session) = sessions::Model::find_by_token(&ctx.db, cookie.value()).await {
+            session.into_active_model().revoke(&ctx.db).await?;
+        }
+    }
+    format::render()
+        .cookies(&[cleared_cookie(&settings)])?
+        .json(json!({}))
+}
+
+/// Change your own password; every session (this one too) ends.
+#[debug_handler]
+async fn change_password(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<ChangePasswordParams>,
+) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    if access::is_impersonating(&auth.claims) {
+        return access::forbidden("Not available while impersonating.");
+    }
+    if !user.verify_password(&params.current_password) {
+        return bad_request("The current password is wrong.");
+    }
+    if params.new_password.chars().count() < MIN_PASSWORD_LENGTH {
+        return bad_request("The new password must be at least 8 characters.");
+    }
+    let user = user
+        .into_active_model()
+        .reset_password(&ctx.db, &params.new_password)
+        .await?;
+    sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    format::json(json!({}))
+}
+
+#[debug_handler]
+async fn mfa_status(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    format::json(MfaStatus {
+        enabled: user.mfa_enabled(),
     })
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct ForgotParams {
-    pub email: String,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct ResetParams {
-    pub token: String,
-    pub password: String,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct MagicLinkParams {
-    pub email: String,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct ResendVerificationParams {
-    pub email: String,
-}
-
-/// Register function creates a new user with the given parameters and sends a
-/// welcome email to the user
+/// Step 1 of turning 2FA on: a new secret to scan.
 #[debug_handler]
-async fn register(
-    State(ctx): State<AppContext>,
-    Json(params): Json<RegisterParams>,
-) -> Result<Response> {
-    let res = users::Model::create_with_password(&ctx.db, &params).await;
-
-    let user = match res {
-        Ok(user) => user,
-        Err(err) => {
-            tracing::info!(
-                message = err.to_string(),
-                user_email = &params.email,
-                "could not register user",
-            );
-            return format::json(());
-        }
-    };
-
+async fn mfa_enroll(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    if access::is_impersonating(&auth.claims) {
+        return access::forbidden("Not available while impersonating.");
+    }
+    if user.mfa_enabled() {
+        return bad_request("Two-factor authentication is already on.");
+    }
+    let settings = Settings::from_context(&ctx)?;
     let user = user
         .into_active_model()
-        .set_email_verification_sent(&ctx.db)
+        .begin_mfa_enrollment(&ctx.db)
         .await?;
-
-    AuthMailer::send_welcome(&ctx, &user).await?;
-
-    format::json(())
+    format::json(MfaEnrollment {
+        secret: user.mfa_secret.clone().unwrap_or_default(),
+        otpauth_uri: user.mfa_otpauth_uri(&settings.app_name)?,
+    })
 }
 
-/// Verify register user. if the user not verified his email, he can't login to
-/// the system.
+/// Step 2: confirm with a code from the app; returns the recovery codes once.
 #[debug_handler]
-async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_verification_token(&ctx.db, &token).await else {
-        return unauthorized("invalid token");
-    };
-
-    if user.email_verified_at.is_some() {
-        tracing::info!(pid = user.pid.to_string(), "user already verified");
-    } else {
-        let active_model = user.into_active_model();
-        let user = active_model.verified(&ctx.db).await?;
-        tracing::info!(pid = user.pid.to_string(), "user verified");
-    }
-
-    format::json(())
-}
-
-/// In case the user forgot his password  this endpoints generate a forgot token
-/// and send email to the user. In case the email not found in our DB, we are
-/// returning a valid request for security reasons (not exposing users DB
-/// list).
-#[debug_handler]
-async fn forgot(
+async fn mfa_enroll_confirm(
+    auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Json(params): Json<ForgotParams>,
+    Json(params): Json<CodeParams>,
 ) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        // we don't want to expose our users email. if the email is invalid we still
-        // returning success to the caller
-        return format::json(());
-    };
-
-    let user = user
-        .into_active_model()
-        .set_forgot_password_sent(&ctx.db)
-        .await?;
-
-    AuthMailer::forgot_password(&ctx, &user).await?;
-
-    format::json(())
-}
-
-/// reset user password by the given parameters
-#[debug_handler]
-async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_reset_token(&ctx.db, &params.token).await else {
-        // we don't want to expose our users email. if the email is invalid we still
-        // returning success to the caller
-        tracing::info!("reset token not found");
-
-        return format::json(());
-    };
-    user.into_active_model()
-        .reset_password(&ctx.db, &params.password)
-        .await?;
-
-    format::json(())
-}
-
-/// Creates a user login and returns a token
-#[debug_handler]
-async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        tracing::debug!(
-            email = params.email,
-            "login attempt with non-existent email"
-        );
-        return unauthorized("Invalid credentials!");
-    };
-
-    let valid = user.verify_password(&params.password);
-
-    if !valid {
-        return unauthorized("unauthorized!");
+    let user = access::current_user(&ctx, &auth).await?;
+    if user.mfa_enabled() {
+        return bad_request("Two-factor authentication is already on.");
     }
+    let settings = Settings::from_context(&ctx)?;
+    if !user.verify_totp(&settings.app_name, &params.code) {
+        return bad_request("Invalid verification code.");
+    }
+    let (_, codes) = user.into_active_model().enable_mfa(&ctx.db).await?;
+    format::json(RecoveryCodes {
+        recovery_codes: codes,
+    })
+}
 
-    let jwt_secret = ctx.config.get_jwt_config()?;
+#[debug_handler]
+async fn mfa_disable(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<CodeParams>,
+) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    if access::is_impersonating(&auth.claims) {
+        return access::forbidden("Not available while impersonating.");
+    }
+    if !user.mfa_enabled() {
+        return bad_request("Two-factor authentication is off.");
+    }
+    if !check_mfa_code(&ctx, &user, &params.code).await? {
+        return bad_request("Invalid verification code.");
+    }
+    user.into_active_model().disable_mfa(&ctx.db).await?;
+    format::json(json!({}))
+}
 
-    let token = user
-        .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
-        .or_else(|_| unauthorized("unauthorized!"))?;
+#[debug_handler]
+async fn list_sessions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    let sessions = sessions::Model::live_for_user(&ctx.db, user.id).await?;
+    format::json(SessionList::new(
+        &sessions,
+        access::session_pid(&auth.claims),
+    ))
+}
 
-    format::json(LoginResponse::new(&user, &token))
+#[debug_handler]
+async fn revoke_session(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<RevokeSessionParams>,
+) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    let pid = Uuid::parse_str(&params.session_id).map_err(|_| Error::NotFound)?;
+    let session = sessions::Model::find_by_pid(&ctx.db, &pid).await?;
+    if session.user_id != user.id {
+        return Err(Error::NotFound);
+    }
+    session.into_active_model().revoke(&ctx.db).await?;
+    format::json(json!({}))
+}
+
+/// End every session except the current one.
+#[debug_handler]
+async fn revoke_other_sessions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    let keep = match access::session_pid(&auth.claims) {
+        Some(pid) => Some(sessions::Model::find_by_pid(&ctx.db, &pid).await?.id),
+        None => None,
+    };
+    sessions::Model::revoke_all_for_user(&ctx.db, user.id, keep).await?;
+    format::json(json!({}))
+}
+
+/// Sign in as another user: a short access token, no refresh, no session.
+#[debug_handler]
+async fn impersonate(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<ImpersonateParams>,
+) -> Result<Response> {
+    let admin = access::authorize(&ctx, &auth, "iam.user.impersonate").await?;
+    if access::is_impersonating(&auth.claims) {
+        return bad_request("Stop the current impersonation first.");
+    }
+    let target = users::Model::find_by_pid(&ctx.db, &params.user_id).await?;
+    if target.id == admin.id {
+        return bad_request("You cannot impersonate yourself.");
+    }
+    if !target.is_active {
+        return bad_request("This account is disabled.");
+    }
+    if target.permissions(&ctx.db).await?.super_admin {
+        return access::forbidden("Super admins cannot be impersonated.");
+    }
+    let settings = Settings::from_context(&ctx)?;
+    let expires_in_seconds = settings.impersonation_minutes * 60;
+    let jwt = ctx.config.get_jwt_config()?;
+    let mut claims = Map::new();
+    claims.insert(IMPERSONATOR_CLAIM.into(), json!(admin.pid.to_string()));
+    let token = target.generate_jwt_with(&jwt.secret, expires_in_seconds, claims)?;
+    tracing::info!(admin = %admin.pid, target = %target.pid, "impersonation started");
+    let roles = target.roles(&ctx.db).await?;
+    format::json(ImpersonationResponse {
+        access_token: token,
+        user: UserInfo::new(&target, &roles),
+        expires_in_seconds,
+    })
+}
+
+/// Impersonation tokens are stateless and short-lived; the SPA just drops it.
+#[debug_handler]
+async fn stop_impersonation(auth: auth::JWT, State(_ctx): State<AppContext>) -> Result<Response> {
+    tracing::info!(user = %auth.claims.pid, "impersonation stopped");
+    format::json(json!({}))
 }
 
 #[debug_handler]
 async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let user = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await?;
+    let user = access::current_user(&ctx, &auth).await?;
     format::json(CurrentResponse::new(&user))
-}
-
-/// Magic link authentication provides a secure and passwordless way to log in to the application.
-///
-/// # Flow
-/// 1. **Request a Magic Link**:
-///    A registered user sends a POST request to `/magic-link` with their email.
-///    If the email exists, a short-lived, one-time-use token is generated and sent to the user's email.
-///    For security and to avoid exposing whether an email exists, the response always returns 200, even if the email is invalid.
-///
-/// 2. **Click the Magic Link**:
-///    The user clicks the link (/magic-link/{token}), which validates the token and its expiration.
-///    If valid, the server generates a JWT and responds with a [`LoginResponse`].
-///    If invalid or expired, an unauthorized response is returned.
-///
-/// This flow enhances security by avoiding traditional passwords and providing a seamless login experience.
-async fn magic_link(
-    State(ctx): State<AppContext>,
-    Json(params): Json<MagicLinkParams>,
-) -> Result<Response> {
-    let email_regex = get_allow_email_domain_re();
-    if !email_regex.is_match(&params.email) {
-        tracing::debug!(
-            email = params.email,
-            "The provided email is invalid or does not match the allowed domains"
-        );
-        return bad_request("invalid request");
-    }
-
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        // we don't want to expose our users email. if the email is invalid we still
-        // returning success to the caller
-        tracing::debug!(email = params.email, "user not found by email");
-        return format::empty_json();
-    };
-
-    let user = user.into_active_model().create_magic_link(&ctx.db).await?;
-    AuthMailer::send_magic_link(&ctx, &user).await?;
-
-    format::empty_json()
-}
-
-/// Verifies a magic link token and authenticates the user.
-async fn magic_link_verify(
-    Path(token): Path<String>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_magic_token(&ctx.db, &token).await else {
-        // we don't want to expose our users email. if the email is invalid we still
-        // returning success to the caller
-        return unauthorized("unauthorized!");
-    };
-
-    let user = user.into_active_model().clear_magic_link(&ctx.db).await?;
-
-    let jwt_secret = ctx.config.get_jwt_config()?;
-
-    let token = user
-        .generate_jwt(&jwt_secret.secret, jwt_secret.expiration)
-        .or_else(|_| unauthorized("unauthorized!"))?;
-
-    format::json(LoginResponse::new(&user, &token))
-}
-
-#[debug_handler]
-async fn resend_verification_email(
-    State(ctx): State<AppContext>,
-    Json(params): Json<ResendVerificationParams>,
-) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        tracing::info!(
-            email = params.email,
-            "User not found for resend verification"
-        );
-        return format::json(());
-    };
-
-    if user.email_verified_at.is_some() {
-        tracing::info!(
-            pid = user.pid.to_string(),
-            "User already verified, skipping resend"
-        );
-        return format::json(());
-    }
-
-    let user = user
-        .into_active_model()
-        .set_email_verification_sent(&ctx.db)
-        .await?;
-
-    AuthMailer::send_welcome(&ctx, &user).await?;
-    tracing::info!(pid = user.pid.to_string(), "Verification email re-sent");
-
-    format::json(())
 }
 
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/auth")
-        .add("/register", post(register))
-        .add("/verify/{token}", get(verify))
         .add("/login", post(login))
-        .add("/forgot", post(forgot))
-        .add("/reset", post(reset))
+        .add("/mfa/verify", post(mfa_verify))
+        .add("/refresh-token", post(refresh_token))
+        .add("/logout", post(logout))
+        .add("/change-password", post(change_password))
+        .add("/mfa/status", get(mfa_status))
+        .add("/mfa/enroll", post(mfa_enroll))
+        .add("/mfa/enroll/confirm", post(mfa_enroll_confirm))
+        .add("/mfa/disable", post(mfa_disable))
+        .add("/sessions", get(list_sessions))
+        .add("/revoke-session", post(revoke_session))
+        .add("/revoke-sessions", post(revoke_other_sessions))
+        .add("/impersonate", post(impersonate))
+        .add("/stop-impersonation", post(stop_impersonation))
         .add("/current", get(current))
-        .add("/magic-link", post(magic_link))
-        .add("/magic-link/{token}", get(magic_link_verify))
-        .add("/resend-verification-mail", post(resend_verification_email))
 }

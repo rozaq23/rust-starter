@@ -17,3 +17,8 @@ target/
 
 *.sqlite
 *.sqlite-*
+# Local env for docker compose (template: .env.example)
+.env
+
+# Uploaded files (avatars), see after_context in src/app.rs
+storage/

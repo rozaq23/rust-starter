@@ -94,7 +94,8 @@ jobs:
         with:
           node-version: ${{matrix.node-version}}
       - name: Build frontend
-        run: npm install && npm run build
+        # pnpm version comes from `packageManager` in frontend/package.json.
+        run: corepack enable && pnpm install --frozen-lockfile && pnpm build
         working-directory: ./frontend
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2

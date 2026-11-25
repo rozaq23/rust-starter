@@ -95,4 +95,15 @@ auth:
     # Secret key for token generation and verification
     secret: CZXmCQVbBNQDnOp4qla6
     # Token expiration time in seconds
-    expiration: 604800 # 7 days
+    expiration: 900 # 15 minutes; renewed with the refresh token (settings.refresh_token_days)
+
+# App settings, typed in src/data/settings.rs (read via Settings::from_context).
+settings:
+  # Shown as the issuer in authenticator apps (2FA).
+  app_name: Starter
+  # Lifetime of a login session (refresh token cookie).
+  refresh_token_days: 30
+  # Lifetime of an impersonation access token.
+  impersonation_minutes: 30
+  # Send the refresh cookie only over HTTPS.
+  secure_cookies: false

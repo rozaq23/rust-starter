@@ -1,0 +1,254 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/* Dashboard welcome: every entrance uses fill-mode both, so reduced motion leaves it visible. */
+
+.welcome-root {
+  --welcome-terra: #e07a52;
+  --welcome-amber: #f2b25c;
+  --welcome-teal: #4fd1c5;
+  --welcome-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  color: var(--foreground);
+  background: radial-gradient(1200px 800px at 70% 20%, color-mix(in oklab, var(--welcome-teal) 7%, var(--background)), var(--background) 70%);
+}
+
+.dark .welcome-root {
+  background: radial-gradient(1200px 800px at 70% 20%, #14201b, #0c1210 70%);
+  color: #eef1ea;
+}
+
+.welcome-greet {
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
+}
+
+.welcome-date {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.welcome-src {
+  color: var(--welcome-terra);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+@keyframes welcome-rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes welcome-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.welcome-in { animation: welcome-rise 1s var(--welcome-ease) both; }
+
+@keyframes welcome-sheen {
+  from { background-position: 120% 0; }
+  to { background-position: -60% 0; }
+}
+
+.welcome-sheen {
+  background: linear-gradient(100deg, currentColor 30%, var(--welcome-amber) 50%, var(--welcome-teal) 62%, currentColor 80%) 0 0 / 260% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: welcome-sheen 6s linear infinite;
+}
+
+.welcome-glass {
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  border-radius: 22px;
+}
+
+/* 1 · Hologram */
+@property --welcome-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes welcome-spin {
+  to { --welcome-angle: 360deg; }
+}
+
+.welcome-holo {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease-out;
+  animation: welcome-rise 1.2s var(--welcome-ease) both;
+}
+
+.welcome-holo::before,
+.welcome-holo::after {
+  content: "";
+  position: absolute;
+  border-radius: 24px;
+  background: conic-gradient(from var(--welcome-angle), var(--welcome-terra), var(--welcome-amber), var(--welcome-teal), #9b8cff, var(--welcome-terra));
+  animation: welcome-spin 6s linear infinite;
+}
+
+.welcome-holo::before { inset: -1.5px; z-index: -1; }
+
+.welcome-holo::after {
+  inset: -30px;
+  z-index: -2;
+  border-radius: 40px;
+  filter: blur(50px);
+  opacity: 0.35;
+}
+
+.welcome-holo-face {
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  backdrop-filter: blur(20px);
+}
+
+.dark .welcome-holo-face { background: rgb(12 18 16 / 0.88); }
+
+.welcome-scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(to bottom, rgb(79 209 197 / 0.08) 0 2px, transparent 2px 5px),
+    linear-gradient(120deg, rgb(224 122 82 / 0.25), transparent 50%, rgb(79 209 197 / 0.25));
+  mix-blend-mode: screen;
+}
+
+/* 3 · Orbit */
+.welcome-planet {
+  position: relative;
+  z-index: 2;
+  width: clamp(200px, 22vw, 320px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 80px rgb(224 122 82 / 0.45), inset -30px -30px 80px rgb(0 0 0 / 0.55);
+}
+
+@keyframes welcome-orbit {
+  from { transform: rotateX(72deg) rotateZ(var(--ring-tilt)) rotate(0deg); }
+  to { transform: rotateX(72deg) rotateZ(var(--ring-tilt)) rotate(360deg); }
+}
+
+.welcome-orbit-ring {
+  position: absolute;
+  width: calc(clamp(200px, 22vw, 320px) * var(--ring-scale));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--welcome-teal) 55%, transparent);
+  transform: rotateX(72deg) rotateZ(var(--ring-tilt));
+  animation: welcome-orbit var(--ring-period) linear infinite;
+}
+
+.welcome-orbit-ring i {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--welcome-amber);
+  box-shadow: 0 0 14px var(--welcome-amber);
+}
+
+/* 6 · HUD pemindai */
+.welcome-scope::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(rgb(79 209 197 / 0.12), rgb(79 209 197 / 0.12)),
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.18) 0 1px, transparent 1px 4px);
+}
+
+@keyframes welcome-scan {
+  0% { top: -120px; }
+  60%, 100% { top: 100%; }
+}
+
+.welcome-scan {
+  position: absolute;
+  inset-inline: 0;
+  top: -120px;
+  z-index: 2;
+  height: 120px;
+  background: linear-gradient(to bottom, transparent, rgb(79 209 197 / 0.35), transparent);
+  border-bottom: 2px solid var(--welcome-teal);
+  animation: welcome-scan 3.4s ease-in-out infinite;
+}
+
+@keyframes welcome-lock {
+  from { transform: scale(2.4) rotate(45deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.welcome-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 140px;
+  height: 140px;
+  margin: -70px;
+  border: 1.5px solid var(--welcome-terra);
+  border-radius: 50%;
+  animation: welcome-lock 2s var(--welcome-ease) both;
+}
+
+.welcome-cross::before,
+.welcome-cross::after {
+  content: "";
+  position: absolute;
+  background: var(--welcome-terra);
+}
+
+.welcome-cross::before { left: 50%; top: -24px; bottom: -24px; width: 1.5px; }
+.welcome-cross::after { top: 50%; left: -24px; right: -24px; height: 1.5px; }
+
+.welcome-corner {
+  position: absolute;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--welcome-teal);
+}
+
+/* 9 · Portal */
+@keyframes welcome-warp {
+  0% { transform: scale(0.3); opacity: 0; }
+  20% { opacity: 0.7; }
+  100% { transform: scale(34); opacity: 0; }
+}
+
+.welcome-warp {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--welcome-terra);
+  box-shadow: 0 0 6px var(--welcome-terra);
+  opacity: 0;
+  animation: welcome-warp 5s cubic-bezier(0.55, 0, 1, 0.45) infinite;
+}
+
+.welcome-warp-teal {
+  border-color: var(--welcome-teal);
+  box-shadow: 0 0 6px var(--welcome-teal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-root *,
+  .welcome-root *::before,
+  .welcome-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

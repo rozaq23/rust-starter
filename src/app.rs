@@ -7,6 +7,7 @@ use loco_rs::{
     controller::AppRoutes,
     db::{self, truncate_table},
     environment::Environment,
+    storage::{self, Storage},
     task::Tasks,
     Result,
 };
@@ -14,7 +15,12 @@ use migration::Migrator;
 use std::path::Path;
 
 #[allow(unused_imports)]
-use crate::{controllers, models::_entities::users, tasks, workers::downloader::DownloadWorker};
+use crate::{
+    controllers,
+    models::_entities::{sessions, user_roles, users},
+    tasks,
+    workers::downloader::DownloadWorker,
+};
 
 pub struct App;
 #[async_trait]
@@ -41,12 +47,29 @@ impl Hooks for App {
         create_app::<Self, Migrator>(mode, environment, config).await
     }
 
+    /// Uploaded files (avatars) live under `storage/` on disk; tests keep them in memory.
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        let driver = if ctx.environment == Environment::Test {
+            storage::drivers::mem::new()
+        } else {
+            storage::drivers::local::new_with_prefix("storage")
+                .map_err(|e| loco_rs::Error::Any(e.into()))?
+        };
+        let mut ctx = ctx;
+        ctx.storage = Storage::single(driver).into();
+        Ok(ctx)
+    }
+
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
         Ok(vec![])
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::permissions::routes())
+            .add_route(controllers::roles::routes())
+            .add_route(controllers::users::routes())
+            .add_route(controllers::me::routes())
             .add_route(controllers::auth::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
@@ -61,6 +84,9 @@ impl Hooks for App {
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
+        // Roles are not truncated: `super_admin` and `employee` come from a migration.
+        truncate_table(&ctx.db, user_roles::Entity).await?;
+        truncate_table(&ctx.db, sessions::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         Ok(())
     }

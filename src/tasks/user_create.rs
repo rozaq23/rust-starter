@@ -1,8 +1,8 @@
 use loco_rs::prelude::*;
 
-use crate::{
-    mailers::auth::AuthMailer,
-    models::{_entities::users, users::RegisterParams},
+use crate::models::{
+    roles,
+    users::{self, RegisterParams},
 };
 
 pub struct UserCreate;
@@ -11,87 +11,38 @@ impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: "Create a new user with email, name, and password. Sends welcome email and sets up email verification.\nUsage:\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\"".to_string(),
+            detail: "Create a user with a role (default `employee`). Use it to make the first admin.\nUsage:\ncargo loco task user:create email:admin@example.com name:\"Admin\" password:\"securepassword\" role:super_admin".to_string(),
         }
     }
     async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
-        let email = vars
-            .cli_arg("email")
-            .map_err(|_| Error::string("email is mandatory"))?;
-        let name = vars
-            .cli_arg("name")
-            .map_err(|_| Error::string("name is mandatory"))?;
-        let password = vars
-            .cli_arg("password")
-            .map_err(|_| Error::string("password is mandatory"))?;
-
-        let register_params = RegisterParams {
-            email: email.to_owned(),
-            password: password.to_owned(),
-            name: name.to_owned(),
+        let arg = |name: &str| {
+            vars.cli_arg(name)
+                .map_err(|_| Error::string(&format!("{name} is mandatory")))
         };
-
-        // Create user with password using the same logic as register controller
-        let res = users::Model::create_with_password(&app_context.db, &register_params).await;
-
-        let user = match res {
-            Ok(user) => {
-                tracing::info!(
-                    message = "User created successfully",
-                    user_email = &register_params.email,
-                    user_pid = user.pid.to_string(),
-                    "user created via task"
-                );
-                user
-            }
-            Err(err) => {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not create user via task"
-                );
-                return Err(Error::string(&format!("Failed to create user. err: {err}")));
-            }
+        let params = RegisterParams {
+            email: arg("email")?.to_owned(),
+            name: arg("name")?.to_owned(),
+            password: arg("password")?.to_owned(),
         };
+        let role_key = vars.cli_arg("role").unwrap_or(roles::DEFAULT_ROLE);
 
-        // Set email verification sent (same as register controller)
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&app_context.db)
+        let role = roles::Model::find_by_key(&app_context.db, role_key)
             .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not set email verification"
-                );
-                Error::string("Failed to set email verification")
-            })?;
-
-        // Send welcome email (same as register controller)
-        AuthMailer::send_welcome(app_context, &user)
+            .map_err(|_| Error::string(&format!("role `{role_key}` does not exist")))?;
+        let user = users::Model::create_with_password(&app_context.db, &params)
             .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not send welcome email"
-                );
-                Error::string("Failed to send welcome email")
-            })?;
+            .map_err(|err| Error::string(&format!("Failed to create user. err: {err}")))?;
+        user.set_roles(&app_context.db, &[role.id]).await?;
 
         tracing::info!(
-            message = "User creation task completed successfully",
-            user_email = &register_params.email,
             user_pid = user.pid.to_string(),
-            "user creation task finished"
+            role = role_key,
+            "user created via task"
         );
-
-        println!("✅ User created successfully!");
-        println!("   Email: {}", user.email);
-        println!("   Name: {}", user.name);
-        println!("   PID: {}", user.pid);
-
+        println!(
+            "User created: {} <{}> with role `{}`",
+            user.name, user.email, role.key
+        );
         Ok(())
     }
 }

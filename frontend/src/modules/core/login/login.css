@@ -1,0 +1,438 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/* Login page motion: one file, every entrance uses fill-mode both so reduced motion leaves it visible. */
+
+.login-root {
+  font-family: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --login-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --login-leaf: #8fb87a;
+  --login-glow: #f2b25c;
+}
+
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.login-rise { animation: login-rise 0.8s var(--login-ease, ease-out) both; }
+.login-form > .login-rise:nth-child(1) { animation-delay: 0.15s; }
+.login-form > .login-rise:nth-child(2) { animation-delay: 0.22s; }
+.login-form > .login-rise:nth-child(3) { animation-delay: 0.29s; }
+.login-form > .login-rise:nth-child(4) { animation-delay: 0.36s; }
+.login-form > .login-rise:nth-child(5) { animation-delay: 0.43s; }
+
+@keyframes login-shake {
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+
+.login-shake { animation: login-shake 0.42s var(--login-ease, ease-out); }
+
+/* Success: the brand colour floods out of the button, then the dashboard opens. */
+@keyframes login-flood {
+  from { clip-path: circle(0 at var(--flood-x) var(--flood-y)); }
+  to { clip-path: circle(150% at var(--flood-x) var(--flood-y)); }
+}
+
+@keyframes login-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.login-flood {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 1.375rem;
+  font-weight: 700;
+  animation: login-flood 0.7s var(--login-ease, ease-out) both;
+}
+
+.login-flood span { animation: login-fade-in 0.3s 0.35s both; }
+
+/* Shared stage pieces. */
+.login-caption {
+  z-index: 3;
+  color: #f3ecdd;
+  font-size: 15px;
+  line-height: 1.5;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.55);
+  animation: login-rise 1s 1.6s var(--login-ease) both;
+}
+
+.login-caption strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 23px;
+  letter-spacing: -0.02em;
+}
+
+@keyframes login-settle {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
+}
+
+.login-settle { animation: login-settle 2.6s var(--login-ease) both; }
+
+@keyframes login-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.12); }
+}
+
+@keyframes login-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes login-firefly {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: 0.9; }
+  50% { transform: translate(28px, -40px); }
+  70% { opacity: 0.6; }
+}
+
+.login-firefly {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffd38a;
+  box-shadow: 0 0 10px 3px rgb(255 200 120 / 0.6);
+  opacity: 0;
+  animation: login-firefly 9s ease-in-out infinite both;
+}
+
+/* 1 · Jalan bercahaya */
+.login-t1-sun {
+  opacity: 0.55;
+  transform-origin: 690px 440px;
+  animation: login-breathe 7s 2.6s ease-in-out infinite;
+}
+
+@keyframes login-t1-travel {
+  0% { opacity: 0; stroke-dashoffset: 160; }
+  10%, 90% { opacity: 1; }
+  100% { opacity: 0; stroke-dashoffset: -1050; }
+}
+
+.login-t1-trail {
+  fill: none;
+  stroke: #ffd38a;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 160 2000;
+  opacity: 0;
+  animation: login-t1-travel 2.6s 0.4s var(--login-ease) both;
+}
+
+@keyframes login-drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.08) translateX(-2%); }
+}
+
+.login-drift { animation: login-drift 30s ease-in-out infinite alternate; }
+
+@keyframes login-sweep {
+  from { translate: 0 0; opacity: 0.35; }
+  to { translate: 60px 0; opacity: 0.8; }
+}
+
+.login-ray {
+  position: absolute;
+  top: -20%;
+  width: 22%;
+  height: 140%;
+  background: linear-gradient(to bottom, rgb(255 246 220 / 0.22), transparent 70%);
+  transform: rotate(24deg);
+  filter: blur(18px);
+  mix-blend-mode: screen;
+  animation: login-sweep 9s ease-in-out infinite alternate;
+}
+
+/* 2 · Jam pagi */
+.login-t2-clock {
+  font-size: clamp(120px, 13vw, 210px);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  animation: login-rise 1s 0.3s var(--login-ease) both;
+}
+
+@keyframes login-blink {
+  50% { opacity: 0.25; }
+}
+
+.login-t2-colon {
+  color: var(--primary);
+  animation: login-blink 2s steps(1) infinite;
+}
+
+/* 3 · Tumbuh */
+.login-t3-stem {
+  fill: none;
+  stroke: var(--login-leaf);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 1600;
+  opacity: 0.9;
+  animation: login-draw 2.4s var(--login-ease) both;
+}
+
+.login-t3-thin {
+  stroke-width: 2;
+  opacity: 0.6;
+  animation-delay: 0.5s;
+}
+
+@keyframes login-unfurl {
+  from { transform: scale(0) rotate(-30deg); }
+  to { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes login-sway {
+  from { rotate: -4deg; }
+  to { rotate: 5deg; }
+}
+
+.login-t3-leaf {
+  fill: var(--login-leaf);
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: login-unfurl 0.9s var(--login-ease) both, login-sway 5s ease-in-out infinite alternate;
+}
+
+.login-t3-leaf-brand { fill: var(--primary); }
+
+/* 4 · Puncak */
+.login-t4-halo {
+  transform-origin: 700px 260px;
+  animation: login-breathe 6s ease-in-out infinite;
+}
+
+@keyframes login-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+.login-t4-star {
+  fill: #fff;
+  animation: login-twinkle 3s ease-in-out infinite;
+}
+
+.login-t4-constellation {
+  fill: none;
+  stroke: rgb(255 226 170 / 0.75);
+  stroke-width: 1.4;
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  animation: login-draw 3s 0.6s var(--login-ease) both;
+}
+
+/* 5 · Fajar */
+@keyframes login-t5-rise {
+  from { transform: translateY(4%) scale(1.06); }
+  to { transform: none; }
+}
+
+.login-t5-photo { animation: login-t5-rise 4.5s var(--login-ease) both; }
+
+@keyframes login-t5-dawn {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.login-t5-night {
+  background: linear-gradient(to top, #05060a 10%, #0b0d18 60%, #070810);
+  opacity: 0;
+  animation: login-t5-dawn 4.5s 0.2s ease-out both;
+}
+
+/* 6 · Hujan tropis */
+.login-t6-glow {
+  background:
+    radial-gradient(240px 160px at 20% 70%, rgb(242 178 92 / 0.3), transparent),
+    radial-gradient(300px 200px at 82% 60%, rgb(217 119 87 / 0.28), transparent),
+    radial-gradient(200px 140px at 60% 20%, rgb(143 184 122 / 0.3), transparent);
+  filter: blur(10px);
+}
+
+@keyframes login-t6-fall {
+  to { transform: translateY(125vh); }
+}
+
+.login-t6-drop {
+  position: absolute;
+  top: -10%;
+  width: 1.5px;
+  height: 90px;
+  background: linear-gradient(to bottom, transparent, rgb(220 235 225 / 0.55));
+  animation: login-t6-fall 0.8s linear infinite;
+}
+
+@keyframes login-t6-slide {
+  0%, 60% { transform: translateY(0); }
+  100% { transform: translateY(60vh); opacity: 0; }
+}
+
+.login-t6-bead {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.05) 60%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  animation: login-t6-slide 8s ease-in infinite;
+}
+
+.login-t6-ribbon {
+  background: repeating-linear-gradient(105deg, transparent 0 14px, rgb(220 235 225 / 0.35) 14px 15px);
+  animation: login-t6-ribbon 1.2s linear infinite;
+}
+
+@keyframes login-t6-ribbon {
+  from { background-position: 0 0; }
+  to { background-position: 0 60px; }
+}
+
+/* 7 · Peta Nusantara */
+.login-t7-land {
+  fill: #34493a;
+  stroke: #6f9a6a;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  animation: login-fade-in 1s 0.2s both;
+}
+
+.login-t7-arc {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: login-draw 1.6s var(--login-ease) both;
+}
+
+.login-t7-city {
+  fill: #f3ecdd;
+  animation: login-fade-in 0.5s both;
+}
+
+.login-t7-label {
+  fill: #a9b3a0;
+  font-size: 11px;
+  font-weight: 600;
+  animation: login-fade-in 0.5s both;
+}
+
+.login-t7-hub { fill: var(--login-glow); }
+
+.login-t7-hub-label {
+  fill: var(--login-glow);
+  animation-delay: 0.4s;
+}
+
+@keyframes login-ping {
+  from { transform: scale(0.4); opacity: 1; }
+  to { transform: scale(3); opacity: 0; }
+}
+
+.login-t7-ping {
+  fill: none;
+  stroke: var(--login-glow);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: login-ping 2.4s ease-out infinite;
+}
+
+/* 8 · Terasering */
+.login-t8-sun {
+  background: radial-gradient(circle, #fff2d6 0 22%, rgb(255 236 200 / 0.55) 30%, transparent 62%);
+  animation: login-fade-in 1.2s 0.2s both;
+}
+
+@keyframes login-t8-in {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes login-t8-sway {
+  from { translate: -2% 0; }
+  to { translate: 2% 0; }
+}
+
+.login-t8-band {
+  animation-name: login-t8-in, login-t8-sway;
+  animation-timing-function: var(--login-ease), ease-in-out;
+  animation-iteration-count: 1, infinite;
+  animation-direction: normal, alternate;
+  animation-fill-mode: both, none;
+}
+
+/* 9 · Kota menyala */
+.login-t9-photo {
+  filter: brightness(0.55) saturate(0.8);
+}
+
+.login-t9-window {
+  fill: #ffd690;
+  filter: drop-shadow(0 0 3px rgb(255 214 144 / 0.8));
+  animation: login-t9-lit 0.6s both;
+}
+
+@keyframes login-t9-lit {
+  from { opacity: 0; }
+  to { opacity: 0.95; }
+}
+
+/* 10 · Nama besar */
+.login-t10-word {
+  font-size: clamp(90px, 11vw, 200px);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.07em;
+}
+
+@keyframes login-t10-letter {
+  from { opacity: 0; transform: translateY(60%); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes login-t10-shine {
+  from { background-position: 100% 0; }
+  to { background-position: -50% 0; }
+}
+
+.login-t10-word span {
+  display: inline-block;
+  background: linear-gradient(100deg, #f3ecdd 40%, #ffd38a 50%, #f3ecdd 60%) 0 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: login-t10-letter 1s var(--login-ease) both, login-t10-shine 5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-root *,
+  .login-root *::before,
+  .login-root *::after,
+  .login-flood,
+  .login-flood span {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Drawn lines rest undrawn; without motion they must start fully drawn. */
+  .login-t3-stem,
+  .login-t4-constellation,
+  .login-t7-arc {
+    stroke-dashoffset: 0;
+  }
+}

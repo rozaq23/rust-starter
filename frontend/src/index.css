@@ -1,0 +1,127 @@
+@import "tailwindcss";
+@source "./**/*.tsx";
+@plugin "@tailwindcss/typography";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@import "./styles/theme.css";
+
+@keyframes order-import-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.order-import-progress-indicator {
+  animation: order-import-progress 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-import-progress-indicator {
+    animation: none;
+    left: 33.333%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/*
+ * Print isolation — hides ALL page chrome (sidebar, header, tab bar, table, …) whenever anything is
+ * printed, leaving only the element(s) marked with the repo's existing `hidden print:block`
+ * convention (see `components/order/fulfillment-label.tsx`, `modules/wms/fulfillment/
+ * label-print-sheet.tsx`) visible on the page.
+ *
+ * This is a single global rule keyed off a Tailwind utility class that is ALREADY the repo's
+ * established "this is the printable bit" marker — not a new opt-in wrapper component a future
+ * screen has to remember to reach for. Any component that already follows the `hidden print:block`
+ * convention is isolated automatically, with no per-screen change required — including
+ * `order-print-card.tsx`'s `FulfillmentLabel` usage, which had the exact same bleed-through defect
+ * as the workstation's bulk label sheet before this rule existed.
+ *
+ * `visibility` (not `display`) is used so a `.print\:block` element nested inside otherwise-hidden
+ * ancestors can still render — `visibility: hidden` does not remove descendants from the render
+ * tree the way `display: none` would, so a visible descendant can override it. `position: fixed;
+ * inset: 0` then pulls the printable element out of the (still layout-reserving, if invisible)
+ * document flow so it starts at the page origin instead of leaving blank leading pages where the
+ * hidden chrome used to sit.
+ */
+@media print {
+  body {
+    visibility: hidden;
+  }
+  .print\:block,
+  .print\:block * {
+    visibility: visible;
+  }
+  .print\:block {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+}
+
+/* View Transition Wave Effect */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  /* Ensure the outgoing view (old theme) is beneath */
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  /* Ensure the incoming view (new theme) is always on top */
+  z-index: 1;
+}
+
+@keyframes reveal {
+  from {
+    /* Use CSS variables for the origin, defaulting to center if not set */
+    clip-path: circle(0% at var(--x, 50%) var(--y, 50%));
+    opacity: 0.7;
+  }
+  to {
+    /* Use CSS variables for the origin, defaulting to center if not set */
+    clip-path: circle(150% at var(--x, 50%) var(--y, 50%));
+    opacity: 1;
+  }
+}
+
+::view-transition-new(root) {
+  /* Apply the reveal animation */
+  animation: reveal 0.4s ease-in-out forwards;
+}
+
+/* Shimmer effect for skeleton loaders */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

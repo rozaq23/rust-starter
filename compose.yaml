@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    image: starter:latest
+    env_file: .env
+    volumes:
+      # Uploaded files (avatars) live under /usr/app/storage.
+      - app-storage:/usr/app/storage
+    ports:
+      - "${PORT:-5150}:5150"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  app-storage:

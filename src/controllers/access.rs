@@ -1,0 +1,83 @@
+//! Per-request access checks shared by the controllers (Loco's answer to a Rails
+//! `before_action`): resolve the signed-in user from the JWT, then check a permission.
+
+use axum::http::{HeaderMap, StatusCode};
+use loco_rs::{auth::jwt::UserClaims, controller::ErrorDetail, prelude::*};
+
+use crate::models::{sessions, users};
+
+/// Claim holding the session (refresh token) an access token belongs to.
+pub const SESSION_CLAIM: &str = "sid";
+/// Claim holding the pid of the admin who is impersonating.
+pub const IMPERSONATOR_CLAIM: &str = "imp";
+
+/// 403 with the framework's error body.
+pub fn forbidden<T>(message: &str) -> Result<T> {
+    Err(Error::CustomError(
+        StatusCode::FORBIDDEN,
+        ErrorDetail::new("forbidden", message),
+    ))
+}
+
+fn claim<'a>(claims: &'a UserClaims, name: &str) -> Option<&'a str> {
+    claims.claims.get(name).and_then(serde_json::Value::as_str)
+}
+
+/// Session pid of an access token (none for impersonation tokens).
+#[must_use]
+pub fn session_pid(claims: &UserClaims) -> Option<Uuid> {
+    claim(claims, SESSION_CLAIM).and_then(|s| Uuid::parse_str(s).ok())
+}
+
+#[must_use]
+pub fn is_impersonating(claims: &UserClaims) -> bool {
+    claim(claims, IMPERSONATOR_CLAIM).is_some()
+}
+
+/// The signed-in user. 401 when the account is gone or disabled, or its session was revoked.
+pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::Model> {
+    let Ok(user) = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await else {
+        return unauthorized("unknown user");
+    };
+    if !user.is_active {
+        return unauthorized("account disabled");
+    }
+    if let Some(pid) = session_pid(&auth.claims) {
+        let live = sessions::Model::find_by_pid(&ctx.db, &pid)
+            .await
+            .is_ok_and(|s| s.is_live() && s.user_id == user.id);
+        if !live {
+            return unauthorized("session ended");
+        }
+    }
+    Ok(user)
+}
+
+/// The signed-in user, provided they hold `permission`; 403 otherwise.
+pub async fn authorize(
+    ctx: &AppContext,
+    auth: &auth::JWT,
+    permission: &str,
+) -> Result<users::Model> {
+    let user = current_user(ctx, auth).await?;
+    if user.permissions(&ctx.db).await?.can(permission) {
+        Ok(user)
+    } else {
+        forbidden("You do not have permission to do this.")
+    }
+}
+
+/// Client address and browser, for the sessions list (display only: headers can be spoofed).
+#[must_use]
+pub fn client_info(headers: &HeaderMap) -> (Option<String>, Option<String>) {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    };
+    let ip = header("x-forwarded-for")
+        .and_then(|v| v.split(',').next().map(|s| s.trim().to_string()))
+        .or_else(|| header("x-real-ip"));
+    (ip, header("user-agent"))
+}
