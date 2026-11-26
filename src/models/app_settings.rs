@@ -141,6 +141,22 @@ pub const CATALOG: &[Definition] = &[
     },
     Definition {
         group: "security",
+        key: "max_login_attempts",
+        label: "Batas percobaan login",
+        description: "Salah password atau kode 2FA sebanyak ini mengunci akun sementara.",
+        kind: Kind::Number { min: 3, max: 20 },
+        default: DefaultValue::Number(5),
+    },
+    Definition {
+        group: "security",
+        key: "lockout_minutes",
+        label: "Lama kunci (menit)",
+        description: "Berapa lama akun terkunci setelah batas percobaan tercapai.",
+        kind: Kind::Number { min: 1, max: 1440 },
+        default: DefaultValue::Number(15),
+    },
+    Definition {
+        group: "security",
         key: "require_2fa",
         label: "Wajibkan verifikasi dua langkah",
         description: "Pengguna yang wajib tetapi belum mengaktifkan 2FA hanya bisa membuka halaman Keamanan sampai 2FA aktif.",
@@ -231,6 +247,16 @@ impl Values {
     #[must_use]
     pub fn impersonation_minutes(&self) -> u64 {
         u64::try_from(self.number("security.impersonation_minutes")).unwrap_or(30)
+    }
+
+    #[must_use]
+    pub fn max_login_attempts(&self) -> u32 {
+        u32::try_from(self.number("security.max_login_attempts")).unwrap_or(5)
+    }
+
+    #[must_use]
+    pub fn lockout_minutes(&self) -> u64 {
+        u64::try_from(self.number("security.lockout_minutes")).unwrap_or(15)
     }
 
     #[must_use]

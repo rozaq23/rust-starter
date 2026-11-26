@@ -298,3 +298,84 @@ async fn employee_cannot_impersonate() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn repeated_wrong_passwords_lock_the_account() {
+    request::<App, _, _>(|request, ctx| async move {
+        prepare_data::create_user(&ctx, "lock@example.com", roles::DEFAULT_ROLE).await;
+        // Default policy: 5 failures lock sign-in for 15 minutes.
+        for _ in 0..4 {
+            let res = prepare_data::login(&request, "lock@example.com", "wrong-password").await;
+            assert_eq!(res.status_code(), 401);
+        }
+        let res = prepare_data::login(&request, "lock@example.com", "wrong-password").await;
+        assert_eq!(res.status_code(), 429, "{}", res.text());
+        assert!(res.text().contains("too_many_attempts"));
+
+        // While locked, even the right password is refused.
+        let res = prepare_data::login(&request, "lock@example.com", USER_PASSWORD).await;
+        assert_eq!(res.status_code(), 429);
+
+        // Unknown emails are throttled the same way (no account enumeration).
+        for _ in 0..4 {
+            prepare_data::login(&request, "ghost@example.com", "x").await;
+        }
+        let res = prepare_data::login(&request, "ghost@example.com", "x").await;
+        assert_eq!(res.status_code(), 429);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_successful_login_resets_the_failure_count() {
+    request::<App, _, _>(|request, ctx| async move {
+        prepare_data::create_user(&ctx, "reset@example.com", roles::DEFAULT_ROLE).await;
+        for _ in 0..4 {
+            prepare_data::login(&request, "reset@example.com", "wrong-password").await;
+        }
+        let res = prepare_data::login(&request, "reset@example.com", USER_PASSWORD).await;
+        assert_eq!(res.status_code(), 200);
+        for _ in 0..4 {
+            let res = prepare_data::login(&request, "reset@example.com", "wrong-password").await;
+            assert_eq!(res.status_code(), 401, "the count started again from zero");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn repeated_wrong_2fa_codes_lock_the_code_step() {
+    request::<App, _, _>(|request, ctx| async move {
+        let logged = prepare_data::init_employee(&request, &ctx).await;
+        let email = logged.user.email.clone();
+        let (k, v) = auth_header(&logged.token);
+        let res = request.post("/api/auth/mfa/enroll").add_header(k, v).await;
+        let enrollment: MfaEnrollment = serde_json::from_str(&res.text()).unwrap();
+        let (k, v) = auth_header(&logged.token);
+        request
+            .post("/api/auth/mfa/enroll/confirm")
+            .add_header(k, v)
+            .json(&serde_json::json!({ "code": totp_code(&enrollment.secret, &email) }))
+            .await;
+
+        let res = prepare_data::login(&request, &email, USER_PASSWORD).await;
+        let step: LoginResponse = serde_json::from_str(&res.text()).unwrap();
+        let mfa_token = step.mfa_token.unwrap();
+        let verify = |code: String| {
+            request
+                .post("/api/auth/mfa/verify")
+                .json(&serde_json::json!({ "mfaToken": mfa_token, "code": code }))
+        };
+        for _ in 0..4 {
+            assert_eq!(verify("000000".into()).await.status_code(), 401);
+        }
+        assert_eq!(verify("000000".into()).await.status_code(), 429);
+        // Locked: the right code waits too.
+        let res = verify(totp_code(&enrollment.secret, &email)).await;
+        assert_eq!(res.status_code(), 429);
+    })
+    .await;
+}

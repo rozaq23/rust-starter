@@ -27,6 +27,18 @@ pub fn unauthenticated<T>(message: &str) -> Result<T> {
     ))
 }
 
+/// 429 for a locked sign-in (see `models::login_throttle`).
+pub fn too_many_attempts<T>(seconds: u64) -> Result<T> {
+    let minutes = seconds.div_ceil(60).max(1);
+    Err(Error::CustomError(
+        StatusCode::TOO_MANY_REQUESTS,
+        ErrorDetail::new(
+            "too_many_attempts",
+            format!("Terlalu banyak percobaan gagal. Coba lagi dalam {minutes} menit."),
+        ),
+    ))
+}
+
 fn claim<'a>(claims: &'a UserClaims, name: &str) -> Option<&'a str> {
     claims.claims.get(name).and_then(serde_json::Value::as_str)
 }

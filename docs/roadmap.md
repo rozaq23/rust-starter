@@ -11,7 +11,7 @@ Keputusan: tanpa multi-tenancy untuk saat ini; UI dwibahasa (Indonesia default, 
 - [ ] i18n: bahasa UI Indonesia/Inggris (default di Pengaturan, pilihan per user)
 
 ## A. Keamanan
-- [ ] Rate limit + lockout login dan kode 2FA (Redis/`ctx.cache`)
+- [x] Rate limit + lockout login dan kode 2FA (Redis/`ctx.cache`) — per akun; per-IP menunggu `remote_ip` + trusted proxies
 - [ ] Security headers + CORS (middleware Loco)
 - [ ] Soft delete user (arsip + pulihkan)
 - [ ] Pengaturan SMTP → lupa password + undangan user via email

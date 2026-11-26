@@ -14,7 +14,7 @@ use serde_json::{json, Map};
 use crate::{
     controllers::access::{self, IMPERSONATOR_CLAIM, SESSION_CLAIM},
     data::settings::Settings,
-    models::app_settings,
+    models::{app_settings, login_throttle},
     models::{sessions, users, users::LoginParams},
     views::auth::{
         CurrentResponse, ImpersonationResponse, LoginResponse, MfaEnrollment, MfaStatus,
@@ -118,17 +118,32 @@ pub(crate) async fn start_session(
         })
 }
 
-/// A 2FA code: the current TOTP code, or one of the unused recovery codes.
-async fn check_mfa_code(ctx: &AppContext, user: &users::Model, code: &str) -> Result<bool> {
-    let issuer = app_settings::Model::current(ctx).await?.app_name();
-    if user.verify_totp(&issuer, code) {
-        return Ok(true);
+/// A 2FA code: the current TOTP code, or (when `allow_recovery`) an unused recovery code.
+/// Attempts are throttled per user: 429 once the account's code entry is locked.
+async fn check_mfa_code(
+    ctx: &AppContext,
+    user: &users::Model,
+    code: &str,
+    allow_recovery: bool,
+) -> Result<bool> {
+    let key = login_throttle::mfa_key(&user.pid.to_string());
+    if let Some(seconds) = login_throttle::locked_for(ctx, &key).await? {
+        return access::too_many_attempts(seconds);
     }
-    Ok(user
-        .clone()
-        .into_active_model()
-        .consume_recovery_code(&ctx.db, code)
-        .await?)
+    let issuer = app_settings::Model::current(ctx).await?.app_name();
+    let ok = user.verify_totp(&issuer, code)
+        || (allow_recovery
+            && user
+                .clone()
+                .into_active_model()
+                .consume_recovery_code(&ctx.db, code)
+                .await?);
+    if ok {
+        login_throttle::reset(ctx, &key).await?;
+    } else if let Some(seconds) = login_throttle::record_failure(ctx, &key).await? {
+        return access::too_many_attempts(seconds);
+    }
+    Ok(ok)
 }
 
 #[debug_handler]
@@ -137,13 +152,25 @@ async fn login(
     headers: HeaderMap,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &params.email).await else {
-        tracing::debug!(email = params.email, "login attempt with unknown email");
-        return access::unauthenticated("Email atau kata sandi salah.");
-    };
-    if !user.verify_password(&params.password) {
-        return access::unauthenticated("Email atau kata sandi salah.");
+    let key = login_throttle::login_key(&params.email);
+    if let Some(seconds) = login_throttle::locked_for(&ctx, &key).await? {
+        return access::too_many_attempts(seconds);
     }
+    let user = match users::Model::find_by_email(&ctx.db, &params.email).await {
+        Ok(user) if user.verify_password(&params.password) => user,
+        // Unknown emails count too, so a lock never tells whether an account exists.
+        _ => {
+            if let Some(seconds) = login_throttle::record_failure(&ctx, &key).await? {
+                tracing::warn!(
+                    email = params.email,
+                    "sign-in locked after repeated failures"
+                );
+                return access::too_many_attempts(seconds);
+            }
+            return access::unauthenticated("Email atau kata sandi salah.");
+        }
+    };
+    login_throttle::reset(&ctx, &key).await?;
     if !user.is_active {
         return access::unauthenticated("Akun ini dinonaktifkan.");
     }
@@ -177,7 +204,7 @@ async fn mfa_verify(
     if !user.is_active || !user.mfa_enabled() {
         return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     }
-    if !check_mfa_code(&ctx, &user, &params.code).await? {
+    if !check_mfa_code(&ctx, &user, &params.code, true).await? {
         return access::unauthenticated("Kode verifikasi salah.");
     }
     start_session(&ctx, &user, &headers).await
@@ -297,9 +324,8 @@ async fn mfa_enroll_confirm(
     if user.mfa_enabled() {
         return bad_request("Two-factor authentication is already on.");
     }
-    let settings = app_settings::Model::current(&ctx).await?;
-    if !user.verify_totp(&settings.app_name(), &params.code) {
-        return bad_request("Invalid verification code.");
+    if !check_mfa_code(&ctx, &user, &params.code, false).await? {
+        return bad_request("Kode verifikasi salah.");
     }
     let (_, codes) = user.into_active_model().enable_mfa(&ctx.db).await?;
     format::json(RecoveryCodes {
@@ -320,7 +346,7 @@ async fn mfa_disable(
     if !user.mfa_enabled() {
         return bad_request("Two-factor authentication is off.");
     }
-    if !check_mfa_code(&ctx, &user, &params.code).await? {
+    if !check_mfa_code(&ctx, &user, &params.code, true).await? {
         return bad_request("Invalid verification code.");
     }
     user.into_active_model().disable_mfa(&ctx.db).await?;
