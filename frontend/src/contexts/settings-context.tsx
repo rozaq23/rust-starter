@@ -9,6 +9,11 @@ interface Settings {
     app_name: string;
     timezone: string;
     date_format: string;
+    /** Media image chosen in Pengaturan > Umum; `null` = the built-in logo. */
+    logo_url: string | null;
+    favicon_url: string | null;
+    /** `#rrggbb`; `null` keeps the theme colour. */
+    primary_color: string | null;
 }
 
 /** Shown until the server answers (and if it cannot). Mirrors the backend defaults. */
@@ -16,7 +21,44 @@ const DEFAULTS: Settings = {
     app_name: 'Starter Admin',
     timezone: 'Asia/Jakarta',
     date_format: 'dd/MM/yyyy',
+    logo_url: null,
+    favicon_url: null,
+    primary_color: null,
 };
+
+const DEFAULT_FAVICON = '/logo.svg';
+/** Theme variables that follow the brand colour. */
+const BRAND_VARS = ['--primary', '--ring', '--sidebar-primary'];
+const BRAND_FOREGROUND_VARS = ['--primary-foreground', '--sidebar-primary-foreground'];
+
+/** White or near-black text, whichever reads better on `hex` (WCAG relative luminance). */
+function readableOn(hex: string): string {
+    const channel = (i: number) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+    return luminance > 0.4 ? 'oklch(0.2 0 0)' : 'oklch(1 0 0)';
+}
+
+function applyBrand(settings: Settings) {
+    const root = document.documentElement.style;
+    for (const name of [...BRAND_VARS, ...BRAND_FOREGROUND_VARS]) root.removeProperty(name);
+    if (settings.primary_color) {
+        const foreground = readableOn(settings.primary_color);
+        for (const name of BRAND_VARS) root.setProperty(name, settings.primary_color);
+        for (const name of BRAND_FOREGROUND_VARS) root.setProperty(name, foreground);
+    }
+
+    let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!icon) {
+        icon = document.createElement('link');
+        icon.rel = 'icon';
+        document.head.appendChild(icon);
+    }
+    icon.removeAttribute('type');
+    icon.href = settings.favicon_url ?? DEFAULT_FAVICON;
+}
 
 interface SettingsContextType {
     settings: Settings;
@@ -36,6 +78,9 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
                       app_name: query.data.appName,
                       timezone: query.data.timezone,
                       date_format: query.data.dateFormat,
+                      logo_url: query.data.logoUrl,
+                      favicon_url: query.data.faviconUrl,
+                      primary_color: query.data.primaryColor,
                   }
                 : DEFAULTS,
         [query.data],
@@ -44,6 +89,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         document.title = settings.app_name;
         configureClock({ timeZone: settings.timezone, dateFormat: settings.date_format });
+        applyBrand(settings);
     }, [settings]);
 
     const value = useMemo(

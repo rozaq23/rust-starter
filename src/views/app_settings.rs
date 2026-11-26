@@ -21,7 +21,7 @@ pub struct SettingField {
     pub id: String,
     pub label: String,
     pub description: String,
-    /// `text` | `secret` | `number` | `bool` | `select`
+    /// `text` | `secret` | `number` | `bool` | `select` | `color` | `media`
     pub kind: String,
     pub options: Vec<SettingOption>,
     #[ts(type = "number | null")]
@@ -65,6 +65,8 @@ impl SettingsPage {
                 Kind::Secret { max_len } => ("secret", vec![], None, None, Some(max_len)),
                 Kind::Number { min, max } => ("number", vec![], Some(min), Some(max), None),
                 Kind::Bool => ("bool", vec![], None, None, None),
+                Kind::Color => ("color", vec![], None, None, None),
+                Kind::Media => ("media", vec![], None, None, None),
                 Kind::Select(opts) => (
                     "select",
                     opts.iter()
@@ -122,6 +124,10 @@ pub struct PublicSettings {
     pub app_name: String,
     pub timezone: String,
     pub date_format: String,
+    pub logo_url: Option<String>,
+    pub favicon_url: Option<String>,
+    /// `#rrggbb`; `null` keeps the theme colour.
+    pub primary_color: Option<String>,
 }
 
 impl From<&Values> for PublicSettings {
@@ -130,6 +136,9 @@ impl From<&Values> for PublicSettings {
             app_name: values.app_name(),
             timezone: values.timezone(),
             date_format: values.date_format(),
+            logo_url: values.media_url("general.logo"),
+            favicon_url: values.media_url("general.favicon"),
+            primary_color: values.primary_color(),
         }
     }
 }

@@ -27,7 +27,7 @@ export function LoginPage({ templateParam }: { templateParam?: number }) {
 
   const brand: LoginBrand = {
     name: settings.app_name,
-    logoUrl: "/logo.svg",
+    logoUrl: settings.logo_url ?? "/logo.svg",
   };
   const renderForm = useCallback((layout: LoginFormLayout) => <LoginForm layout={layout} />, []);
 

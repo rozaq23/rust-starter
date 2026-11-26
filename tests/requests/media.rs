@@ -123,3 +123,47 @@ async fn incomplete_s3_settings_are_reported_by_the_storage_test() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn the_logo_and_colour_reach_the_public_settings() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let upload = |name: &str| {
+            let (k, v) = auth_header(&admin.token);
+            request
+                .post("/api/media")
+                .add_header(k, v)
+                .multipart(form(name, b"data".to_vec()))
+        };
+        let put = |values: serde_json::Value| {
+            let (k, v) = auth_header(&admin.token);
+            request
+                .put("/api/settings")
+                .add_header(k, v)
+                .json(&json!({ "values": values }))
+        };
+        let logo: MediaResponse = serde_json::from_str(&upload("logo.png").await.text()).unwrap();
+        let pdf: MediaResponse = serde_json::from_str(&upload("doc.pdf").await.text()).unwrap();
+
+        assert_eq!(
+            put(json!({ "general.logo": pdf.id })).await.status_code(),
+            400
+        );
+        assert_eq!(
+            put(json!({ "display.primary_color": "red" }))
+                .await
+                .status_code(),
+            400
+        );
+        let res = put(json!({ "general.logo": logo.id, "display.primary_color": "#0f766e" })).await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+
+        let public: serde_json::Value =
+            serde_json::from_str(&request.get("/api/settings/public").await.text()).unwrap();
+        assert_eq!(public["logoUrl"], json!(logo.url));
+        assert_eq!(public["faviconUrl"], json!(null));
+        assert_eq!(public["primaryColor"], json!("#0f766e"));
+    })
+    .await;
+}

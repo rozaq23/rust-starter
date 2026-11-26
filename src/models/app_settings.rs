@@ -37,6 +37,10 @@ pub enum Kind {
         max: i64,
     },
     Bool,
+    /// `#rrggbb`, or empty for the theme default.
+    Color,
+    /// The public id of an image in Media, or empty for none.
+    Media,
     /// `(value, label)` pairs.
     Select(&'static [(&'static str, &'static str)]),
 }
@@ -91,6 +95,15 @@ impl Definition {
             }
             Kind::Number { min, max } => value.as_i64().is_some_and(|n| (min..=max).contains(&n)),
             Kind::Bool => value.is_boolean(),
+            Kind::Color => value.as_str().is_some_and(|s| {
+                s.is_empty()
+                    || (s.len() == 7
+                        && s.starts_with('#')
+                        && s[1..].chars().all(|c| c.is_ascii_hexdigit()))
+            }),
+            Kind::Media => value
+                .as_str()
+                .is_some_and(|s| s.is_empty() || Uuid::parse_str(s).is_ok()),
             Kind::Select(options) => value
                 .as_str()
                 .is_some_and(|s| options.iter().any(|(v, _)| *v == s)),
@@ -110,6 +123,8 @@ impl Definition {
             }
             Kind::Number { min, max } => format!("{}: harus angka {min}–{max}.", self.label),
             Kind::Bool => format!("{}: harus ya/tidak.", self.label),
+            Kind::Color => format!("{}: warna harus berformat #rrggbb.", self.label),
+            Kind::Media => format!("{}: pilih gambar dari Media.", self.label),
             Kind::Select(_) => format!("{}: pilihan tidak dikenal.", self.label),
         })
     }
@@ -159,6 +174,22 @@ pub const CATALOG: &[Definition] = &[
             required: true,
         },
         default: DefaultValue::Text("Starter Admin"),
+    },
+    Definition {
+        group: "general",
+        key: "logo",
+        label: "Logo",
+        description: "Tampil di sidebar dan halaman login. Pilih gambar persegi dari Media; kosongkan untuk logo bawaan.",
+        kind: Kind::Media,
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "general",
+        key: "favicon",
+        label: "Favicon",
+        description: "Ikon di tab browser. Gambar persegi kecil (PNG 64×64 cukup); kosongkan untuk ikon bawaan.",
+        kind: Kind::Media,
+        default: DefaultValue::Text(""),
     },
     Definition {
         group: "security",
@@ -224,6 +255,14 @@ pub const CATALOG: &[Definition] = &[
             ("yyyy-MM-dd", "2026-12-31"),
         ]),
         default: DefaultValue::Text("dd/MM/yyyy"),
+    },
+    Definition {
+        group: "display",
+        key: "primary_color",
+        label: "Warna utama",
+        description: "Warna tombol, tautan, dan sorotan. Kosongkan untuk warna tema bawaan.",
+        kind: Kind::Color,
+        default: DefaultValue::Text(""),
     },
     Definition {
         group: "email",
@@ -399,6 +438,20 @@ impl Values {
         self.text("general.app_name")
     }
 
+    /// Public link of a Media image setting, if one is chosen.
+    #[must_use]
+    pub fn media_url(&self, id: &str) -> Option<String> {
+        Some(self.text(id))
+            .filter(|pid| !pid.is_empty())
+            .map(|pid| format!("/api/media/{pid}/file"))
+    }
+
+    /// `#rrggbb`, or `None` for the theme default.
+    #[must_use]
+    pub fn primary_color(&self) -> Option<String> {
+        Some(self.text("display.primary_color")).filter(|c| !c.is_empty())
+    }
+
     #[must_use]
     pub fn session_days(&self) -> i64 {
         self.number("security.session_days")
@@ -503,6 +556,28 @@ pub type Change = (&'static Definition, Value);
 
 /// Validate `group.key → value` pairs against the catalog.
 ///
+/// Media settings must point at an existing image.
+///
+/// # Errors
+/// A message for the admin naming the setting.
+pub async fn verify_media(db: &DatabaseConnection, changes: &[Change]) -> Result<(), String> {
+    for (def, value) in changes {
+        let Some(pid) = value.as_str().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        if !matches!(def.kind, Kind::Media) {
+            continue;
+        }
+        let ok = super::medias::Model::find_by_pid(db, pid)
+            .await
+            .is_ok_and(|m| m.is_image());
+        if !ok {
+            return Err(format!("{}: gambar tidak ditemukan di Media.", def.label));
+        }
+    }
+    Ok(())
+}
+
 /// # Errors
 /// The first problem, worded for the admin.
 pub fn check_changes(changes: &BTreeMap<String, Value>) -> Result<Vec<Change>, String> {

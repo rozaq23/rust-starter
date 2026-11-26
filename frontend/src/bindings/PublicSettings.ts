@@ -3,4 +3,8 @@
 /**
  * `GET /api/settings/public` — what the login page and every screen may know.
  */
-export type PublicSettings = { appName: string, timezone: string, dateFormat: string, };
+export type PublicSettings = { appName: string, timezone: string, dateFormat: string, logoUrl: string | null, faviconUrl: string | null, 
+/**
+ * `#rrggbb`; `null` keeps the theme colour.
+ */
+primaryColor: string | null, };

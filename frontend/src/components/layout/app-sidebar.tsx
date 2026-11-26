@@ -1,5 +1,6 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { ChevronRight, Leaf } from 'lucide-react'
+import { useSettings } from '@/contexts/settings-context'
 import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState } from 'react'
 
@@ -194,6 +195,7 @@ function RailActiveMark() {
 
 /** The brand mark doubles as the Beranda link; a ring marks it while on the dashboard. */
 function HomeLogo({ isActive }: { isActive: boolean }) {
+  const { settings } = useSettings()
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -207,7 +209,7 @@ function HomeLogo({ isActive }: { isActive: boolean }) {
           )}
         >
           <Link to="/dashboard" aria-label="Beranda" aria-current={isActive ? 'page' : undefined}>
-            <Leaf />
+            {settings.logo_url ? <img src={settings.logo_url} alt="" className="size-full rounded-[inherit] object-cover" /> : <Leaf />}
           </Link>
         </SidebarMenuButton>
       </SidebarMenuItem>

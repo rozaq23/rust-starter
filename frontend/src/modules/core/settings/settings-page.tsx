@@ -17,6 +17,7 @@ import { PERMISSIONS } from "@/lib/rbac";
 import { cn, rangeKeys } from "@/lib/utils";
 
 import type { SettingField } from "@/bindings/SettingField";
+import { MediaPicker } from "./media-picker";
 import type { LucideIcon } from "lucide-react";
 
 type Value = string | number | boolean;
@@ -216,7 +217,7 @@ function FieldRow({
             onClick={() => onChange(field.defaultValue)}
             className="justify-self-start text-xs text-muted-foreground underline-offset-4 hover:underline"
           >
-            Kembalikan ke bawaan ({String(defaultLabel(field))})
+            Kembalikan ke bawaan{field.defaultValue === "" ? "" : ` (${String(defaultLabel(field))})`}
           </button>
         )}
       </div>
@@ -243,6 +244,27 @@ function FieldRow({
               </option>
             ))}
           </select>
+        ) : field.kind === "media" ? (
+          <MediaPicker id={inputId} value={String(value)} disabled={disabled} onChange={onChange} />
+        ) : field.kind === "color" ? (
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              aria-label={field.label}
+              className="h-9 w-12 shrink-0 cursor-pointer rounded-md border bg-transparent p-1 disabled:cursor-not-allowed"
+              value={String(value) || "#c96442"}
+              onChange={(e) => onChange(e.target.value)}
+              disabled={disabled}
+            />
+            <Input
+              id={inputId}
+              placeholder="Warna tema bawaan"
+              maxLength={7}
+              value={String(value)}
+              onChange={(e) => onChange(e.target.value.trim())}
+              disabled={disabled}
+            />
+          </div>
         ) : field.kind === "secret" ? (
           <Input
             id={inputId}

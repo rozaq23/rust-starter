@@ -35,6 +35,9 @@ async fn update(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "core.setting.update").await?;
     let changes = app_settings::check_changes(&params.values).map_err(Error::BadRequest)?;
+    app_settings::verify_media(&ctx.db, &changes)
+        .await
+        .map_err(Error::BadRequest)?;
     // Which settings changed, never their values (some are secrets).
     let changed: Vec<String> = changes.iter().map(|(def, _)| def.id()).collect();
     let values = app_settings::Model::apply(&ctx, changes).await?;
