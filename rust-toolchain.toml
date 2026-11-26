@@ -1,0 +1,5 @@
+# Pinned Rust toolchain: rustup switches to it automatically in this repo (local and CI).
+# Bump together with the `rust:` image in the Dockerfile.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]

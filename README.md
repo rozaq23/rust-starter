@@ -57,23 +57,26 @@ Starter kit full-stack berbasis [Loco](https://loco.rs) ("Rails for Rust") denga
 
 ## Development Lokal
 
-Prasyarat: Rust dan [Bun](https://bun.sh).
+Prasyarat: Rust 1.100 (otomatis dari `rust-toolchain.toml` via rustup), [Bun](https://bun.sh) 1.4.5+, dan [just](https://just.systems) (`winget install Casey.Just` atau `cargo install just`).
 
 ```sh
-# 1. Build frontend (backend menyajikan frontend/dist)
-cd frontend && bun install && bun run build && cd ..
-
-# 2. Jalankan backend -> http://localhost:5150
-cargo loco start
+just setup    # sekali: install dependency frontend, build, buat database + data demo
+just dev      # backend + Vite (hot reload) dalam satu terminal → http://localhost:5173
 ```
 
-Untuk hot reload frontend, jalankan `bun run dev` di folder `frontend/` (http://localhost:5173). Request `/api` otomatis di-proxy ke backend.
+`just` tanpa argumen menampilkan semua perintah. Yang paling sering dipakai:
 
-Isi data demo (menghapus user & role kustom yang ada, lalu memuat `src/fixtures/*.yaml`):
+| Perintah | Fungsi |
+|---|---|
+| `just dev` | Backend + frontend dengan hot reload (Ctrl+C menghentikan keduanya) |
+| `just start` | Backend saja, menyajikan frontend hasil build → http://localhost:5150 |
+| `just seed` | Kembalikan database ke data demo (`src/fixtures/*.yaml`) |
+| `just check` | fmt + clippy + test + type-check frontend — jalankan sebelum commit |
+| `just user <email> <nama> <password> [role]` | Buat user lewat CLI |
 
-```sh
-cargo loco db seed --reset
-```
+`just` tidak membaca `.env` di root (file itu khusus Docker Compose), jadi lokal tetap memakai SQLite. Request `/api` di-proxy Vite ke backend (port 5150).
+
+Data demo (`just seed`):
 
 | Email | Role | Bisa |
 |---|---|---|
@@ -89,7 +92,7 @@ Semua akun demo berpassword `12341234`. Di halaman login (development) ada panel
 Atau buat admin sendiri (registrasi publik sengaja tidak ada — user dibuat admin dari halaman Pengguna):
 
 ```sh
-cargo loco task user:create email:admin@example.com name:Admin password:<password> role:super_admin
+just user admin@example.com Admin <password> super_admin
 ```
 
 Development lokal **tidak butuh `.env`**; default ada di `config/development.yaml` (SQLite, port 5150). Untuk override pribadi, buat `config/development.local.yaml` (otomatis di-merge dan di-ignore git).
@@ -98,7 +101,7 @@ Development lokal **tidak butuh `.env`**; default ada di `config/development.yam
 
 ```sh
 cp .env.example .env    # lalu isi password DB, JWT_SECRET, SMTP, HOST
-docker compose up -d --build
+just up                 # = docker compose up -d --build
 docker compose exec app /usr/app/starter-cli task user:create email:... name:... password:... role:super_admin
 ```
 

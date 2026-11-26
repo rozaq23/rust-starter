@@ -7,7 +7,8 @@ on:
   pull_request:
 
 env:
-  RUST_TOOLCHAIN: stable
+  # Keep in step with rust-toolchain.toml.
+  RUST_TOOLCHAIN: "1.100.0"
   TOOLCHAIN_PROFILE: minimal
 
 jobs:
@@ -91,6 +92,9 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - name: Setup bun
         uses: oven-sh/setup-bun@v2
+        with:
+          # Reads `packageManager` (bun@x.y.z).
+          bun-version-file: frontend/package.json
       - name: Build frontend
         run: bun install --frozen-lockfile && bun run build
         working-directory: ./frontend

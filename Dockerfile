@@ -1,5 +1,6 @@
 # 1) Frontend: built with bun (lockfile: frontend/bun.lock).
-FROM oven/bun:1 AS frontend
+# Keep in step with `packageManager` in frontend/package.json.
+FROM oven/bun:1.4.5 AS frontend
 
 WORKDIR /usr/src/frontend
 
@@ -9,7 +10,8 @@ COPY frontend/ ./
 RUN bun run build
 
 # 2) Backend.
-FROM rust:1.99-slim-trixie AS builder
+# Keep in step with rust-toolchain.toml.
+FROM rust:1.100-slim-trixie AS builder
 
 WORKDIR /usr/src/
 

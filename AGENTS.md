@@ -61,10 +61,10 @@ objects, no extra queries per layer). Shared per-request checks live in
 ## Before you call it done
 
 ```sh
-cargo fmt --all
-cargo clippy --all-targets -- -D warnings
-cargo test
+just check   # cargo fmt, clippy -D warnings, cargo test, frontend type-check
 ```
+
+Project commands live in the `justfile` (`just` lists them).
 
 ## More
 
