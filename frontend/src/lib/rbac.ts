@@ -27,6 +27,7 @@ export const PERMISSIONS = {
   CORE_MEDIA_DELETE: 'core.media.delete',
   CORE_ANNOUNCEMENT_READ: 'core.announcement.read',
   CORE_ANNOUNCEMENT_MANAGE: 'core.announcement.manage',
+  CORE_APIKEY_MANAGE: 'core.apikey.manage',
 } as const
 
 /** True when `held` contains `required`. */

@@ -44,6 +44,11 @@ pub const PERMISSIONS: &[(&str, &str, &str)] = &[
         "core",
         "Create, change and delete announcements",
     ),
+    (
+        "core.apikey.manage",
+        "core",
+        "Create and delete your own API keys",
+    ),
 ];
 
 /// Features (permission groups): `(key, label, category)`.

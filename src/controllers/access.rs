@@ -4,12 +4,16 @@
 use axum::http::{HeaderMap, StatusCode};
 use loco_rs::{auth::jwt::UserClaims, controller::ErrorDetail, prelude::*};
 
-use crate::models::{app_settings, audit_logs, sessions, users};
+use crate::models::{api_keys, app_settings, audit_logs, sessions, users};
 
 /// Claim holding the session (refresh token) an access token belongs to.
 pub const SESSION_CLAIM: &str = "sid";
 /// Claim holding the pid of the admin who is impersonating.
 pub const IMPERSONATOR_CLAIM: &str = "imp";
+/// Claim holding the pid of the API key a request was made with.
+pub const API_KEY_CLAIM: &str = "key";
+/// Lifetime of the access token minted for one API-key request.
+const API_KEY_TOKEN_SECONDS: u64 = 60;
 
 /// 403 with the framework's error body.
 pub fn forbidden<T>(message: &str) -> Result<T> {
@@ -54,6 +58,12 @@ pub fn is_impersonating(claims: &UserClaims) -> bool {
     claim(claims, IMPERSONATOR_CLAIM).is_some()
 }
 
+/// The API key behind a request, when it was made with one.
+#[must_use]
+pub fn api_key_pid(claims: &UserClaims) -> Option<Uuid> {
+    claim(claims, API_KEY_CLAIM).and_then(|s| Uuid::parse_str(s).ok())
+}
+
 /// The signed-in user. 401 when the account is gone or disabled, or its session was revoked.
 pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::Model> {
     let Ok(user) = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await else {
@@ -61,6 +71,15 @@ pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::M
     };
     if !user.can_sign_in() {
         return unauthorized("account disabled");
+    }
+    if let Some(pid) = api_key_pid(&auth.claims) {
+        // Deleted or expired since the token was minted (at most a minute ago).
+        let live = api_keys::Model::find_by_pid(&ctx.db, &pid)
+            .await
+            .is_ok_and(|k| !k.is_expired() && k.user_id == user.id);
+        if !live {
+            return unauthorized("api key revoked");
+        }
     }
     if let Some(pid) = session_pid(&auth.claims) {
         let live = sessions::Model::find_by_pid(&ctx.db, &pid)
@@ -82,11 +101,17 @@ pub async fn authorize(
     let user = current_user(ctx, auth).await?;
     let permissions = user.permissions(&ctx.db).await?;
     ensure_2fa(ctx, auth, &user, &permissions).await?;
-    if permissions.can(permission) {
-        Ok(user)
-    } else {
-        forbidden("You do not have permission to do this.")
+    if !permissions.can(permission) {
+        return forbidden("You do not have permission to do this.");
     }
+    // A key only carries the permissions it was given (and still needs the user to hold them).
+    if let Some(pid) = api_key_pid(&auth.claims) {
+        let key = api_keys::Model::find_by_pid(&ctx.db, &pid).await?;
+        if !key.permissions().iter().any(|k| k == permission) {
+            return forbidden("This API key does not have this permission.");
+        }
+    }
+    Ok(user)
 }
 
 /// When the 2FA policy (`security.require_2fa` setting) covers this user and they have not
@@ -179,4 +204,81 @@ impl Client {
         .await?;
         Ok(())
     }
+}
+
+fn json_error(status: StatusCode, error: &str, description: &str) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    (
+        status,
+        axum::Json(serde_json::json!({ "error": error, "description": description })),
+    )
+        .into_response()
+}
+
+/// Middleware: `Authorization: Bearer sk_…` becomes a one-minute access token for the
+/// key's owner carrying the key's id, so every handler keeps using `auth::JWT` and
+/// `authorize` (which then also checks the key's own permission list). Account
+/// endpoints (`/api/auth`, `/api/me`) never accept a key.
+pub async fn api_key_auth(
+    axum::extract::State(ctx): axum::extract::State<AppContext>,
+    mut request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let presented = request
+        .headers()
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .filter(|token| token.starts_with(api_keys::KEY_PREFIX))
+        .map(str::to_string);
+    let Some(presented) = presented else {
+        return next.run(request).await;
+    };
+    let path = request.uri().path();
+    if path.starts_with("/api/auth") || path.starts_with("/api/me") {
+        return json_error(
+            StatusCode::FORBIDDEN,
+            "forbidden",
+            "API keys cannot be used for account endpoints.",
+        );
+    }
+    let found = match api_keys::Model::authenticate(&ctx.db, &presented).await {
+        Ok(Some(found)) => found,
+        Ok(None) => {
+            return json_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthorized",
+                "Invalid or expired API key.",
+            )
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "api key lookup failed");
+            return json_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_server_error",
+                "Internal Server Error",
+            );
+        }
+    };
+    let (key, owner) = found;
+    let token = ctx.config.get_jwt_config().ok().and_then(|jwt| {
+        let mut claims = serde_json::Map::new();
+        claims.insert(API_KEY_CLAIM.into(), serde_json::json!(key.pid.to_string()));
+        owner
+            .generate_jwt_with(&jwt.secret, API_KEY_TOKEN_SECONDS, claims)
+            .ok()
+    });
+    let Some(header) =
+        token.and_then(|t| axum::http::HeaderValue::from_str(&format!("Bearer {t}")).ok())
+    else {
+        return json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
+            "Internal Server Error",
+        );
+    };
+    request
+        .headers_mut()
+        .insert(axum::http::header::AUTHORIZATION, header);
+    next.run(request).await
 }

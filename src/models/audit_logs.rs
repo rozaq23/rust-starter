@@ -48,6 +48,8 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("announcement.created", "Membuat pengumuman"),
     ("announcement.updated", "Mengubah pengumuman"),
     ("announcement.deleted", "Menghapus pengumuman"),
+    ("apikey.created", "Membuat API key"),
+    ("apikey.deleted", "Menghapus API key"),
 ];
 
 /// The admin-facing label of an action key.

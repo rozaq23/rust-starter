@@ -15,3 +15,5 @@ mod medias;
 mod notifications;
 
 mod announcements;
+
+mod api_keys;

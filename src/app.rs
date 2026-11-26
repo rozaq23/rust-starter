@@ -19,7 +19,7 @@ use std::path::Path;
 use crate::{
     controllers,
     models::_entities::{
-        announcements, app_settings, audit_logs, medias, notifications, roles, sessions,
+        announcements, api_keys, app_settings, audit_logs, medias, notifications, roles, sessions,
         user_roles, users,
     },
     tasks,
@@ -68,8 +68,17 @@ impl Hooks for App {
         Ok(vec![])
     }
 
+    /// API keys turn into access tokens before any handler runs.
+    async fn after_routes(router: axum::Router, ctx: &AppContext) -> Result<axum::Router> {
+        Ok(router.layer(axum::middleware::from_fn_with_state(
+            ctx.clone(),
+            controllers::access::api_key_auth,
+        )))
+    }
+
     fn routes(ctx: &AppContext) -> AppRoutes {
         let routes = AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::api_keys::routes())
             .add_route(controllers::announcements::routes())
             .add_route(controllers::notifications::routes())
             .add_route(controllers::media::routes())
@@ -108,6 +117,7 @@ impl Hooks for App {
         truncate_table(&ctx.db, user_roles::Entity).await?;
         truncate_table(&ctx.db, sessions::Entity).await?;
         truncate_table(&ctx.db, notifications::Entity).await?;
+        truncate_table(&ctx.db, api_keys::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         // Back to the catalog defaults (a stored policy such as required 2FA must not survive).
         truncate_table(&ctx.db, app_settings::Entity).await?;

@@ -20,3 +20,5 @@ pub mod media;
 pub mod notifications;
 
 pub mod announcements;
+
+pub mod api_keys;

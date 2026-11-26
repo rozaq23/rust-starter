@@ -1,4 +1,5 @@
 pub mod announcements;
+pub mod api_keys;
 pub mod app_settings;
 pub mod audit_logs;
 pub mod auth;

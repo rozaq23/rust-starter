@@ -93,6 +93,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             Some("core.announcement.read"),
         ),
         entry(
+            "core.api_keys",
+            "API keys",
+            "/core/api-keys",
+            "key",
+            SYSTEM,
+            Some("core.apikey.manage"),
+        ),
+        entry(
             "core.audit_log",
             "Audit log",
             "/core/audit-log",

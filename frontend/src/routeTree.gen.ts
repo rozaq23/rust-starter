@@ -19,6 +19,7 @@ import { Route as AppDashboardIndexRouteImport } from './routes/_app/dashboard/i
 import { Route as AppAccountProfileIndexRouteImport } from './routes/_app/account/profile/index'
 import { Route as AppAccountSecurityIndexRouteImport } from './routes/_app/account/security/index'
 import { Route as AppCoreAnnouncementsIndexRouteImport } from './routes/_app/core/announcements/index'
+import { Route as AppCoreApiKeysIndexRouteImport } from './routes/_app/core/api-keys/index'
 import { Route as AppCoreAuditLogIndexRouteImport } from './routes/_app/core/audit-log/index'
 import { Route as AppCoreMediaIndexRouteImport } from './routes/_app/core/media/index'
 import { Route as AppCorePermissionsIndexRouteImport } from './routes/_app/core/permissions/index'
@@ -79,6 +80,11 @@ const AppCoreAnnouncementsIndexRoute =
     path: '/core/announcements/',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const AppCoreApiKeysIndexRoute = AppCoreApiKeysIndexRouteImport.update({
+  id: '/core/api-keys/',
+  path: '/core/api-keys/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppCoreAuditLogIndexRoute = AppCoreAuditLogIndexRouteImport.update({
   id: '/core/audit-log/',
   path: '/core/audit-log/',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/account/profile/': typeof AppAccountProfileIndexRoute
   '/account/security/': typeof AppAccountSecurityIndexRoute
   '/core/announcements/': typeof AppCoreAnnouncementsIndexRoute
+  '/core/api-keys/': typeof AppCoreApiKeysIndexRoute
   '/core/audit-log/': typeof AppCoreAuditLogIndexRoute
   '/core/media/': typeof AppCoreMediaIndexRoute
   '/core/permissions/': typeof AppCorePermissionsIndexRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/account/profile': typeof AppAccountProfileIndexRoute
   '/account/security': typeof AppAccountSecurityIndexRoute
   '/core/announcements': typeof AppCoreAnnouncementsIndexRoute
+  '/core/api-keys': typeof AppCoreApiKeysIndexRoute
   '/core/audit-log': typeof AppCoreAuditLogIndexRoute
   '/core/media': typeof AppCoreMediaIndexRoute
   '/core/permissions': typeof AppCorePermissionsIndexRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/_app/account/profile/': typeof AppAccountProfileIndexRoute
   '/_app/account/security/': typeof AppAccountSecurityIndexRoute
   '/_app/core/announcements/': typeof AppCoreAnnouncementsIndexRoute
+  '/_app/core/api-keys/': typeof AppCoreApiKeysIndexRoute
   '/_app/core/audit-log/': typeof AppCoreAuditLogIndexRoute
   '/_app/core/media/': typeof AppCoreMediaIndexRoute
   '/_app/core/permissions/': typeof AppCorePermissionsIndexRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/account/profile/'
     | '/account/security/'
     | '/core/announcements/'
+    | '/core/api-keys/'
     | '/core/audit-log/'
     | '/core/media/'
     | '/core/permissions/'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/account/profile'
     | '/account/security'
     | '/core/announcements'
+    | '/core/api-keys'
     | '/core/audit-log'
     | '/core/media'
     | '/core/permissions'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/_app/account/profile/'
     | '/_app/account/security/'
     | '/_app/core/announcements/'
+    | '/_app/core/api-keys/'
     | '/_app/core/audit-log/'
     | '/_app/core/media/'
     | '/_app/core/permissions/'
@@ -332,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoreAnnouncementsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/core/api-keys/': {
+      id: '/_app/core/api-keys/'
+      path: '/core/api-keys'
+      fullPath: '/core/api-keys/'
+      preLoaderRoute: typeof AppCoreApiKeysIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/core/audit-log/': {
       id: '/_app/core/audit-log/'
       path: '/core/audit-log'
@@ -405,6 +424,7 @@ interface AppRouteRouteChildren {
   AppAccountProfileIndexRoute: typeof AppAccountProfileIndexRoute
   AppAccountSecurityIndexRoute: typeof AppAccountSecurityIndexRoute
   AppCoreAnnouncementsIndexRoute: typeof AppCoreAnnouncementsIndexRoute
+  AppCoreApiKeysIndexRoute: typeof AppCoreApiKeysIndexRoute
   AppCoreAuditLogIndexRoute: typeof AppCoreAuditLogIndexRoute
   AppCoreMediaIndexRoute: typeof AppCoreMediaIndexRoute
   AppCorePermissionsIndexRoute: typeof AppCorePermissionsIndexRoute
@@ -422,6 +442,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAccountProfileIndexRoute: AppAccountProfileIndexRoute,
   AppAccountSecurityIndexRoute: AppAccountSecurityIndexRoute,
   AppCoreAnnouncementsIndexRoute: AppCoreAnnouncementsIndexRoute,
+  AppCoreApiKeysIndexRoute: AppCoreApiKeysIndexRoute,
   AppCoreAuditLogIndexRoute: AppCoreAuditLogIndexRoute,
   AppCoreMediaIndexRoute: AppCoreMediaIndexRoute,
   AppCorePermissionsIndexRoute: AppCorePermissionsIndexRoute,

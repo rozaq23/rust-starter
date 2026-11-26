@@ -12,6 +12,8 @@ import type { LoginResponse } from "@/bindings/LoginResponse";
 import type { Menu } from "@/bindings/Menu";
 import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
 import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
+import type { ApiKeyResponse } from "@/bindings/ApiKeyResponse";
+import type { CreatedApiKey } from "@/bindings/CreatedApiKey";
 import type { AuditAction } from "@/bindings/AuditAction";
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
 import type { MediaResponse } from "@/bindings/MediaResponse";
@@ -101,6 +103,11 @@ export interface paths {
     post: Op<AnnouncementResponse, AnnouncementBody>;
   }>;
   "/api/announcements/active": Item<{ get: Op<AnnouncementResponse[]> }>;
+  "/api/api-keys": Item<{
+    get: Op<ApiKeyResponse[]>;
+    post: Op<CreatedApiKey, { name: string; permissionKeys: string[]; expiresInDays: number | null }>;
+  }>;
+  "/api/api-keys/{id}": Item<{ delete: Op<Empty, never, Id> }>;
   "/api/announcements/{id}": Item<{
     put: Op<AnnouncementResponse, AnnouncementBody, Id>;
     delete: Op<Empty, never, Id>;
