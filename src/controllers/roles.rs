@@ -5,10 +5,6 @@ use serde_json::json;
 
 use crate::{controllers::access, models::roles, views::roles::RoleResponse};
 
-fn parse_id(id: &str) -> Result<i64> {
-    id.parse().map_err(|_| Error::NotFound)
-}
-
 #[debug_handler]
 async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     access::authorize(&ctx, &auth, "iam.role.read").await?;
@@ -23,7 +19,7 @@ async fn show(
     Path(id): Path<String>,
 ) -> Result<Response> {
     access::authorize(&ctx, &auth, "iam.role.read").await?;
-    let role = roles::Model::find_by_id(&ctx.db, parse_id(&id)?).await?;
+    let role = roles::Model::find_by_pid(&ctx.db, &id).await?;
     format::json(RoleResponse::from(&role))
 }
 
@@ -49,7 +45,7 @@ async fn update(
     Json(params): Json<roles::UpdateParams>,
 ) -> Result<Response> {
     access::authorize(&ctx, &auth, "iam.role.update").await?;
-    let role = roles::Model::find_by_id(&ctx.db, parse_id(&id)?).await?;
+    let role = roles::Model::find_by_pid(&ctx.db, &id).await?;
     if role.is_locked() {
         return bad_request("The super admin role cannot be changed.");
     }
@@ -71,7 +67,7 @@ async fn remove(
     Path(id): Path<String>,
 ) -> Result<Response> {
     access::authorize(&ctx, &auth, "iam.role.delete").await?;
-    let role = roles::Model::find_by_id(&ctx.db, parse_id(&id)?).await?;
+    let role = roles::Model::find_by_pid(&ctx.db, &id).await?;
     if role.is_system {
         return bad_request("System roles cannot be deleted.");
     }

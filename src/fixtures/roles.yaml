@@ -1,0 +1,56 @@
+# Demo roles for `cargo loco db seed`. The roles migration creates the system roles
+# (id 1 super_admin, id 2 employee; pid ...0001 and ...0002), so demo roles start at 3.
+# Keys in `permission_keys` must exist in `PERMISSIONS` (src/models/roles.rs).
+---
+- id: 3
+  pid: 00000000-0000-0000-0000-000000000003
+  key: admin
+  name: Administrator
+  description: Kelola pengguna dan peran, tanpa akses super admin.
+  group_name: Admin
+  is_active: true
+  is_system: false
+  permission_keys:
+    - iam.user.read
+    - iam.user.create
+    - iam.user.update
+    - iam.user.delete
+    - iam.user.impersonate
+    - iam.role.read
+    - iam.role.create
+    - iam.role.update
+    - iam.role.delete
+    - iam.role.assign
+    - iam.permission.read
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 4
+  pid: 00000000-0000-0000-0000-000000000004
+  key: user_manager
+  name: Pengelola Pengguna
+  description: Menambah, mengubah, dan mengatur peran pengguna.
+  group_name: Admin
+  is_active: true
+  is_system: false
+  permission_keys:
+    - iam.user.read
+    - iam.user.create
+    - iam.user.update
+    - iam.role.read
+    - iam.role.assign
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 5
+  pid: 00000000-0000-0000-0000-000000000005
+  key: viewer
+  name: Peninjau
+  description: Hanya melihat pengguna, peran, dan katalog izin.
+  group_name: Umum
+  is_active: true
+  is_system: false
+  permission_keys:
+    - iam.user.read
+    - iam.role.read
+    - iam.permission.read
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"

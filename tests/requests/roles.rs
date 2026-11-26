@@ -15,6 +15,8 @@ async fn builtin_roles_are_listed_and_locked() {
         let keys: Vec<_> = list.iter().map(|r| r.key.as_str()).collect();
         assert_eq!(keys, [roles::SUPER_ADMIN, roles::DEFAULT_ROLE]);
         assert!(list[0].is_locked);
+        // Only public UUIDs leave the API, never the integer primary key.
+        assert!(list.iter().all(|r| uuid::Uuid::parse_str(&r.id).is_ok()));
 
         let (k, v) = auth_header(&admin.token);
         let res = request

@@ -56,7 +56,21 @@ workers:
   #   - BackgroundQueue - Workers operate asynchronously in the background, processing queued.
   #   - ForegroundBlocking - Workers operate in the foreground and block until tasks are completed.
   #   - BackgroundAsync - Workers operate asynchronously in the background, processing tasks with async capabilities.
-  mode: BackgroundAsync
+  # Production: jobs go to the Redis queue (survive restarts, processed by `start --worker`
+  # or `start --server-and-worker`).
+  mode: BackgroundQueue
+
+# Background job queue (Redis).
+queue:
+  kind: Redis
+  uri: <%= get_env(name="REDIS_URL") %>
+  num_workers: <%= get_env(name="WORKER_THREADS", default="2") %>
+
+# Cache shared by every app instance (Redis).
+cache:
+  kind: Redis
+  uri: <%= get_env(name="REDIS_URL") %>
+  max_size: <%= get_env(name="REDIS_POOL_SIZE", default="10") %>
 
   
 

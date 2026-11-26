@@ -30,6 +30,34 @@ not, read it directly — it is a normal markdown file.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
+## Layering (clean architecture, the Loco way)
+
+This project wants clear layers, but expressed through Loco's own layout — **no
+`services/` or `repositories/` folders and no repository traits**: generators
+write to the fixed layout, and SeaORM already is the repository.
+
+| Layer | Lives in | Holds |
+|---|---|---|
+| Delivery | `src/controllers/` | parse input → `access::authorize` → one or two model calls → render a view. No business rules. |
+| Presentation | `src/views/` (exported to `frontend/src/bindings/` by ts-rs) | response DTOs; never serialize an entity |
+| Use cases / domain | `impl Model` / `impl ActiveModel` in `src/models/<name>.rs` | business rules, workflows, validation (`Validatable`) |
+| Persistence | SeaORM entities (`_entities/`, generated) + finders on the model | queries; no raw `Entity::find()` in controllers |
+| Side effects | `src/workers/`, `src/tasks/`, `src/mailers/` | background jobs, CLI, email |
+| Config | `config/*.yaml` → `src/data/settings.rs` | settings; no `std::env::var` |
+
+**Ids:** primary keys stay integer (fast joins, what the generators produce). Anything
+that leaves the API — JSON `id` fields, URL params, query filters — is the row's UUID
+`pid` (`ColType::UuidUniq`, set in `before_save`, looked up with `find_by_pid`). Never
+expose an integer id.
+
+**Databases:** SQLite in local development, Postgres + Redis (job queue, cache) in
+production. Write queries that behave the same on both — e.g. `LOWER(col) LIKE` instead of
+`contains` for case-insensitive search, real JSON values (not strings) for `json` columns.
+
+Keep layering zero-cost: plain functions and static dispatch (no `dyn` repository
+objects, no extra queries per layer). Shared per-request checks live in
+`src/controllers/access.rs`.
+
 ## Before you call it done
 
 ```sh

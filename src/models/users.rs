@@ -3,7 +3,10 @@ use std::collections::BTreeSet;
 use async_trait::async_trait;
 use chrono::{offset::Local, Duration, Utc};
 use loco_rs::{auth::jwt, hash, prelude::*};
-use sea_orm::LoaderTrait;
+use sea_orm::{
+    sea_query::{Expr, ExprTrait, Func},
+    JoinType, LoaderTrait, RelationTrait,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use totp_rs::{Builder, Secret, Totp};
@@ -40,7 +43,8 @@ pub struct ListParams {
     pub page: Option<u64>,
     pub page_size: Option<u64>,
     pub search: Option<String>,
-    pub role_id: Option<i64>,
+    /// Public id (`pid`) of a role.
+    pub role_id: Option<Uuid>,
     pub banned: Option<bool>,
 }
 
@@ -409,11 +413,16 @@ impl Model {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
+            // LOWER(..) LIKE: case-insensitive on Postgres too (plain LIKE is case-sensitive there).
+            let pattern = format!("%{}%", search.to_lowercase());
+            let matches = |col: users::Column| {
+                Expr::expr(Func::lower(Expr::col((users::Entity, col)))).like(pattern.as_str())
+            };
             query = query.filter(
                 Condition::any()
-                    .add(users::Column::Name.contains(search))
-                    .add(users::Column::DisplayName.contains(search))
-                    .add(users::Column::Email.contains(search)),
+                    .add(matches(users::Column::Name))
+                    .add(matches(users::Column::DisplayName))
+                    .add(matches(users::Column::Email)),
             );
         }
         if let Some(banned) = params.banned {
@@ -422,10 +431,11 @@ impl Model {
         if let Some(role_id) = params.role_id {
             query = query
                 .inner_join(user_roles::Entity)
-                .filter(user_roles::Column::RoleId.eq(role_id));
+                .join(JoinType::InnerJoin, user_roles::Relation::Roles.def())
+                .filter(roles::roles::Column::Pid.eq(role_id));
         }
         let page_size = params.page_size.unwrap_or(20).clamp(1, MAX_PAGE_SIZE);
-        let page = params.page.unwrap_or(1).max(1);
+        let page = std::cmp::max(params.page.unwrap_or(1), 1);
         let paginator = query.paginate(db, page_size);
         let total = paginator.num_items().await?;
         let users = paginator.fetch_page(page - 1).await?;

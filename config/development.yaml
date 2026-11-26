@@ -128,3 +128,7 @@ settings:
   impersonation_minutes: 30
   # Send the refresh cookie only over HTTPS.
   secure_cookies: false
+
+# Cache in process memory (production uses Redis, see production.yaml).
+cache:
+  kind: InMem

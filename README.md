@@ -6,8 +6,8 @@ Starter kit full-stack berbasis [Loco](https://loco.rs) ("Rails for Rust") denga
 |---|---|
 | Backend | Loco (di atas Axum), SeaORM; auth JWT + refresh token (cookie httpOnly), 2FA TOTP, RBAC |
 | Frontend | Admin panel: React 19, Vite, TanStack Router + Query, Tailwind, shadcn/ui |
-| Database | SQLite (development/test), PostgreSQL (Docker/production) |
-| Background job | Worker async in-process (tanpa Redis) |
+| Database | SQLite (development/test), PostgreSQL (production) |
+| Job & cache | Development: in-process + memori. Production: Redis (antrean job + cache) |
 | Deploy | Dockerfile multi-stage + Docker Compose |
 
 ## Struktur Folder
@@ -35,7 +35,7 @@ Starter kit full-stack berbasis [Loco](https://loco.rs) ("Rails for Rust") denga
 │   ├── test.yaml
 │   └── production.yaml     # Secret via get_env(...) tanpa default: gagal boot jika belum di-set
 ├── frontend/               # Admin panel (SPA, disajikan Loco dari frontend/dist)
-│   ├── components.json     # Konfigurasi shadcn (`pnpm dlx shadcn@latest add <komponen>`)
+│   ├── components.json     # Konfigurasi shadcn (`bunx shadcn@latest add <komponen>`)
 │   └── src/
 │       ├── routes/         # Halaman (TanStack Router, berbasis file)
 │       │   ├── index.tsx   # Login (+ langkah kode 2FA)
@@ -51,25 +51,42 @@ Starter kit full-stack berbasis [Loco](https://loco.rs) ("Rails for Rust") denga
 ├── .claude/, AGENTS.md     # Panduan Loco untuk AI coding agent
 ├── Cargo.toml              # Cargo workspace (app + migration)
 ├── Dockerfile              # Build image production (frontend + backend)
-├── compose.yaml            # app + PostgreSQL (+ volume storage/ untuk avatar)
+├── compose.yaml            # app + PostgreSQL + Redis (+ volume storage/ untuk avatar)
 └── .env.example            # Template variabel env untuk Docker Compose
 ```
 
 ## Development Lokal
 
-Prasyarat: Rust, Node.js, pnpm.
+Prasyarat: Rust dan [Bun](https://bun.sh).
 
 ```sh
 # 1. Build frontend (backend menyajikan frontend/dist)
-cd frontend && pnpm install && pnpm build && cd ..
+cd frontend && bun install && bun run build && cd ..
 
 # 2. Jalankan backend -> http://localhost:5150
 cargo loco start
 ```
 
-Untuk hot reload frontend, jalankan `pnpm dev` di folder `frontend/` (http://localhost:5173). Request `/api` otomatis di-proxy ke backend.
+Untuk hot reload frontend, jalankan `bun run dev` di folder `frontend/` (http://localhost:5173). Request `/api` otomatis di-proxy ke backend.
 
-Buat admin pertama (registrasi publik sengaja tidak ada — user dibuat admin dari halaman Pengguna):
+Isi data demo (menghapus user & role kustom yang ada, lalu memuat `src/fixtures/*.yaml`):
+
+```sh
+cargo loco db seed --reset
+```
+
+| Email | Role | Bisa |
+|---|---|---|
+| `superadmin@example.com` | Super Admin | Semua |
+| `administrator@example.com` | Administrator | Semua fitur IAM, tanpa status super admin |
+| `manager@example.com` | Pengelola Pengguna | Tambah/ubah user, atur role |
+| `viewer@example.com` | Peninjau | Hanya melihat user, role, permission |
+| `employee@example.com` | Employee | Tidak ada izin (hanya dashboard & akun sendiri) |
+| `nonaktif@example.com` | Employee | Akun nonaktif — login ditolak |
+
+Semua akun demo berpassword `12341234`. Di halaman login (development) ada panel **Login cepat** untuk masuk sekali klik. Seeder menolak berjalan di production.
+
+Atau buat admin sendiri (registrasi publik sengaja tidak ada — user dibuat admin dari halaman Pengguna):
 
 ```sh
 cargo loco task user:create email:admin@example.com name:Admin password:<password> role:super_admin
@@ -87,7 +104,7 @@ docker compose exec app /usr/app/starter-cli task user:create email:... name:...
 
 `.env` hanya dibaca oleh Docker Compose dan diteruskan sebagai environment variable ke container; `config/production.yaml` mengambilnya lewat `get_env(...)`. Aplikasi sendiri tidak membaca `.env`.
 
-Migrasi database berjalan otomatis saat app start (`DB_AUTO_MIGRATE`, default `true`).
+Migrasi database berjalan otomatis saat app start (`DB_AUTO_MIGRATE`, default `true`). Container app menjalankan web server **dan** worker (`start --server-and-worker`), mengambil job dari Redis; untuk skala besar jalankan container tambahan dengan `start --worker`.
 
 ## Perintah Umum
 
@@ -101,7 +118,7 @@ Migrasi database berjalan otomatis saat app start (`DB_AUTO_MIGRATE`, default `t
 | `cargo loco task <nama>` | Jalankan task |
 | `cargo loco doctor` | Cek konfigurasi & koneksi |
 | `cargo test` | Jalankan test (sekaligus regenerate `frontend/src/bindings`) |
-| `pnpm typecheck` (di `frontend/`) | Cek tipe frontend |
+| `bun run typecheck` (di `frontend/`) | Cek tipe frontend |
 
 ## Auth & Akses
 

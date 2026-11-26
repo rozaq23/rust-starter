@@ -21,7 +21,7 @@ pub struct RoleResponse {
 impl From<&roles::Model> for RoleResponse {
     fn from(role: &roles::Model) -> Self {
         Self {
-            id: role.id.to_string(),
+            id: role.pid.to_string(),
             key: role.key.clone(),
             name: role.name.clone(),
             description: role.description.clone(),
@@ -48,7 +48,7 @@ pub struct RoleRef {
 impl From<&roles::Model> for RoleRef {
     fn from(role: &roles::Model) -> Self {
         Self {
-            id: role.id.to_string(),
+            id: role.pid.to_string(),
             key: role.key.clone(),
             name: role.name.clone(),
             group_name: role.group_name.clone(),

@@ -11,6 +11,8 @@ pub struct Model {
     #[sea_orm(primary_key)]
     pub id: i64,
     #[sea_orm(unique)]
+    pub pid: Uuid,
+    #[sea_orm(unique)]
     pub key: String,
     pub name: String,
     #[sea_orm(column_type = "Text", nullable)]

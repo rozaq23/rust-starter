@@ -46,8 +46,9 @@ async fn admin_lists_searches_and_filters_users() {
         assert_eq!(list.total, 3);
 
         let (k, v) = auth_header(&admin.token);
+        // Case-insensitive on every database (Postgres LIKE is case-sensitive).
         let res = request
-            .get("/api/users?search=alice")
+            .get("/api/users?search=ALICE")
             .add_header(k, v)
             .await;
         let list: UserList = serde_json::from_str(&res.text()).unwrap();
@@ -70,11 +71,24 @@ async fn admin_lists_searches_and_filters_users() {
             .unwrap();
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .get(&format!("/api/users?roleId={}&pageSize=1", super_admin.id))
+            .get(&format!("/api/users?roleId={}&pageSize=1", super_admin.pid))
             .add_header(k, v)
             .await;
         let list: UserList = serde_json::from_str(&res.text()).unwrap();
         assert_eq!((list.total, list.data.len()), (1, 1));
+
+        // Role filter + search together (both tables have a `name` column).
+        let (k, v) = auth_header(&admin.token);
+        let res = request
+            .get(&format!(
+                "/api/users?roleId={}&search=ADMIN",
+                super_admin.pid
+            ))
+            .add_header(k, v)
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+        let list: UserList = serde_json::from_str(&res.text()).unwrap();
+        assert_eq!(list.total, 1);
     })
     .await;
 }
@@ -117,7 +131,7 @@ async fn admin_creates_assigns_and_deactivates_a_user() {
         let res = request
             .put(&format!("/api/users/{}/roles", created.id))
             .add_header(k, v)
-            .json(&serde_json::json!({ "roleIds": [super_admin.id.to_string()] }))
+            .json(&serde_json::json!({ "roleIds": [super_admin.pid.to_string()] }))
             .await;
         assert_eq!(res.status_code(), 200);
         assert!(user.permissions(&ctx.db).await.unwrap().super_admin);

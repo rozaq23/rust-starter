@@ -1,3 +1,5 @@
+# Users for `cargo loco db seed`. user1/user2 are used by the tests.
+# Every user here (demo included) has the password 12341234 — development only.
 ---
 - id: 1
   pid: 11111111-1111-1111-1111-111111111111
@@ -17,3 +19,57 @@
   is_active: true
   created_at: "2023-11-12T12:34:56.789Z"
   updated_at: "2023-11-12T12:34:56.789Z"
+- id: 3
+  pid: 00000000-0000-4000-8000-000000000003
+  email: superadmin@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-demo-00000000-0000-4000-8000-000000000003
+  name: Super Admin
+  is_active: true
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 4
+  pid: 00000000-0000-4000-8000-000000000004
+  email: administrator@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-demo-00000000-0000-4000-8000-000000000004
+  name: Budi Administrator
+  is_active: true
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 5
+  pid: 00000000-0000-4000-8000-000000000005
+  email: manager@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-demo-00000000-0000-4000-8000-000000000005
+  name: Sari Pengelola
+  is_active: true
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 6
+  pid: 00000000-0000-4000-8000-000000000006
+  email: viewer@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-demo-00000000-0000-4000-8000-000000000006
+  name: Andi Peninjau
+  is_active: true
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 7
+  pid: 00000000-0000-4000-8000-000000000007
+  email: employee@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-demo-00000000-0000-4000-8000-000000000007
+  name: Dewi Karyawan
+  is_active: true
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"
+- id: 8
+  pid: 00000000-0000-4000-8000-000000000008
+  email: nonaktif@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-demo-00000000-0000-4000-8000-000000000008
+  name: Rudi Nonaktif
+  is_active: false
+  created_at: "2026-01-01T00:00:00Z"
+  updated_at: "2026-01-01T00:00:00Z"

@@ -84,7 +84,7 @@ export function UsersTable() {
         pageSize: limit,
         search: search || undefined,
         // The API takes a single roleId; the facet is multi-select, so honour the first pick.
-        roleId: roleSel?.[0] ? Number(roleSel[0]) : undefined,
+        roleId: roleSel?.[0],
         banned,
       },
     },

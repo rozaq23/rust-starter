@@ -89,7 +89,14 @@ impl ActiveModelBehavior for ActiveModel {
         C: ConnectionTrait,
     {
         self.validate()?;
-        if !insert && self.updated_at.is_unchanged() {
+        if insert {
+            let mut this = self;
+            if this.pid.is_not_set() {
+                this.pid = ActiveValue::Set(Uuid::new_v4());
+            }
+            return Ok(this);
+        }
+        if self.updated_at.is_unchanged() {
             let mut this = self;
             this.updated_at = ActiveValue::Set(chrono::Utc::now().into());
             Ok(this)
@@ -148,13 +155,37 @@ impl Model {
             .await?)
     }
 
+    /// The role behind a public id (the `id` the API shows). Not found for a malformed id.
+    ///
     /// # Errors
-    /// `EntityNotFound` when no role has this id.
-    pub async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self> {
-        Entity::find_by_id(id)
+    /// `EntityNotFound` when no role has this pid.
+    pub async fn find_by_pid(db: &DatabaseConnection, pid: &str) -> ModelResult<Self> {
+        let pid = Uuid::parse_str(pid).map_err(|_| ModelError::EntityNotFound)?;
+        Entity::find()
+            .filter(roles::Column::Pid.eq(pid))
             .one(db)
             .await?
             .ok_or_else(|| ModelError::EntityNotFound)
+    }
+
+    /// Internal ids of the roles with these public ids.
+    ///
+    /// # Errors
+    /// `EntityNotFound` when any pid is malformed or unknown.
+    pub async fn ids_for_pids(db: &DatabaseConnection, pids: &[String]) -> ModelResult<Vec<i64>> {
+        let pids = pids
+            .iter()
+            .map(|p| Uuid::parse_str(p).map_err(|_| ModelError::EntityNotFound))
+            .collect::<ModelResult<std::collections::BTreeSet<_>>>()?;
+        let found = Entity::find()
+            .filter(roles::Column::Pid.is_in(pids.iter().copied()))
+            .all(db)
+            .await?;
+        if found.len() == pids.len() {
+            Ok(found.into_iter().map(|r| r.id).collect())
+        } else {
+            Err(ModelError::EntityNotFound)
+        }
     }
 
     /// # Errors

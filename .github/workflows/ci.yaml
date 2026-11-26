@@ -89,13 +89,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - name: Setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{matrix.node-version}}
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
       - name: Build frontend
-        # pnpm version comes from `packageManager` in frontend/package.json.
-        run: corepack enable && pnpm install --frozen-lockfile && pnpm build
+        run: bun install --frozen-lockfile && bun run build
         working-directory: ./frontend
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2

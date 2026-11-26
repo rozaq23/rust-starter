@@ -12,12 +12,13 @@ use loco_rs::{
     Result,
 };
 use migration::Migrator;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use std::path::Path;
 
 #[allow(unused_imports)]
 use crate::{
     controllers,
-    models::_entities::{sessions, user_roles, users},
+    models::_entities::{roles, sessions, user_roles, users},
     tasks,
     workers::downloader::DownloadWorker,
 };
@@ -90,15 +91,28 @@ impl Hooks for App {
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
-        // Roles are not truncated: `super_admin` and `employee` come from a migration.
         truncate_table(&ctx.db, user_roles::Entity).await?;
         truncate_table(&ctx.db, sessions::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
+        // System roles (`super_admin`, `employee`) come from a migration and stay.
+        roles::Entity::delete_many()
+            .filter(roles::Column::IsSystem.eq(false))
+            .exec(&ctx.db)
+            .await?;
         Ok(())
     }
+    /// `cargo loco db seed --reset`: demo users and roles from `src/fixtures/`.
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string())
-            .await?;
+        // Every fixture user shares a published password: never load them in production.
+        if ctx.environment == Environment::Production {
+            return Err(loco_rs::Error::string(
+                "refusing to seed demo users (known password) in production",
+            ));
+        }
+        let fixture = |name: &str| base.join(name).display().to_string();
+        db::seed::<users::ActiveModel>(&ctx.db, &fixture("users.yaml")).await?;
+        db::seed::<roles::ActiveModel>(&ctx.db, &fixture("roles.yaml")).await?;
+        db::seed::<user_roles::ActiveModel>(&ctx.db, &fixture("user_roles.yaml")).await?;
         Ok(())
     }
 }

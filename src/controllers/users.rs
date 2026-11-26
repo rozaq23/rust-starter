@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::{
     controllers::{access, auth::MIN_PASSWORD_LENGTH},
-    models::{sessions, users},
+    models::{roles, sessions, users},
     views::users::{Created, PermissionSet, UserList, UserResponse, UserRoleIds, UserSummary},
 };
 
@@ -71,7 +71,7 @@ async fn get_roles(
     let user = users::Model::find_by_pid(&ctx.db, &id).await?;
     let roles = user.roles(&ctx.db).await?;
     format::json(UserRoleIds {
-        role_ids: roles.iter().map(|r| r.id.to_string()).collect(),
+        role_ids: roles.iter().map(|r| r.pid.to_string()).collect(),
     })
 }
 
@@ -84,12 +84,7 @@ async fn set_roles(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.role.assign").await?;
     let user = load_other(&ctx, &actor, &id).await?;
-    let role_ids = params
-        .role_ids
-        .iter()
-        .map(|id| id.parse::<i64>())
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|_| Error::BadRequest("invalid role id".into()))?;
+    let role_ids = roles::Model::ids_for_pids(&ctx.db, &params.role_ids).await?;
     user.set_roles(&ctx.db, &role_ids).await?;
     format::json(json!({}))
 }

@@ -83,7 +83,7 @@ export interface paths {
       UserList,
       never,
       never,
-      { page?: number; pageSize?: number; search?: string; roleId?: number; banned?: boolean }
+      { page?: number; pageSize?: number; search?: string; roleId?: string; banned?: boolean }
     >;
     post: Op<Created, { email: string; password: string; name?: string }>;
   }>;
