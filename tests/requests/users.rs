@@ -170,3 +170,87 @@ async fn admin_cannot_act_on_own_account() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn delete_archives_and_restore_brings_back() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let target =
+            prepare_data::init_user_login(&request, &ctx, "arsip@example.com", roles::DEFAULT_ROLE)
+                .await;
+        let id = target.user.pid.to_string();
+        let call = |method: &str, path: String| {
+            let (k, v) = auth_header(&admin.token);
+            match method {
+                "delete" => request.delete(&path).add_header(k, v),
+                "get" => request.get(&path).add_header(k, v),
+                _ => request.post(&path).add_header(k, v),
+            }
+        };
+
+        // Purge needs an archived user first.
+        assert_eq!(
+            call("post", format!("/api/users/{id}/purge"))
+                .await
+                .status_code(),
+            400
+        );
+
+        assert_eq!(
+            call("delete", format!("/api/users/{id}"))
+                .await
+                .status_code(),
+            200
+        );
+        // Hidden from the default list, shown with archived=true, counted apart.
+        let list: UserList =
+            serde_json::from_str(&call("get", "/api/users".into()).await.text()).unwrap();
+        assert!(list.data.iter().all(|u| u.email != "arsip@example.com"));
+        let list: UserList =
+            serde_json::from_str(&call("get", "/api/users?archived=true".into()).await.text())
+                .unwrap();
+        assert_eq!(list.total, 1);
+        assert!(list.data[0].archived_at.is_some());
+        let summary: serde_json::Value =
+            serde_json::from_str(&call("get", "/api/users/summary".into()).await.text()).unwrap();
+        assert_eq!(summary["archived"], 1);
+
+        // No sign-in, and the open session is gone.
+        let res = prepare_data::login(&request, "arsip@example.com", USER_PASSWORD).await;
+        assert_eq!(res.status_code(), 401);
+        let (k, v) = auth_header(&target.token);
+        assert_eq!(
+            request
+                .get("/api/me/profile")
+                .add_header(k, v)
+                .await
+                .status_code(),
+            401
+        );
+
+        assert_eq!(
+            call("post", format!("/api/users/{id}/restore"))
+                .await
+                .status_code(),
+            200
+        );
+        let res = prepare_data::login(&request, "arsip@example.com", USER_PASSWORD).await;
+        assert_eq!(res.status_code(), 200);
+
+        assert_eq!(
+            call("delete", format!("/api/users/{id}"))
+                .await
+                .status_code(),
+            200
+        );
+        assert_eq!(
+            call("post", format!("/api/users/{id}/purge"))
+                .await
+                .status_code(),
+            200
+        );
+        assert!(users::Model::find_by_pid(&ctx.db, &id).await.is_err());
+    })
+    .await;
+}

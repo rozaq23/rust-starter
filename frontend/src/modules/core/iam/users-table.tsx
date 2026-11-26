@@ -6,6 +6,8 @@ import {
   LogIn,
   MoreHorizontal,
   Plus,
+  Archive,
+  ArchiveRestore,
   ShieldBan,
   ShieldCheck,
   Trash2,
@@ -51,7 +53,16 @@ type BulkAction = "activate" | "deactivate" | "delete";
 
 const PAGE_SIZE = INFINITE_PAGE_SIZE;
 const err = (e: unknown, f: string) => (e instanceof ApiClientError ? e.userMessage : f);
-const statusOf = (u: User) => (u.isActive ? "Aktif" : "Nonaktif");
+const statusOf = (u: User) => (u.archivedAt ? "Diarsipkan" : u.isActive ? "Aktif" : "Nonaktif");
+
+type ConfirmAction = "activate" | "deactivate" | "restore" | "purge";
+
+const CONFIRM: Record<ConfirmAction, { title: string; description: (email: string) => string; button: string; done: string; destructive: boolean }> = {
+  activate: { title: "Aktifkan pengguna?", description: (e) => `${e} akan dapat masuk kembali.`, button: "Aktifkan", done: "Pengguna diaktifkan.", destructive: false },
+  deactivate: { title: "Nonaktifkan pengguna?", description: (e) => `${e} akan kehilangan akses dan sesinya dicabut.`, button: "Nonaktifkan", done: "Pengguna dinonaktifkan.", destructive: true },
+  restore: { title: "Pulihkan pengguna?", description: (e) => `${e} kembali ke daftar pengguna dan dapat masuk lagi.`, button: "Pulihkan", done: "Pengguna dipulihkan.", destructive: false },
+  purge: { title: "Hapus permanen?", description: (e) => `${e} dan semua datanya dihapus selamanya. Tindakan ini tidak dapat dibatalkan.`, button: "Hapus permanen", done: "Pengguna dihapus permanen.", destructive: true },
+};
 
 /** Users list — standard data-table page over SERVER pagination (overview → toolbar → table). */
 export function UsersTable() {
@@ -62,7 +73,7 @@ export function UsersTable() {
   const limit = PAGE_SIZE;
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [stat, setStat] = useState("all");
-  const [confirm, setConfirm] = useState<{ user: User; action: "activate" | "deactivate" } | null>(null);
+  const [confirm, setConfirm] = useState<{ user: User; action: ConfirmAction } | null>(null);
   const [bulk, setBulk] = useState<{ action: BulkAction; users: User[]; reset: () => void } | null>(null);
   const [rolesFor, setRolesFor] = useState<User | null>(null);
   const [accessFor, setAccessFor] = useState<User | null>(null);
@@ -75,7 +86,8 @@ export function UsersTable() {
   const search = (filterOf("pengguna") as string | undefined) ?? "";
   const roleSel = filterOf("role") as string[] | undefined;
   const statusSel = filterOf("status") as string[] | undefined;
-  const banned = statusSel?.includes("Nonaktif") ? true : statusSel?.includes("Aktif") ? false : undefined;
+  const archived = statusSel?.includes("Diarsipkan") ?? false;
+  const banned = archived ? undefined : statusSel?.includes("Nonaktif") ? true : statusSel?.includes("Aktif") ? false : undefined;
 
   const list = $api.useQuery("get", "/api/users", {
     params: {
@@ -86,6 +98,7 @@ export function UsersTable() {
         // The API takes a single roleId; the facet is multi-select, so honour the first pick.
         roleId: roleSel?.[0],
         banned,
+        archived: archived || undefined,
       },
     },
   });
@@ -100,7 +113,9 @@ export function UsersTable() {
   const activate = $api.useMutation("post", "/api/users/{id}/activate");
   const deactivate = $api.useMutation("post", "/api/users/{id}/deactivate");
   const remove = $api.useMutation("delete", "/api/users/{id}");
-  const busy = activate.isPending || deactivate.isPending;
+  const restore = $api.useMutation("post", "/api/users/{id}/restore");
+  const purge = $api.useMutation("post", "/api/users/{id}/purge");
+  const busy = activate.isPending || deactivate.isPending || restore.isPending || purge.isPending;
 
   const users = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -121,6 +136,7 @@ export function UsersTable() {
       { key: "all", label: "Total pengguna", icon: UsersIcon, count: t },
       { key: "Aktif", label: "Aktif", icon: ShieldCheck, count: a, tone: "good" },
       { key: "Nonaktif", label: "Nonaktif", icon: ShieldBan, count: Math.max(0, t - a) },
+      { key: "Diarsipkan", label: "Diarsipkan", icon: Archive, count: summary.data?.archived ?? 0 },
     ];
   }, [summary.data]);
 
@@ -137,14 +153,14 @@ export function UsersTable() {
     const { user, action } = confirm;
     const opts = {
       onSuccess: () => {
-        toast.success(action === "activate" ? "Pengguna diaktifkan." : "Pengguna dinonaktifkan.");
+        toast.success(CONFIRM[action].done);
         invalidate();
         setConfirm(null);
       },
       onError: (e: unknown) => toast.error(err(e, "Gagal memperbarui pengguna.")),
     };
-    if (action === "activate") activate.mutate({ params: { path: { id: user.id } } }, opts);
-    else deactivate.mutate({ params: { path: { id: user.id } } }, opts);
+    const mutation = { activate, deactivate, restore, purge }[action];
+    mutation.mutate({ params: { path: { id: user.id } } }, opts);
   };
 
   const runBulk = async () => {
@@ -168,7 +184,7 @@ export function UsersTable() {
 
     const failed = results.filter((r) => r.status === "rejected").length;
     const ok = targets.length - failed;
-    const label = bulk.action === "activate" ? "diaktifkan" : bulk.action === "deactivate" ? "dinonaktifkan" : "removed";
+    const label = bulk.action === "activate" ? "diaktifkan" : bulk.action === "deactivate" ? "dinonaktifkan" : "diarsipkan";
     if (ok > 0) toast.success(`${ok} pengguna ${label}.`);
     if (failed > 0) toast.error(`${failed} pengguna gagal diproses.`);
 
@@ -229,7 +245,7 @@ export function UsersTable() {
           const s = statusOf(row.original);
           return (
             <span className="flex items-center gap-2">
-              <ActiveBadge active={s === "Aktif"} />
+              {s === "Diarsipkan" ? <Badge variant="outline">Diarsipkan</Badge> : <ActiveBadge active={s === "Aktif"} />}
             </span>
           );
         },
@@ -248,6 +264,7 @@ export function UsersTable() {
                 PERMISSIONS.IAM_ROLE_READ,
                 PERMISSIONS.IAM_ROLE_ASSIGN,
                 PERMISSIONS.IAM_USER_IMPERSONATE,
+                PERMISSIONS.IAM_USER_DELETE,
               ]}
             >
               <DropdownMenu>
@@ -255,6 +272,17 @@ export function UsersTable() {
                   <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  {user.archivedAt ? (
+                    <ShowForPermission permission={PERMISSIONS.IAM_USER_DELETE}>
+                      <DropdownMenuItem onClick={() => setConfirm({ user, action: "restore" })}>
+                        <ArchiveRestore className="mr-2 h-4 w-4" /> Pulihkan
+                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive" onClick={() => setConfirm({ user, action: "purge" })}>
+                        <Trash2 className="mr-2 h-4 w-4" /> Hapus permanen
+                      </DropdownMenuItem>
+                    </ShowForPermission>
+                  ) : (
+                  <>
                   <ShowForPermission permission={PERMISSIONS.IAM_ROLE_READ}>
                     <DropdownMenuItem onClick={() => setAccessFor(user)}>
                       <KeyRound className="mr-2 h-4 w-4" /> Lihat akses
@@ -292,6 +320,8 @@ export function UsersTable() {
                         </DropdownMenuItem>
                       )}
                     </ShowForPermission>
+                  )}
+                  </>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -349,7 +379,7 @@ export function UsersTable() {
               searchKey="pengguna"
               searchPlaceholder="Cari nama atau email…"
               facets={[
-                { columnId: "status", title: "Status", options: [{ label: "Aktif", value: "Aktif" }, { label: "Nonaktif", value: "Nonaktif" }] },
+                { columnId: "status", title: "Status", options: [{ label: "Aktif", value: "Aktif" }, { label: "Nonaktif", value: "Nonaktif" }, { label: "Diarsipkan", value: "Diarsipkan" }] },
                 ...(roleOptions.length > 0 ? [{ columnId: "role", title: "Peran", options: roleOptions }] : []),
               ]}
               rightActions={
@@ -366,7 +396,7 @@ export function UsersTable() {
                     ]
                   : []),
                 ...(canDelete
-                  ? [{ label: "Hapus", variant: "destructive" as const, icon: <Trash2 className="size-4" />, onClick: (rows: User[]) => setBulk({ action: "delete", users: rows, reset: () => table.resetRowSelection() }) }]
+                  ? [{ label: "Arsipkan", variant: "destructive" as const, icon: <Archive className="size-4" />, onClick: (rows: User[]) => setBulk({ action: "delete", users: rows, reset: () => table.resetRowSelection() }) }]
                   : []),
               ]}
             />
@@ -379,14 +409,10 @@ export function UsersTable() {
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={confirm?.action === "activate" ? "Aktifkan pengguna?" : "Nonaktifkan pengguna?"}
-        description={
-          confirm?.action === "activate"
-            ? `${confirm?.user.email} akan dapat masuk kembali.`
-            : `${confirm?.user.email} akan kehilangan akses dan sesinya dicabut.`
-        }
-        variant={confirm?.action === "activate" ? "default" : "destructive"}
-        confirmText={confirm?.action === "activate" ? "Aktifkan" : "Nonaktifkan"}
+        title={confirm ? CONFIRM[confirm.action].title : ""}
+        description={confirm ? CONFIRM[confirm.action].description(confirm.user.email) : ""}
+        variant={confirm && CONFIRM[confirm.action].destructive ? "destructive" : "default"}
+        confirmText={confirm ? CONFIRM[confirm.action].button : ""}
         isLoading={busy}
         onConfirm={onConfirm}
       />
@@ -399,17 +425,17 @@ export function UsersTable() {
             ? `Aktifkan ${bulk.users.length} pengguna?`
             : bulk?.action === "deactivate"
               ? `Nonaktifkan ${bulk.users.length} pengguna?`
-              : `Hapus ${bulk?.users.length ?? 0} pengguna?`
+              : `Arsipkan ${bulk?.users.length ?? 0} pengguna?`
         }
         description={
           bulk?.action === "activate"
             ? "Pengguna terpilih akan dapat masuk kembali."
             : bulk?.action === "deactivate"
               ? "Pengguna terpilih kehilangan akses dan sesinya dicabut."
-              : "Pengguna terpilih dihapus dan sesinya dicabut. Tindakan ini tidak dapat dibatalkan."
+              : "Pengguna terpilih diarsipkan dan sesinya dicabut. Bisa dipulihkan dari filter Diarsipkan."
         }
         variant={bulk?.action === "activate" ? "default" : "destructive"}
-        confirmText={bulk?.action === "activate" ? "Aktifkan" : bulk?.action === "deactivate" ? "Nonaktifkan" : "Hapus"}
+        confirmText={bulk?.action === "activate" ? "Aktifkan" : bulk?.action === "deactivate" ? "Nonaktifkan" : "Arsipkan"}
         isLoading={bulkBusy}
         onConfirm={() => void runBulk()}
       />

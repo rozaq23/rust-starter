@@ -3,4 +3,4 @@
 /**
  * `GET /api/users/summary`.
  */
-export type UserSummary = { total: number, active: number, };
+export type UserSummary = { total: number, active: number, archived: number, };

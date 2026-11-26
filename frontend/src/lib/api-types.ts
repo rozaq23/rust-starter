@@ -85,7 +85,7 @@ export interface paths {
       UserList,
       never,
       never,
-      { page?: number; pageSize?: number; search?: string; roleId?: string; banned?: boolean }
+      { page?: number; pageSize?: number; search?: string; roleId?: string; banned?: boolean; archived?: boolean }
     >;
     post: Op<Created, { email: string; password: string; name?: string }>;
   }>;
@@ -99,6 +99,8 @@ export interface paths {
   "/api/users/{id}/activate": Item<{ post: Op<Empty, never, Id> }>;
   "/api/users/{id}/deactivate": Item<{ post: Op<Empty, never, Id> }>;
   "/api/users/{id}/reset-password": Item<{ post: Op<Empty, { newPassword: string }, Id> }>;
+  "/api/users/{id}/restore": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/users/{id}/purge": Item<{ post: Op<Empty, never, Id> }>;
 
   // ── roles (src/controllers/roles.rs) ──
   "/api/roles": Item<{

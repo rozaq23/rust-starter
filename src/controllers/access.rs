@@ -59,7 +59,7 @@ pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::M
     let Ok(user) = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await else {
         return unauthorized("unknown user");
     };
-    if !user.is_active {
+    if !user.can_sign_in() {
         return unauthorized("account disabled");
     }
     if let Some(pid) = session_pid(&auth.claims) {

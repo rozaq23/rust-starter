@@ -46,6 +46,9 @@ pub struct ListParams {
     /// Public id (`pid`) of a role.
     pub role_id: Option<Uuid>,
     pub banned: Option<bool>,
+    /// `true` lists only archived users; otherwise archived users are left out.
+    #[serde(default)]
+    pub archived: bool,
 }
 
 /// Body of `POST /api/users` (an admin creating an account).
@@ -428,6 +431,11 @@ impl Model {
         if let Some(banned) = params.banned {
             query = query.filter(users::Column::IsActive.eq(!banned));
         }
+        query = if params.archived {
+            query.filter(users::Column::DeletedAt.is_not_null())
+        } else {
+            query.filter(users::Column::DeletedAt.is_null())
+        };
         if let Some(role_id) = params.role_id {
             query = query
                 .inner_join(user_roles::Entity)
@@ -447,13 +455,31 @@ impl Model {
     ///
     /// # Errors
     /// DB query error.
-    pub async fn counts(db: &DatabaseConnection) -> ModelResult<(u64, u64)> {
-        let total = Entity::find().count(db).await?;
-        let active = Entity::find()
+    /// `(total, active, archived)` user counts; total and active leave archived users out.
+    pub async fn counts(db: &DatabaseConnection) -> ModelResult<(u64, u64, u64)> {
+        let live = || Entity::find().filter(users::Column::DeletedAt.is_null());
+        let total = live().count(db).await?;
+        let active = live()
             .filter(users::Column::IsActive.eq(true))
             .count(db)
             .await?;
-        Ok((total, active))
+        let archived = Entity::find()
+            .filter(users::Column::DeletedAt.is_not_null())
+            .count(db)
+            .await?;
+        Ok((total, active, archived))
+    }
+
+    /// Archived (soft-deleted): hidden from lists, cannot sign in, can be restored.
+    #[must_use]
+    pub fn is_archived(&self) -> bool {
+        self.deleted_at.is_some()
+    }
+
+    /// May open a session: active and not archived.
+    #[must_use]
+    pub fn can_sign_in(&self) -> bool {
+        self.is_active && !self.is_archived()
     }
 
     /// An admin creates an account; it gets the default role.
@@ -649,6 +675,20 @@ impl ActiveModel {
         self.magic_link_token = ActiveValue::set(None);
         self.magic_link_expiration = ActiveValue::set(None);
         self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// # Errors
+    /// DB error.
+    pub async fn archive(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        self.deleted_at = ActiveValue::set(Some(Utc::now().into()));
+        Ok(self.update(db).await?)
+    }
+
+    /// # Errors
+    /// DB error.
+    pub async fn restore(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        self.deleted_at = ActiveValue::set(None);
+        Ok(self.update(db).await?)
     }
 
     /// # Errors

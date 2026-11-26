@@ -30,6 +30,7 @@ pub struct Model {
     pub mfa_secret: Option<String>,
     pub mfa_enabled_at: Option<DateTimeWithTimeZone>,
     pub mfa_recovery_codes: Option<Json>,
+    pub deleted_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

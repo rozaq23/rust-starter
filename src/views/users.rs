@@ -16,6 +16,8 @@ pub struct UserResponse {
     pub mfa_enabled: bool,
     pub roles: Vec<RoleRef>,
     pub created_at: String,
+    /// When the user was archived (soft-deleted); `null` for live users.
+    pub archived_at: Option<String>,
 }
 
 impl UserResponse {
@@ -30,6 +32,7 @@ impl UserResponse {
             mfa_enabled: user.mfa_enabled(),
             roles: roles.iter().map(RoleRef::from).collect(),
             created_at: user.created_at.to_rfc3339(),
+            archived_at: user.deleted_at.map(|d| d.to_rfc3339()),
         }
     }
 }
@@ -53,6 +56,8 @@ pub struct UserSummary {
     pub total: u64,
     #[ts(type = "number")]
     pub active: u64,
+    #[ts(type = "number")]
+    pub archived: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]

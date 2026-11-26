@@ -157,7 +157,7 @@ async fn login(
         return access::too_many_attempts(seconds);
     }
     let user = match users::Model::find_by_email(&ctx.db, &params.email).await {
-        Ok(user) if user.verify_password(&params.password) => user,
+        Ok(user) if user.verify_password(&params.password) && !user.is_archived() => user,
         // Unknown emails count too, so a lock never tells whether an account exists.
         _ => {
             if let Some(seconds) = login_throttle::record_failure(&ctx, &key).await? {
@@ -201,7 +201,7 @@ async fn mfa_verify(
     let Ok(user) = users::Model::find_by_pid(&ctx.db, &claims.claims.pid).await else {
         return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     };
-    if !user.is_active || !user.mfa_enabled() {
+    if !user.can_sign_in() || !user.mfa_enabled() {
         return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     }
     if !check_mfa_code(&ctx, &user, &params.code, true).await? {
@@ -228,7 +228,7 @@ async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<
     let user = users::Entity::find_by_id(session.user_id)
         .one(&ctx.db)
         .await?;
-    let Some(user) = user.filter(|u| u.is_active) else {
+    let Some(user) = user.filter(users::Model::can_sign_in) else {
         session.into_active_model().revoke(&ctx.db).await?;
         return format::render()
             .status(401)
@@ -406,7 +406,7 @@ async fn impersonate(
     if target.id == admin.id {
         return bad_request("You cannot impersonate yourself.");
     }
-    if !target.is_active {
+    if !target.can_sign_in() {
         return bad_request("This account is disabled.");
     }
     if target.permissions(&ctx.db).await?.super_admin {

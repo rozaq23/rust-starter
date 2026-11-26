@@ -59,7 +59,7 @@ async fn login_as(
 ) -> Result<Response> {
     guard(&ctx)?;
     let user = users::Model::find_by_pid(&ctx.db, &params.user_id).await?;
-    if !user.is_active {
+    if !user.can_sign_in() {
         return bad_request("This account is disabled.");
     }
     tracing::warn!(user = %user.pid, "dev login used");

@@ -41,8 +41,12 @@ async fn list(
 #[debug_handler]
 async fn summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     access::authorize(&ctx, &auth, "iam.user.read").await?;
-    let (total, active) = users::Model::counts(&ctx.db).await?;
-    format::json(UserSummary { total, active })
+    let (total, active, archived) = users::Model::counts(&ctx.db).await?;
+    format::json(UserSummary {
+        total,
+        active,
+        archived,
+    })
 }
 
 #[debug_handler]
@@ -148,6 +152,8 @@ async fn reset_password(
     format::json(json!({}))
 }
 
+/// "Delete" archives: the user disappears from lists, loses every session and cannot
+/// sign in, but can be restored.
 #[debug_handler]
 async fn remove(
     auth: auth::JWT,
@@ -156,6 +162,41 @@ async fn remove(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
     let user = load_other(&ctx, &actor, &id).await?;
+    if user.is_archived() {
+        return bad_request("Pengguna ini sudah diarsipkan.");
+    }
+    let user = user.into_active_model().archive(&ctx.db).await?;
+    sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    format::json(json!({}))
+}
+
+#[debug_handler]
+async fn restore(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Path(id): Path<String>,
+) -> Result<Response> {
+    let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
+    let user = load_other(&ctx, &actor, &id).await?;
+    if !user.is_archived() {
+        return bad_request("Pengguna ini tidak diarsipkan.");
+    }
+    user.into_active_model().restore(&ctx.db).await?;
+    format::json(json!({}))
+}
+
+/// Permanent deletion, only for an archived user (two deliberate steps).
+#[debug_handler]
+async fn purge(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Path(id): Path<String>,
+) -> Result<Response> {
+    let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
+    let user = load_other(&ctx, &actor, &id).await?;
+    if !user.is_archived() {
+        return bad_request("Arsipkan pengguna terlebih dahulu sebelum menghapus permanen.");
+    }
     user.delete(&ctx.db).await?;
     format::json(json!({}))
 }
@@ -167,6 +208,8 @@ pub fn routes() -> Routes {
         .add("/", post(create))
         .add("/summary", get(summary))
         .add("/{id}", delete(remove))
+        .add("/{id}/restore", post(restore))
+        .add("/{id}/purge", post(purge))
         .add("/{id}/roles", get(get_roles))
         .add("/{id}/roles", put(set_roles))
         .add("/{id}/permissions", get(permissions))
