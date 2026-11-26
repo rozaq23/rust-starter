@@ -22,7 +22,14 @@ const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 /// The type of a setting, which also drives the form field in the admin panel.
 #[derive(Debug, Clone, Copy)]
 pub enum Kind {
+    /// `required: false` accepts an empty string ("not set").
     Text {
+        max_len: usize,
+        required: bool,
+    },
+    /// A credential: never sent back to the browser; an empty string on update keeps
+    /// the stored value.
+    Secret {
         max_len: usize,
     },
     Number {
@@ -76,9 +83,12 @@ impl Definition {
     /// A message for the admin when the value does not fit.
     pub fn check(&self, value: &Value) -> Result<(), String> {
         let ok = match self.kind {
-            Kind::Text { max_len } => value
-                .as_str()
-                .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= max_len),
+            Kind::Text { max_len, required } => value.as_str().is_some_and(|s| {
+                (!required || !s.trim().is_empty()) && s.chars().count() <= max_len
+            }),
+            Kind::Secret { max_len } => {
+                value.as_str().is_some_and(|s| s.chars().count() <= max_len)
+            }
             Kind::Number { min, max } => value.as_i64().is_some_and(|n| (min..=max).contains(&n)),
             Kind::Bool => value.is_boolean(),
             Kind::Select(options) => value
@@ -89,8 +99,14 @@ impl Definition {
             return Ok(());
         }
         Err(match self.kind {
-            Kind::Text { max_len } => {
+            Kind::Text {
+                max_len,
+                required: true,
+            } => {
                 format!("{}: wajib diisi, maksimal {max_len} karakter.", self.label)
+            }
+            Kind::Text { max_len, .. } | Kind::Secret { max_len } => {
+                format!("{}: maksimal {max_len} karakter.", self.label)
             }
             Kind::Number { min, max } => format!("{}: harus angka {min}–{max}.", self.label),
             Kind::Bool => format!("{}: harus ya/tidak.", self.label),
@@ -104,6 +120,14 @@ pub const GROUPS: &[(&str, &str)] = &[
     ("general", "Umum"),
     ("security", "Keamanan"),
     ("display", "Tampilan"),
+    ("email", "Email (SMTP)"),
+];
+
+/// SMTP transport security: `(value, label)`.
+pub const SMTP_SECURITY_OPTIONS: &[(&str, &str)] = &[
+    ("starttls", "STARTTLS (biasanya port 587)"),
+    ("tls", "TLS/SSL (biasanya port 465)"),
+    ("none", "Tanpa enkripsi (hanya server lokal)"),
 ];
 
 /// Who must turn on two-factor authentication.
@@ -120,7 +144,10 @@ pub const CATALOG: &[Definition] = &[
         key: "app_name",
         label: "Nama aplikasi",
         description: "Tampil di halaman login, judul tab, footer, dan aplikasi authenticator (2FA).",
-        kind: Kind::Text { max_len: 60 },
+        kind: Kind::Text {
+            max_len: 60,
+            required: true,
+        },
         default: DefaultValue::Text("Starter Admin"),
     },
     Definition {
@@ -187,6 +214,62 @@ pub const CATALOG: &[Definition] = &[
             ("yyyy-MM-dd", "2026-12-31"),
         ]),
         default: DefaultValue::Text("dd/MM/yyyy"),
+    },
+    Definition {
+        group: "email",
+        key: "smtp_host",
+        label: "Host SMTP",
+        description: "Mis. smtp.gmail.com. Kosongkan untuk memakai konfigurasi server (blok mailer di config/*.yaml).",
+        kind: Kind::Text { max_len: 200, required: false },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "email",
+        key: "smtp_port",
+        label: "Port SMTP",
+        description: "587 untuk STARTTLS, 465 untuk TLS/SSL.",
+        kind: Kind::Number { min: 1, max: 65535 },
+        default: DefaultValue::Number(587),
+    },
+    Definition {
+        group: "email",
+        key: "smtp_security",
+        label: "Keamanan koneksi",
+        description: "Ikuti petunjuk penyedia email Anda.",
+        kind: Kind::Select(SMTP_SECURITY_OPTIONS),
+        default: DefaultValue::Text("starttls"),
+    },
+    Definition {
+        group: "email",
+        key: "smtp_username",
+        label: "Username SMTP",
+        description: "Biasanya alamat email akun pengirim. Kosongkan bila server tidak memakai login.",
+        kind: Kind::Text { max_len: 200, required: false },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "email",
+        key: "smtp_password",
+        label: "Password SMTP",
+        description: "Disimpan di server dan tidak pernah ditampilkan lagi. Kosongkan untuk tidak mengubah.",
+        kind: Kind::Secret { max_len: 200 },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "email",
+        key: "from_address",
+        label: "Alamat pengirim",
+        description: "Mis. noreply@perusahaan.com. Wajib bila host SMTP diisi.",
+        kind: Kind::Text { max_len: 200, required: false },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "email",
+        key: "from_name",
+        label: "Nama pengirim",
+        description: "Kosongkan untuk memakai nama aplikasi.",
+        kind: Kind::Text { max_len: 100, required: false },
+        default: DefaultValue::Text(""),
     },
 ];
 
@@ -259,6 +342,46 @@ impl Values {
         u64::try_from(self.number("security.lockout_minutes")).unwrap_or(15)
     }
 
+    /// SMTP transport from the Email settings; `None` when no host is set, meaning the
+    /// `mailer:` block of config/*.yaml is used.
+    #[must_use]
+    pub fn smtp(&self) -> Option<loco_rs::config::SmtpMailer> {
+        let host = self.text("email.smtp_host");
+        if host.trim().is_empty() {
+            return None;
+        }
+        let user = self.text("email.smtp_username");
+        Some(loco_rs::config::SmtpMailer {
+            enable: true,
+            host,
+            port: u16::try_from(self.number("email.smtp_port")).unwrap_or(587),
+            secure: false,
+            tls: Some(match self.text("email.smtp_security").as_str() {
+                "tls" => loco_rs::config::MailerTls::Implicit,
+                "none" => loco_rs::config::MailerTls::None,
+                _ => loco_rs::config::MailerTls::Starttls,
+            }),
+            auth: (!user.is_empty()).then(|| loco_rs::config::MailerAuth {
+                user,
+                password: self.text("email.smtp_password"),
+            }),
+            hello_name: None,
+        })
+    }
+
+    /// `From` header, e.g. `Toko Maju <noreply@toko.id>`; `None` keeps the mailer default.
+    #[must_use]
+    pub fn mail_from(&self) -> Option<String> {
+        let address = self.text("email.from_address");
+        if address.is_empty() {
+            return None;
+        }
+        let name = Some(self.text("email.from_name"))
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| self.app_name());
+        Some(format!("{name} <{address}>"))
+    }
+
     #[must_use]
     pub fn timezone(&self) -> String {
         self.text("display.timezone")
@@ -298,6 +421,10 @@ pub fn check_changes(changes: &BTreeMap<String, Value>) -> Result<Vec<Change>, S
                 _ => value.clone(),
             };
             Ok((def, value))
+        })
+        // An empty secret means "keep the stored one".
+        .filter(|change| {
+            !matches!(change, Ok((def, Value::String(s))) if matches!(def.kind, Kind::Secret { .. }) && s.is_empty())
         })
         .collect()
 }

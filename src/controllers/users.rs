@@ -6,9 +6,20 @@ use serde_json::json;
 
 use crate::{
     controllers::{access, auth::MIN_PASSWORD_LENGTH},
+    mailers::account::{Account, Template},
     models::{roles, sessions, users},
     views::users::{Created, PermissionSet, UserList, UserResponse, UserRoleIds, UserSummary},
 };
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InviteParams {
+    pub email: String,
+    pub name: String,
+    /// Optional roles (needs `iam.role.assign`); the default role otherwise.
+    #[serde(default)]
+    pub role_ids: Vec<String>,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -201,12 +212,76 @@ async fn purge(
     format::json(json!({}))
 }
 
+async fn send_invite(ctx: &AppContext, user: &users::Model) -> Result<()> {
+    let token = user.email_verification_token.clone().unwrap_or_default();
+    Account::deliver_later(
+        ctx,
+        Template::Invite,
+        &user.email,
+        json!({
+            "name": user.shown_name(),
+            "link": format!("{}/accept-invite?token={token}", ctx.config.server.full_url()),
+            "valid_days": users::INVITE_VALID_DAYS,
+        }),
+    )
+    .await
+}
+
+/// Invite someone by email: they set their own password through the link.
+#[debug_handler]
+async fn invite(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<InviteParams>,
+) -> Result<Response> {
+    let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
+    let role_ids = if params.role_ids.is_empty() {
+        vec![]
+    } else {
+        if !actor.permissions(&ctx.db).await?.can("iam.role.assign") {
+            return access::forbidden("You do not have permission to assign roles.");
+        }
+        roles::Model::ids_for_pids(&ctx.db, &params.role_ids).await?
+    };
+    let user =
+        users::Model::create_invited(&ctx.db, params.email.trim(), params.name.trim()).await?;
+    if !role_ids.is_empty() {
+        user.set_roles(&ctx.db, &role_ids).await?;
+    }
+    send_invite(&ctx, &user).await?;
+    format::json(Created {
+        id: user.pid.to_string(),
+    })
+}
+
+/// Send the invitation again with a fresh link.
+#[debug_handler]
+async fn resend_invite(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Path(id): Path<String>,
+) -> Result<Response> {
+    let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
+    let user = load_other(&ctx, &actor, &id).await?;
+    if !user.invite_pending() {
+        return bad_request("Pengguna ini sudah menerima undangan.");
+    }
+    let user = user
+        .into_active_model()
+        .set_email_verification_sent(&ctx.db)
+        .await?;
+    send_invite(&ctx, &user).await?;
+    format::json(json!({}))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/users/")
         .add("/", get(list))
         .add("/", post(create))
         .add("/summary", get(summary))
+        .add("/invite", post(invite))
+        .add("/{id}/resend-invite", post(resend_invite))
         .add("/{id}", delete(remove))
         .add("/{id}/restore", post(restore))
         .add("/{id}/purge", post(purge))

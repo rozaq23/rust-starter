@@ -13,6 +13,7 @@ import {
   Trash2,
   UserCog,
   Users as UsersIcon,
+  MailPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,12 +56,13 @@ const PAGE_SIZE = INFINITE_PAGE_SIZE;
 const err = (e: unknown, f: string) => (e instanceof ApiClientError ? e.userMessage : f);
 const statusOf = (u: User) => (u.archivedAt ? "Diarsipkan" : u.isActive ? "Aktif" : "Nonaktif");
 
-type ConfirmAction = "activate" | "deactivate" | "restore" | "purge";
+type ConfirmAction = "activate" | "deactivate" | "restore" | "purge" | "resendInvite";
 
 const CONFIRM: Record<ConfirmAction, { title: string; description: (email: string) => string; button: string; done: string; destructive: boolean }> = {
   activate: { title: "Aktifkan pengguna?", description: (e) => `${e} akan dapat masuk kembali.`, button: "Aktifkan", done: "Pengguna diaktifkan.", destructive: false },
   deactivate: { title: "Nonaktifkan pengguna?", description: (e) => `${e} akan kehilangan akses dan sesinya dicabut.`, button: "Nonaktifkan", done: "Pengguna dinonaktifkan.", destructive: true },
   restore: { title: "Pulihkan pengguna?", description: (e) => `${e} kembali ke daftar pengguna dan dapat masuk lagi.`, button: "Pulihkan", done: "Pengguna dipulihkan.", destructive: false },
+  resendInvite: { title: "Kirim ulang undangan?", description: (e) => `Tautan baru (berlaku 7 hari) dikirim ke ${e}; tautan lama tidak berlaku lagi.`, button: "Kirim ulang", done: "Undangan dikirim ulang.", destructive: false },
   purge: { title: "Hapus permanen?", description: (e) => `${e} dan semua datanya dihapus selamanya. Tindakan ini tidak dapat dibatalkan.`, button: "Hapus permanen", done: "Pengguna dihapus permanen.", destructive: true },
 };
 
@@ -115,7 +117,8 @@ export function UsersTable() {
   const remove = $api.useMutation("delete", "/api/users/{id}");
   const restore = $api.useMutation("post", "/api/users/{id}/restore");
   const purge = $api.useMutation("post", "/api/users/{id}/purge");
-  const busy = activate.isPending || deactivate.isPending || restore.isPending || purge.isPending;
+  const resendInvite = $api.useMutation("post", "/api/users/{id}/resend-invite");
+  const busy = activate.isPending || deactivate.isPending || restore.isPending || purge.isPending || resendInvite.isPending;
 
   const users = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -159,7 +162,7 @@ export function UsersTable() {
       },
       onError: (e: unknown) => toast.error(err(e, "Gagal memperbarui pengguna.")),
     };
-    const mutation = { activate, deactivate, restore, purge }[action];
+    const mutation = { activate, deactivate, restore, purge, resendInvite }[action];
     mutation.mutate({ params: { path: { id: user.id } } }, opts);
   };
 
@@ -246,6 +249,7 @@ export function UsersTable() {
           return (
             <span className="flex items-center gap-2">
               {s === "Diarsipkan" ? <Badge variant="outline">Diarsipkan</Badge> : <ActiveBadge active={s === "Aktif"} />}
+              {row.original.invitePending && !row.original.archivedAt && <Badge variant="secondary">Menunggu undangan</Badge>}
             </span>
           );
         },
@@ -261,6 +265,7 @@ export function UsersTable() {
             <ShowForPermission
               anyOf={[
                 PERMISSIONS.IAM_USER_UPDATE,
+                PERMISSIONS.IAM_USER_CREATE,
                 PERMISSIONS.IAM_ROLE_READ,
                 PERMISSIONS.IAM_ROLE_ASSIGN,
                 PERMISSIONS.IAM_USER_IMPERSONATE,
@@ -283,6 +288,13 @@ export function UsersTable() {
                     </ShowForPermission>
                   ) : (
                   <>
+                  {user.invitePending && (
+                    <ShowForPermission permission={PERMISSIONS.IAM_USER_CREATE}>
+                      <DropdownMenuItem onClick={() => setConfirm({ user, action: "resendInvite" })}>
+                        <MailPlus className="mr-2 h-4 w-4" /> Kirim ulang undangan
+                      </DropdownMenuItem>
+                    </ShowForPermission>
+                  )}
                   <ShowForPermission permission={PERMISSIONS.IAM_ROLE_READ}>
                     <DropdownMenuItem onClick={() => setAccessFor(user)}>
                       <KeyRound className="mr-2 h-4 w-4" /> Lihat akses

@@ -17,13 +17,14 @@ import { Label } from "@/components/ui/label";
 import { RequiredMark } from "@/components/field-label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useMe } from "@/hooks/use-me";
 import { $api } from "@/lib/api";
 import { PERMISSIONS } from "@/lib/rbac";
 import { ApiClientError } from "@/lib/api-error";
 import { rangeKeys } from "@/lib/utils";
 
-/** Add a user: create the account with a password and (optionally) its roles. */
+/** Add a user: with a starting password, or by an emailed invitation; optionally with roles. */
 export function UserCreateDialog({
   open,
   onOpenChange,
@@ -37,12 +38,15 @@ export function UserCreateDialog({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Invitation: the person sets their own password through an emailed link.
+  const [invite, setInvite] = useState(true);
   const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set());
 
   const roles = $api.useQuery("get", "/api/roles", {}, { enabled: open && canAssignRoles });
   const create = $api.useMutation("post", "/api/users");
+  const sendInvite = $api.useMutation("post", "/api/users/invite");
   const setRoles = $api.useMutation("put", "/api/users/{userId}/roles");
-  const busy = create.isPending || setRoles.isPending;
+  const busy = create.isPending || setRoles.isPending || sendInvite.isPending;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["get", "/api/users"] });
@@ -72,7 +76,30 @@ export function UserCreateDialog({
   const msg = (e: unknown, fallback: string) =>
     e instanceof ApiClientError ? e.userMessage : fallback;
 
+  const submitInvite = async () => {
+    if (!email.trim() || name.trim().length < 2) {
+      toast.error("Nama (minimal 2 huruf) dan email wajib diisi untuk undangan.");
+      return;
+    }
+    try {
+      await sendInvite.mutateAsync({
+        body: {
+          email: email.trim(),
+          name: name.trim(),
+          roleIds: canAssignRoles && selectedRoles.size > 0 ? [...selectedRoles] : undefined,
+        },
+      });
+    } catch (error) {
+      toast.error(msg(error, "Gagal mengirim undangan."));
+      return;
+    }
+    toast.success(`Undangan dikirim ke ${email.trim()}.`);
+    invalidate();
+    close();
+  };
+
   const submitManual = async () => {
+    if (invite) return submitInvite();
     if (!email.trim() || !password.trim()) {
       toast.error("Email dan kata sandi wajib diisi.");
       return;
@@ -116,13 +143,22 @@ export function UserCreateDialog({
         <DialogHeader>
           <DialogTitle>Tambah pengguna</DialogTitle>
           <DialogDescription>
-            Buat akun dengan kata sandi awal; pengguna bisa menggantinya sendiri di halaman Keamanan.
+            {invite
+              ? "Pengguna menerima email berisi tautan untuk membuat kata sandi sendiri (berlaku 7 hari)."
+              : "Buat akun dengan kata sandi awal; pengguna bisa menggantinya sendiri di halaman Keamanan."}
           </DialogDescription>
         </DialogHeader>
 
             <div className="grid gap-3">
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <Label htmlFor="new-invite" className="grid gap-0.5 font-normal">
+                  <span className="font-medium">Kirim undangan lewat email</span>
+                  <span className="text-xs text-muted-foreground">Butuh pengaturan Email (SMTP).</span>
+                </Label>
+                <Switch id="new-invite" checked={invite} onCheckedChange={setInvite} />
+              </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="new-name">Nama {/* opsional */}</Label>
+                <Label htmlFor="new-name">Nama {invite ? <RequiredMark /> : null}</Label>
                 <Input
                   id="new-name"
                   placeholder="John Doe"
@@ -142,6 +178,7 @@ export function UserCreateDialog({
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
+              {!invite && (
               <div className="grid gap-1.5">
                 <Label htmlFor="new-password">
                   Kata sandi <RequiredMark />
@@ -154,6 +191,7 @@ export function UserCreateDialog({
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+              )}
 
               {canAssignRoles && (
                 <div className="grid gap-1.5">
@@ -201,7 +239,7 @@ export function UserCreateDialog({
             Batal
           </Button>
           <Button onClick={() => void submitManual()} disabled={busy}>
-            {busy ? "Menyimpan…" : "Buat pengguna"}
+            {busy ? "Menyimpan…" : invite ? "Kirim undangan" : "Buat pengguna"}
           </Button>
         </DialogFooter>
       </DialogContent>

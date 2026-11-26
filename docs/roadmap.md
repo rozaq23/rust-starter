@@ -14,7 +14,7 @@ Keputusan: tanpa multi-tenancy untuk saat ini; UI dwibahasa (Indonesia default, 
 - [x] Rate limit + lockout login dan kode 2FA (Redis/`ctx.cache`) — per akun; per-IP menunggu `remote_ip` + trusted proxies
 - [x] Security headers + CORS (middleware Loco) — CSP ketat; CORS sengaja mati (satu origin)
 - [x] Soft delete user (arsip + pulihkan + hapus permanen dua langkah)
-- [ ] Pengaturan SMTP → lupa password + undangan user via email
+- [x] Pengaturan SMTP → lupa password + undangan user via email
 
 ## C. Fitur inti
 - [ ] Audit log (siapa, apa, kapan; pencarian + filter)

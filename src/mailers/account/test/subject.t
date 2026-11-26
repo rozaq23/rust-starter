@@ -1,0 +1,1 @@
+Email uji dari {{ app_name }}

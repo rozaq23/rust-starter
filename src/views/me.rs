@@ -98,6 +98,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             SETTINGS,
             Some("core.setting.read"),
         ),
+        entry(
+            "core.settings.email",
+            "Email",
+            "/core/settings/email",
+            "mail",
+            SETTINGS,
+            Some("core.setting.read"),
+        ),
     ],
 )];
 

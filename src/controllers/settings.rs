@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 
 use loco_rs::prelude::*;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::{
     controllers::access,
+    mailers::account::{Account, Template},
     models::app_settings,
     views::app_settings::{PublicSettings, SettingsPage},
 };
@@ -44,10 +45,23 @@ async fn public(State(ctx): State<AppContext>) -> Result<Response> {
     format::json(PublicSettings::from(&values))
 }
 
+/// Send a test email to the signed-in admin through the current Email settings.
+/// Synchronous on purpose: the admin needs to see the SMTP error, if any.
+#[debug_handler]
+async fn test_email(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let actor = access::authorize(&ctx, &auth, "core.setting.update").await?;
+    if let Err(err) = Account::send_now(&ctx, Template::Test, &actor.email, json!({})).await {
+        tracing::warn!(error = %err, "test email failed");
+        return bad_request(format!("Email gagal dikirim: {err}"));
+    }
+    format::json(json!({ "sentTo": actor.email }))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/settings/")
         .add("/", get(show))
         .add("/", put(update))
         .add("/public", get(public))
+        .add("/email/test", post(test_email))
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Palette, RotateCcw, Save, Settings2, ShieldCheck } from "lucide-react";
+import { Mail, Palette, RotateCcw, Save, Send, Settings2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
@@ -25,6 +25,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   general: Settings2,
   security: ShieldCheck,
   display: Palette,
+  email: Mail,
 };
 
 const SELECT_CLASS =
@@ -37,6 +38,7 @@ export function SettingsPage({ section }: { section: string }) {
   const canUpdate = can(PERMISSIONS.CORE_SETTING_UPDATE);
   const page = $api.useQuery("get", "/api/settings");
   const save = $api.useMutation("put", "/api/settings");
+  const testEmail = $api.useMutation("post", "/api/settings/email/test");
 
   const group = page.data?.groups.find((g) => g.key === section);
 
@@ -115,6 +117,29 @@ export function SettingsPage({ section }: { section: string }) {
             icon={GROUP_ICONS[group.key] ?? Settings2}
             title={group.label}
             bodyClassName="divide-y p-0"
+            action={
+              group.key === "email" && canUpdate ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={changed.length > 0 || testEmail.isPending}
+                  title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : undefined}
+                  onClick={() =>
+                    testEmail.mutate(
+                      {},
+                      {
+                        onSuccess: (data) => toast.success(`Email uji dikirim ke ${data.sentTo}.`),
+                        onError: (e: unknown) =>
+                          toast.error(e instanceof ApiClientError ? e.userMessage : "Email uji gagal dikirim."),
+                      },
+                    )
+                  }
+                >
+                  <Send className="mr-2 size-4" />
+                  {testEmail.isPending ? "Mengirim…" : "Kirim email uji"}
+                </Button>
+              ) : undefined
+            }
           >
             {group.fields.map((field) => (
               <FieldRow
@@ -147,7 +172,8 @@ function FieldRow({
   onChange: (value: Value) => void;
 }) {
   const inputId = `setting-${field.id}`;
-  const isDefault = value === field.defaultValue;
+  // A secret's value is never sent back, so it has no visible default to return to.
+  const isDefault = field.kind === "secret" || value === field.defaultValue;
 
   return (
     <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:gap-6">
@@ -194,6 +220,17 @@ function FieldRow({
               </option>
             ))}
           </select>
+        ) : field.kind === "secret" ? (
+          <Input
+            id={inputId}
+            type="password"
+            autoComplete="new-password"
+            maxLength={field.maxLength ?? undefined}
+            placeholder={field.isSet ? "•••••••• (tersimpan — isi untuk mengganti)" : "Belum diisi"}
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+          />
         ) : field.kind === "number" ? (
           <Input
             id={inputId}

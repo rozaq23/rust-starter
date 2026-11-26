@@ -10,4 +10,5 @@ pub mod roles;
 mod dev;
 pub mod permissions;
 
+mod account_email;
 pub mod settings;

@@ -18,6 +18,8 @@ pub struct UserResponse {
     pub created_at: String,
     /// When the user was archived (soft-deleted); `null` for live users.
     pub archived_at: Option<String>,
+    /// Invited and has not set a password yet.
+    pub invite_pending: bool,
 }
 
 impl UserResponse {
@@ -33,6 +35,7 @@ impl UserResponse {
             roles: roles.iter().map(RoleRef::from).collect(),
             created_at: user.created_at.to_rfc3339(),
             archived_at: user.deleted_at.map(|d| d.to_rfc3339()),
+            invite_pending: user.invite_pending(),
         }
     }
 }

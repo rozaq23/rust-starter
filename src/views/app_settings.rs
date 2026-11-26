@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use ts_rs::TS;
 
 use crate::models::app_settings::{Kind, Values, CATALOG, GROUPS};
@@ -21,7 +21,7 @@ pub struct SettingField {
     pub id: String,
     pub label: String,
     pub description: String,
-    /// `text` | `number` | `bool` | `select`
+    /// `text` | `secret` | `number` | `bool` | `select`
     pub kind: String,
     pub options: Vec<SettingOption>,
     #[ts(type = "number | null")]
@@ -34,6 +34,8 @@ pub struct SettingField {
     pub value: Value,
     #[ts(type = "string | number | boolean")]
     pub default_value: Value,
+    /// Secrets only: a value is stored (the value itself is never sent).
+    pub is_set: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -57,8 +59,10 @@ impl SettingsPage {
     #[must_use]
     pub fn new(values: &Values) -> Self {
         let field = |d: &crate::models::app_settings::Definition| {
+            let is_secret = matches!(d.kind, Kind::Secret { .. });
             let (kind, options, min, max, max_length) = match d.kind {
-                Kind::Text { max_len } => ("text", vec![], None, None, Some(max_len)),
+                Kind::Text { max_len, .. } => ("text", vec![], None, None, Some(max_len)),
+                Kind::Secret { max_len } => ("secret", vec![], None, None, Some(max_len)),
                 Kind::Number { min, max } => ("number", vec![], Some(min), Some(max), None),
                 Kind::Bool => ("bool", vec![], None, None, None),
                 Kind::Select(opts) => (
@@ -83,8 +87,14 @@ impl SettingsPage {
                 min,
                 max,
                 max_length,
-                value: values.get(&d.id()),
+                // A secret never leaves the server.
+                value: if is_secret {
+                    json!("")
+                } else {
+                    values.get(&d.id())
+                },
                 default_value: d.default.to_json(),
+                is_set: is_secret && values.get(&d.id()).as_str().is_some_and(|s| !s.is_empty()),
             }
         };
         Self {

@@ -52,6 +52,9 @@ export interface paths {
   // ── auth (src/controllers/auth.rs) ──
   "/api/auth/login": Item<{ post: Op<LoginResponse, { email: string; password: string }> }>;
   "/api/auth/mfa/verify": Item<{ post: Op<LoginResponse, { mfaToken: string; code: string }> }>;
+  "/api/auth/forgot": Item<{ post: Op<Empty, { email: string }> }>;
+  "/api/auth/reset": Item<{ post: Op<Empty, { token: string; password: string }> }>;
+  "/api/auth/accept-invite": Item<{ post: Op<Empty, { token: string; password: string }> }>;
   "/api/auth/refresh-token": Item<{ post: Op<TokenResponse> }>;
   "/api/auth/logout": Item<{ post: Op<Empty> }>;
   "/api/auth/change-password": Item<{
@@ -90,6 +93,10 @@ export interface paths {
     post: Op<Created, { email: string; password: string; name?: string }>;
   }>;
   "/api/users/summary": Item<{ get: Op<UserSummary> }>;
+  "/api/users/invite": Item<{
+    post: Op<Created, { email: string; name: string; roleIds?: string[] }>;
+  }>;
+  "/api/users/{id}/resend-invite": Item<{ post: Op<Empty, never, Id> }>;
   "/api/users/{id}": Item<{ delete: Op<Empty, never, Id> }>;
   "/api/users/{userId}/roles": Item<{
     get: Op<UserRoleIds, never, UserId>;
@@ -138,6 +145,7 @@ export interface paths {
     put: Op<SettingsPage, { values: Record<string, string | number | boolean> }>;
   }>;
   "/api/settings/public": Item<{ get: Op<PublicSettings> }>;
+  "/api/settings/email/test": Item<{ post: Op<{ sentTo: string }> }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──
   "/api/dev/users": Item<{ get: Op<UserInfo[]> }>;

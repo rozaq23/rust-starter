@@ -10,6 +10,10 @@ export type SettingField = {
  */
 id: string, label: string, description: string, 
 /**
- * `text` | `number` | `bool` | `select`
+ * `text` | `secret` | `number` | `bool` | `select`
  */
-kind: string, options: Array<SettingOption>, min: number | null, max: number | null, maxLength: number | null, value: string | number | boolean, defaultValue: string | number | boolean, };
+kind: string, options: Array<SettingOption>, min: number | null, max: number | null, maxLength: number | null, value: string | number | boolean, defaultValue: string | number | boolean, 
+/**
+ * Secrets only: a value is stored (the value itself is never sent).
+ */
+isSet: boolean, };

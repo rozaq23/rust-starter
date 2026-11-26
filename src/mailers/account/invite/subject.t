@@ -1,0 +1,1 @@
+Undangan bergabung ke {{ app_name }}

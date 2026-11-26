@@ -45,7 +45,7 @@ async fn menu_and_permissions_follow_roles() {
             serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
                 .unwrap();
         let items = &menu.sections[0].items;
-        assert_eq!(items.len(), 7);
+        assert_eq!(items.len(), 8);
         let iam = items
             .iter()
             .filter(|i| i.group_label.as_deref() == Some("Identity & Access"));
@@ -53,7 +53,7 @@ async fn menu_and_permissions_follow_roles() {
         let settings = items
             .iter()
             .filter(|i| i.group_label.as_deref() == Some("Pengaturan"));
-        assert_eq!(settings.count(), 3);
+        assert_eq!(settings.count(), 4);
         let (k, v) = auth_header(&admin.token);
         let perms: PermissionSet = serde_json::from_str(
             &request

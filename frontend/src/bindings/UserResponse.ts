@@ -5,4 +5,8 @@ export type UserResponse = { id: string, name: string, displayName: string | nul
 /**
  * When the user was archived (soft-deleted); `null` for live users.
  */
-archivedAt: string | null, };
+archivedAt: string | null, 
+/**
+ * Invited and has not set a password yet.
+ */
+invitePending: boolean, };

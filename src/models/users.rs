@@ -22,6 +22,10 @@ const MAX_PAGE_SIZE: u64 = 100;
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
+/// How long an invitation link stays valid.
+pub const INVITE_VALID_DAYS: i64 = 7;
+/// A new reset email is not sent within this many seconds of the previous one.
+const RESET_RESEND_SECONDS: i64 = 60;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
@@ -480,6 +484,59 @@ impl Model {
     #[must_use]
     pub fn can_sign_in(&self) -> bool {
         self.is_active && !self.is_archived()
+    }
+
+    /// Invited by an admin and has not set a password yet.
+    #[must_use]
+    pub fn invite_pending(&self) -> bool {
+        self.email_verification_token.is_some() && self.email_verified_at.is_none()
+    }
+
+    /// A reset email went out less than a minute ago (do not send another).
+    #[must_use]
+    pub fn reset_recently_sent(&self) -> bool {
+        self.reset_sent_at
+            .is_some_and(|at| at + Duration::seconds(RESET_RESEND_SECONDS) > Local::now())
+    }
+
+    /// The pending invitation behind a link token, if still valid.
+    ///
+    /// # Errors
+    /// `EntityNotFound` for an unknown, used or expired token.
+    pub async fn find_by_invite_token(db: &DatabaseConnection, token: &str) -> ModelResult<Self> {
+        let user = Self::find_by_verification_token(db, token).await?;
+        let fresh = user
+            .email_verification_sent_at
+            .is_some_and(|at| at + Duration::days(INVITE_VALID_DAYS) >= Local::now());
+        if user.invite_pending() && fresh && !user.is_archived() {
+            Ok(user)
+        } else {
+            Err(ModelError::EntityNotFound)
+        }
+    }
+
+    /// An admin invites someone: the account gets an unusable random password and the
+    /// default role; the person sets a real password through the emailed link.
+    ///
+    /// # Errors
+    /// `EntityAlreadyExists` for a taken email, `Validation` for bad input.
+    pub async fn create_invited(
+        db: &DatabaseConnection,
+        email: &str,
+        name: &str,
+    ) -> ModelResult<Self> {
+        let user = Self::create_by_admin(
+            db,
+            &CreateParams {
+                email: email.to_string(),
+                password: hash::random_string(48),
+                name: Some(name.to_string()),
+            },
+        )
+        .await?;
+        user.into_active_model()
+            .set_email_verification_sent(db)
+            .await
     }
 
     /// An admin creates an account; it gets the default role.

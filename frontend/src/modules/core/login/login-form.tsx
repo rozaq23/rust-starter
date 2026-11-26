@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -161,9 +161,14 @@ export function LoginForm({ layout }: { layout: LoginFormLayout }) {
         </Field>
 
         <Field className="login-rise gap-1.5">
-          <FieldLabel htmlFor="password" className="text-[13.5px] font-semibold">
-            Kata sandi <RequiredMark />
-          </FieldLabel>
+          <div className="flex items-center justify-between">
+            <FieldLabel htmlFor="password" className="text-[13.5px] font-semibold">
+              Kata sandi <RequiredMark />
+            </FieldLabel>
+            <Link to="/forgot-password" className="text-xs font-semibold text-muted-foreground hover:text-foreground hover:underline">
+              Lupa kata sandi?
+            </Link>
+          </div>
           <div className="relative">
             <Input
               ref={passwordRef}

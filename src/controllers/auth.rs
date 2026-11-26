@@ -14,6 +14,7 @@ use serde_json::{json, Map};
 use crate::{
     controllers::access::{self, IMPERSONATOR_CLAIM, SESSION_CLAIM},
     data::settings::Settings,
+    mailers::account::{Account, Template},
     models::{app_settings, login_throttle},
     models::{sessions, users, users::LoginParams},
     views::auth::{
@@ -440,10 +441,101 @@ async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
     format::json(CurrentResponse::new(&user))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct ForgotParams {
+    pub email: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TokenPasswordParams {
+    pub token: String,
+    pub password: String,
+}
+
+/// A link into the SPA carrying a one-time token.
+fn token_link(ctx: &AppContext, page: &str, token: &str) -> String {
+    format!("{}/{page}?token={token}", ctx.config.server.full_url())
+}
+
+/// Always 200, whether or not the email exists, so it cannot be used to probe accounts.
+#[debug_handler]
+async fn forgot(
+    State(ctx): State<AppContext>,
+    Json(params): Json<ForgotParams>,
+) -> Result<Response> {
+    if let Ok(user) = users::Model::find_by_email(&ctx.db, params.email.trim()).await {
+        if user.can_sign_in() && !user.invite_pending() && !user.reset_recently_sent() {
+            let user = user
+                .into_active_model()
+                .set_forgot_password_sent(&ctx.db)
+                .await?;
+            let token = user.reset_token.clone().unwrap_or_default();
+            Account::deliver_later(
+                &ctx,
+                Template::ResetPassword,
+                &user.email,
+                json!({
+                    "name": user.shown_name(),
+                    "link": token_link(&ctx, "reset-password", &token),
+                    "valid_minutes": users::RESET_TOKEN_EXPIRATION_MIN,
+                }),
+            )
+            .await?;
+        }
+    }
+    format::json(json!({}))
+}
+
+/// Set a new password from a reset link; every session of the account ends.
+#[debug_handler]
+async fn reset(
+    State(ctx): State<AppContext>,
+    Json(params): Json<TokenPasswordParams>,
+) -> Result<Response> {
+    let Ok(user) = users::Model::find_by_reset_token(&ctx.db, &params.token).await else {
+        return bad_request("Tautan tidak valid atau sudah kedaluwarsa. Minta tautan baru.");
+    };
+    if params.password.chars().count() < MIN_PASSWORD_LENGTH {
+        return bad_request("Kata sandi minimal 8 karakter.");
+    }
+    let user = user
+        .into_active_model()
+        .reset_password(&ctx.db, &params.password)
+        .await?;
+    sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    login_throttle::reset(&ctx, &login_throttle::login_key(&user.email)).await?;
+    format::json(json!({}))
+}
+
+/// Accept an invitation: set the first password.
+#[debug_handler]
+async fn accept_invite(
+    State(ctx): State<AppContext>,
+    Json(params): Json<TokenPasswordParams>,
+) -> Result<Response> {
+    let Ok(user) = users::Model::find_by_invite_token(&ctx.db, &params.token).await else {
+        return bad_request(
+            "Undangan tidak valid atau sudah kedaluwarsa. Minta admin mengirim ulang.",
+        );
+    };
+    if params.password.chars().count() < MIN_PASSWORD_LENGTH {
+        return bad_request("Kata sandi minimal 8 karakter.");
+    }
+    let user = user
+        .into_active_model()
+        .reset_password(&ctx.db, &params.password)
+        .await?;
+    user.into_active_model().verified(&ctx.db).await?;
+    format::json(json!({}))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/auth")
         .add("/login", post(login))
+        .add("/forgot", post(forgot))
+        .add("/reset", post(reset))
+        .add("/accept-invite", post(accept_invite))
         .add("/mfa/verify", post(mfa_verify))
         .add("/refresh-token", post(refresh_token))
         .add("/logout", post(logout))
