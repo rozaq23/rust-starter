@@ -1,0 +1,42 @@
+# Roadmap fitur bawaan starter
+
+Checklist fitur "Core System". Satu fitur = satu commit, lengkap dengan migrasi, endpoint +
+permission, halaman, dan test (`just check` hijau). Ikuti aturan di `AGENTS.md`.
+
+Keputusan: tanpa multi-tenancy untuk saat ini; UI dwibahasa (Indonesia default, Inggris).
+
+## 0. Fondasi
+- [x] Pengaturan aplikasi (key/group/value) — `app_settings`
+- [x] Menu bergrup "Core System" (Identity & Access, Content, System, Notifikasi, Pengaturan) + halaman Pengaturan per bagian
+- [ ] i18n: bahasa UI Indonesia/Inggris (default di Pengaturan, pilihan per user)
+
+## A. Keamanan
+- [ ] Rate limit + lockout login dan kode 2FA (Redis/`ctx.cache`)
+- [ ] Security headers + CORS (middleware Loco)
+- [ ] Soft delete user (arsip + pulihkan)
+- [ ] Pengaturan SMTP → lupa password + undangan user via email
+
+## C. Fitur inti
+- [ ] Audit log (siapa, apa, kapan; pencarian + filter)
+- [ ] Media manager + pengaturan Penyimpanan (lokal / S3-compatible)
+- [ ] Identitas & Tampilan (logo, favicon, warna)
+- [ ] Notifikasi multi-channel di atas `loco_rs::notifications`: in-app (lonceng), email, Telegram, WhatsApp
+- [ ] Pengumuman (banner per role, terjadwal)
+- [ ] API keys (izin + kedaluwarsa)
+- [ ] Webhook (event → URL, HMAC, retry)
+- [ ] Backup database (manual + terjadwal)
+- [ ] Pemantau sistem (DB, Redis, antrean job, scheduler, versi)
+- [ ] Mode maintenance
+- [ ] Preferensi user (bahasa, zona waktu, channel notifikasi)
+- [ ] Import/export CSV/Excel (mulai dari Users)
+- [ ] Login Google/Microsoft (`auth_oauth` Loco)
+- [ ] Dashboard berisi data (widget dari audit log & statistik)
+- [ ] Dokumentasi API OpenAPI/Swagger + tipe frontend tergenerate
+
+## D. Tambahan
+- [ ] Feature flags
+- [ ] Bersihkan cache (tombol admin)
+- [ ] Passkey (WebAuthn)
+- [ ] IP allowlist untuk admin
+- [ ] Kepatuhan UU PDP: ekspor/hapus data pribadi per user, retensi audit log
+- [ ] Test frontend (`bun test`) + e2e (Playwright) di CI

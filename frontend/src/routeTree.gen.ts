@@ -18,6 +18,7 @@ import { Route as AppAccountSecurityIndexRouteImport } from './routes/_app/accou
 import { Route as AppCorePermissionsIndexRouteImport } from './routes/_app/core/permissions/index'
 import { Route as AppCoreRolesIndexRouteImport } from './routes/_app/core/roles/index'
 import { Route as AppCoreSettingsIndexRouteImport } from './routes/_app/core/settings/index'
+import { Route as AppCoreSettingsSectionRouteImport } from './routes/_app/core/settings/$section'
 import { Route as AppCoreUsersIndexRouteImport } from './routes/_app/core/users/index'
 import { Route as AppCoreRolesNewIndexRouteImport } from './routes/_app/core/roles/new/index'
 import { Route as AppCoreRolesRoleIdEditIndexRouteImport } from './routes/_app/core/roles/$roleId/edit/index'
@@ -66,6 +67,11 @@ const AppCoreSettingsIndexRoute = AppCoreSettingsIndexRouteImport.update({
   path: '/core/settings/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppCoreSettingsSectionRoute = AppCoreSettingsSectionRouteImport.update({
+  id: '/core/settings/$section',
+  path: '/core/settings/$section',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppCoreUsersIndexRoute = AppCoreUsersIndexRouteImport.update({
   id: '/core/users/',
   path: '/core/users/',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account/': typeof AppAccountIndexRoute
   '/dashboard/': typeof AppDashboardIndexRoute
+  '/core/settings/$section': typeof AppCoreSettingsSectionRoute
   '/account/profile/': typeof AppAccountProfileIndexRoute
   '/account/security/': typeof AppAccountSecurityIndexRoute
   '/core/permissions/': typeof AppCorePermissionsIndexRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AppAccountIndexRoute
   '/dashboard': typeof AppDashboardIndexRoute
+  '/core/settings/$section': typeof AppCoreSettingsSectionRoute
   '/account/profile': typeof AppAccountProfileIndexRoute
   '/account/security': typeof AppAccountSecurityIndexRoute
   '/core/permissions': typeof AppCorePermissionsIndexRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/_app/account/': typeof AppAccountIndexRoute
   '/_app/dashboard/': typeof AppDashboardIndexRoute
+  '/_app/core/settings/$section': typeof AppCoreSettingsSectionRoute
   '/_app/account/profile/': typeof AppAccountProfileIndexRoute
   '/_app/account/security/': typeof AppAccountSecurityIndexRoute
   '/_app/core/permissions/': typeof AppCorePermissionsIndexRoute
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account/'
     | '/dashboard/'
+    | '/core/settings/$section'
     | '/account/profile/'
     | '/account/security/'
     | '/core/permissions/'
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/dashboard'
+    | '/core/settings/$section'
     | '/account/profile'
     | '/account/security'
     | '/core/permissions'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_app/account/'
     | '/_app/dashboard/'
+    | '/_app/core/settings/$section'
     | '/_app/account/profile/'
     | '/_app/account/security/'
     | '/_app/core/permissions/'
@@ -237,6 +249,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoreSettingsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/core/settings/$section': {
+      id: '/_app/core/settings/$section'
+      path: '/core/settings/$section'
+      fullPath: '/core/settings/$section'
+      preLoaderRoute: typeof AppCoreSettingsSectionRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/core/users/': {
       id: '/_app/core/users/'
       path: '/core/users'
@@ -264,6 +283,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppAccountIndexRoute: typeof AppAccountIndexRoute
   AppDashboardIndexRoute: typeof AppDashboardIndexRoute
+  AppCoreSettingsSectionRoute: typeof AppCoreSettingsSectionRoute
   AppAccountProfileIndexRoute: typeof AppAccountProfileIndexRoute
   AppAccountSecurityIndexRoute: typeof AppAccountSecurityIndexRoute
   AppCorePermissionsIndexRoute: typeof AppCorePermissionsIndexRoute
@@ -277,6 +297,7 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAccountIndexRoute: AppAccountIndexRoute,
   AppDashboardIndexRoute: AppDashboardIndexRoute,
+  AppCoreSettingsSectionRoute: AppCoreSettingsSectionRoute,
   AppAccountProfileIndexRoute: AppAccountProfileIndexRoute,
   AppAccountSecurityIndexRoute: AppAccountSecurityIndexRoute,
   AppCorePermissionsIndexRoute: AppCorePermissionsIndexRoute,

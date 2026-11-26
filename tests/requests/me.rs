@@ -20,7 +20,13 @@ async fn menu_and_permissions_follow_roles() {
         let menu: Menu =
             serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
                 .unwrap();
-        assert!(menu.sections.is_empty());
+        // Without permissions only the ungrouped "Beranda" link is left.
+        let keys: Vec<_> = menu.sections[0]
+            .items
+            .iter()
+            .map(|i| i.key.as_str())
+            .collect();
+        assert_eq!(keys, ["core.dashboard"]);
         let (k, v) = auth_header(&employee.token);
         let perms: PermissionSet = serde_json::from_str(
             &request
@@ -38,7 +44,16 @@ async fn menu_and_permissions_follow_roles() {
         let menu: Menu =
             serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
                 .unwrap();
-        assert_eq!(menu.sections[0].items.len(), 4);
+        let items = &menu.sections[0].items;
+        assert_eq!(items.len(), 7);
+        let iam = items
+            .iter()
+            .filter(|i| i.group_label.as_deref() == Some("Identity & Access"));
+        assert_eq!(iam.count(), 3);
+        let settings = items
+            .iter()
+            .filter(|i| i.group_label.as_deref() == Some("Pengaturan"));
+        assert_eq!(settings.count(), 3);
         let (k, v) = auth_header(&admin.token);
         let perms: PermissionSet = serde_json::from_str(
             &request

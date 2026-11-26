@@ -3,48 +3,101 @@ use ts_rs::TS;
 
 use crate::models::{roles, users};
 
-/// One sidebar entry. `permission` gates it.
+/// One sidebar entry. `group` puts it in a collapsible group ("Parent / Child" nests);
+/// `permission` gates it (`None` = every signed-in user).
 struct MenuEntry {
     key: &'static str,
     label: &'static str,
     route: &'static str,
     icon: &'static str,
-    permission: &'static str,
+    group: Option<&'static str>,
+    permission: Option<&'static str>,
 }
 
-/// The sidebar, as `(section key, label, entries)`. Add a section/entry here when you add a page.
+const fn entry(
+    key: &'static str,
+    label: &'static str,
+    route: &'static str,
+    icon: &'static str,
+    group: Option<&'static str>,
+    permission: Option<&'static str>,
+) -> MenuEntry {
+    MenuEntry {
+        key,
+        label,
+        route,
+        icon,
+        group,
+        permission,
+    }
+}
+
+const IAM: Option<&str> = Some("Identity & Access");
+/// The frontend always puts this group last in a section.
+const SETTINGS: Option<&str> = Some("Pengaturan");
+
+/// The sidebar: `(section key, label, entries)`. Add an entry here when you add a page;
+/// icons are keys of `ITEM_ICONS` in frontend/src/lib/menu-icons.ts.
 const MENU: &[(&str, &str, &[MenuEntry])] = &[(
     "core",
-    "Pengaturan",
+    "Core System",
     &[
-        MenuEntry {
-            key: "core.users",
-            label: "Pengguna",
-            route: "/core/users",
-            icon: "users",
-            permission: "iam.user.read",
-        },
-        MenuEntry {
-            key: "core.roles",
-            label: "Role",
-            route: "/core/roles",
-            icon: "shield",
-            permission: "iam.role.read",
-        },
-        MenuEntry {
-            key: "core.permissions",
-            label: "Permission",
-            route: "/core/permissions",
-            icon: "key",
-            permission: "iam.permission.read",
-        },
-        MenuEntry {
-            key: "core.settings",
-            label: "Pengaturan Sistem",
-            route: "/core/settings",
-            icon: "settings",
-            permission: "core.setting.read",
-        },
+        entry(
+            "core.dashboard",
+            "Beranda",
+            "/dashboard",
+            "layout-dashboard",
+            None,
+            None,
+        ),
+        entry(
+            "core.users",
+            "Users",
+            "/core/users",
+            "users",
+            IAM,
+            Some("iam.user.read"),
+        ),
+        entry(
+            "core.roles",
+            "Roles",
+            "/core/roles",
+            "shield",
+            IAM,
+            Some("iam.role.read"),
+        ),
+        entry(
+            "core.permissions",
+            "Permission",
+            "/core/permissions",
+            "key",
+            IAM,
+            Some("iam.permission.read"),
+        ),
+        entry(
+            "core.settings.general",
+            "Umum",
+            "/core/settings/general",
+            "sliders-horizontal",
+            SETTINGS,
+            Some("core.setting.read"),
+        ),
+        entry(
+            "core.settings.security",
+            "Keamanan",
+            "/core/settings/security",
+            "shield-check",
+            SETTINGS,
+            Some("core.setting.read"),
+        ),
+        entry(
+            "core.settings.display",
+            "Tampilan",
+            "/core/settings/display",
+            "swatch-book",
+            SETTINGS,
+            Some("core.setting.read"),
+        ),
     ],
 )];
 
@@ -89,16 +142,19 @@ impl Menu {
                 label: (*label).to_string(),
                 items: entries
                     .iter()
-                    .filter(|e| permissions.is_none_or(|p| p.can(e.permission)))
+                    .filter(|e| {
+                        permissions.is_none_or(|p| e.permission.is_none_or(|key| p.can(key)))
+                    })
                     .map(|e| MenuItem {
                         key: e.key.to_string(),
                         label: e.label.to_string(),
                         route: e.route.to_string(),
                         icon: e.icon.to_string(),
-                        group_label: None,
+                        group_label: e.group.map(str::to_string),
                         required_permission: permissions
                             .is_none()
-                            .then(|| e.permission.to_string()),
+                            .then(|| e.permission.map(str::to_string))
+                            .flatten(),
                     })
                     .collect::<Vec<_>>(),
             })

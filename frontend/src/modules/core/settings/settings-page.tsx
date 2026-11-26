@@ -30,22 +30,22 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 const SELECT_CLASS =
   "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
-/** Pengaturan Sistem: every setting of the catalog, grouped, saved together. */
-export function SettingsPage() {
+/** One settings group (`section` = group key, e.g. "general"); its fields are saved together. */
+export function SettingsPage({ section }: { section: string }) {
   const queryClient = useQueryClient();
   const { can } = useMe();
   const canUpdate = can(PERMISSIONS.CORE_SETTING_UPDATE);
   const page = $api.useQuery("get", "/api/settings");
   const save = $api.useMutation("put", "/api/settings");
 
-  // The server's values, flattened to `group.key → value`.
+  const group = page.data?.groups.find((g) => g.key === section);
+
+  // The server's values for this group, flattened to `group.key → value`.
   const saved = useMemo(() => {
     const map: Record<string, Value> = {};
-    for (const group of page.data?.groups ?? []) {
-      for (const field of group.fields) map[field.id] = field.value;
-    }
+    for (const field of group?.fields ?? []) map[field.id] = field.value;
     return map;
-  }, [page.data]);
+  }, [group]);
 
   const [draft, setDraft] = useState<Record<string, Value>>({});
   useEffect(() => setDraft(saved), [saved]);
@@ -74,7 +74,7 @@ export function SettingsPage() {
 
   return (
     <PageContainer
-      pageTitle="Pengaturan Sistem"
+      pageTitle={group?.label ?? "Pengaturan"}
       pageDescription={
         canUpdate
           ? "Berlaku untuk seluruh aplikasi dan semua pengguna."
@@ -104,11 +104,14 @@ export function SettingsPage() {
     >
       <div className="flex flex-col gap-4">
         {page.isLoading &&
-          rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="h-48 w-full" />)}
+          rangeKeys(2, "sk").map((k) => <Skeleton key={k} className="h-48 w-full" />)}
 
-        {page.data?.groups.map((group) => (
+        {page.data && !group && (
+          <p className="text-sm text-muted-foreground">Bagian pengaturan tidak ditemukan.</p>
+        )}
+
+        {group && (
           <SectionCard
-            key={group.key}
             icon={GROUP_ICONS[group.key] ?? Settings2}
             title={group.label}
             bodyClassName="divide-y p-0"
@@ -124,7 +127,7 @@ export function SettingsPage() {
               />
             ))}
           </SectionCard>
-        ))}
+        )}
       </div>
     </PageContainer>
   );
