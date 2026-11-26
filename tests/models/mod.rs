@@ -9,3 +9,5 @@ mod sessions;
 mod app_settings;
 
 mod audit_logs;
+
+mod medias;

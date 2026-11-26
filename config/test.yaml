@@ -21,7 +21,11 @@ server:
   # The UI hostname or IP address that mailers will point to.
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
-  middlewares: 
+  middlewares:
+    # Request body cap. Media uploads are further limited by Pengaturan > Penyimpanan
+    # (max 50 MB there), so keep this at least that large.
+    limit_payload:
+      body_limit: 52mb
     # Security headers on every response. The CSP fits this SPA: every script, style,
     # image and API call comes from this origin (inline styles are used by the UI kit).
     secure_headers:

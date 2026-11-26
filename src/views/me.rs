@@ -34,6 +34,7 @@ const fn entry(
 
 const IAM: Option<&str> = Some("Identity & Access");
 /// The frontend always puts this group last in a section.
+const CONTENT: Option<&str> = Some("Konten");
 const SYSTEM: Option<&str> = Some("Sistem");
 const SETTINGS: Option<&str> = Some("Pengaturan");
 
@@ -76,6 +77,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             Some("iam.permission.read"),
         ),
         entry(
+            "core.media",
+            "Media",
+            "/core/media",
+            "images",
+            CONTENT,
+            Some("core.media.read"),
+        ),
+        entry(
             "core.audit_log",
             "Audit log",
             "/core/audit-log",
@@ -112,6 +121,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "Email",
             "/core/settings/email",
             "mail",
+            SETTINGS,
+            Some("core.setting.read"),
+        ),
+        entry(
+            "core.settings.storage",
+            "Penyimpanan",
+            "/core/settings/storage",
+            "hard-drive",
             SETTINGS,
             Some("core.setting.read"),
         ),

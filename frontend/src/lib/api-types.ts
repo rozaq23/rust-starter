@@ -13,6 +13,7 @@ import type { Menu } from "@/bindings/Menu";
 import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
 import type { AuditAction } from "@/bindings/AuditAction";
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
+import type { MediaResponse } from "@/bindings/MediaResponse";
 import type { MfaStatus } from "@/bindings/MfaStatus";
 import type { Page } from "@/bindings/Page";
 import type { PermissionItem } from "@/bindings/PermissionItem";
@@ -100,6 +101,11 @@ export interface paths {
     get: Op<Page<AuditLogResponse>, never, never, { page?: number; pageSize?: number; search?: string; action?: string }>;
   }>;
   "/api/audit-logs/actions": Item<{ get: Op<AuditAction[]> }>;
+  "/api/media": Item<{
+    get: Op<Page<MediaResponse>, never, never, { page?: number; pageSize?: number; search?: string }>;
+    post: Op<MediaResponse, FormData>;
+  }>;
+  "/api/media/{id}": Item<{ delete: Op<Empty, never, Id> }>;
   "/api/users/invite": Item<{
     post: Op<Created, { email: string; name: string; roleIds?: string[] }>;
   }>;
@@ -153,6 +159,7 @@ export interface paths {
   }>;
   "/api/settings/public": Item<{ get: Op<PublicSettings> }>;
   "/api/settings/email/test": Item<{ post: Op<{ sentTo: string }> }>;
+  "/api/settings/storage/test": Item<{ post: Op<{ driver: string }> }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──
   "/api/dev/users": Item<{ get: Op<UserInfo[]> }>;

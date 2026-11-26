@@ -25,6 +25,9 @@
     - core.setting.read
     - core.setting.update
     - core.audit.read
+    - core.media.read
+    - core.media.create
+    - core.media.delete
   created_at: "2026-01-01T00:00:00Z"
   updated_at: "2026-01-01T00:00:00Z"
 - id: 4

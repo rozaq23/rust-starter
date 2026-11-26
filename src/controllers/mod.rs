@@ -14,3 +14,5 @@ pub mod dev;
 pub mod settings;
 
 pub mod audit_logs;
+
+pub mod media;

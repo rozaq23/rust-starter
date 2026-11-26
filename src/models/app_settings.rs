@@ -121,9 +121,19 @@ pub const GROUPS: &[(&str, &str)] = &[
     ("security", "Keamanan"),
     ("display", "Tampilan"),
     ("email", "Email (SMTP)"),
+    ("storage", "Penyimpanan"),
 ];
 
 /// SMTP transport security: `(value, label)`.
+/// Where new uploads go: `(value, label)`.
+pub const STORAGE_DRIVERS: &[(&str, &str)] = &[
+    ("local", "Disk server (folder storage/)"),
+    (
+        "s3",
+        "S3 / S3-compatible (AWS, MinIO, Cloudflare R2, Wasabi)",
+    ),
+];
+
 pub const SMTP_SECURITY_OPTIONS: &[(&str, &str)] = &[
     ("starttls", "STARTTLS (biasanya port 587)"),
     ("tls", "TLS/SSL (biasanya port 465)"),
@@ -271,6 +281,62 @@ pub const CATALOG: &[Definition] = &[
         kind: Kind::Text { max_len: 100, required: false },
         default: DefaultValue::Text(""),
     },
+    Definition {
+        group: "storage",
+        key: "driver",
+        label: "Lokasi penyimpanan",
+        description: "Tempat file baru disimpan. File lama tetap dibaca dari lokasi asalnya.",
+        kind: Kind::Select(STORAGE_DRIVERS),
+        default: DefaultValue::Text("local"),
+    },
+    Definition {
+        group: "storage",
+        key: "max_upload_mb",
+        label: "Ukuran file maksimal (MB)",
+        description: "Batas ukuran satu file di Media.",
+        kind: Kind::Number { min: 1, max: 50 },
+        default: DefaultValue::Number(10),
+    },
+    Definition {
+        group: "storage",
+        key: "s3_endpoint",
+        label: "S3 endpoint",
+        description: "Kosongkan untuk AWS S3. Isi untuk layanan lain, mis. https://<akun>.r2.cloudflarestorage.com atau http://minio:9000.",
+        kind: Kind::Text { max_len: 300, required: false },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "storage",
+        key: "s3_region",
+        label: "S3 region",
+        description: "Mis. ap-southeast-3 (Jakarta). R2 memakai auto.",
+        kind: Kind::Text { max_len: 50, required: false },
+        default: DefaultValue::Text("us-east-1"),
+    },
+    Definition {
+        group: "storage",
+        key: "s3_bucket",
+        label: "S3 bucket",
+        description: "Nama bucket yang sudah dibuat.",
+        kind: Kind::Text { max_len: 100, required: false },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "storage",
+        key: "s3_access_key",
+        label: "S3 access key ID",
+        description: "Kunci akses dengan izin baca, tulis, dan hapus di bucket ini saja.",
+        kind: Kind::Text { max_len: 200, required: false },
+        default: DefaultValue::Text(""),
+    },
+    Definition {
+        group: "storage",
+        key: "s3_secret_key",
+        label: "S3 secret access key",
+        description: "Disimpan di server dan tidak pernah ditampilkan lagi. Kosongkan untuk tidak mengubah.",
+        kind: Kind::Secret { max_len: 200 },
+        default: DefaultValue::Text(""),
+    },
 ];
 
 fn definition(id: &str) -> Option<&'static Definition> {
@@ -280,6 +346,17 @@ fn definition(id: &str) -> Option<&'static Definition> {
 /// Every setting's current value (stored or default), keyed by `group.key`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Values(BTreeMap<String, Value>);
+
+/// Connection to an S3-compatible bucket.
+#[derive(Debug, Clone)]
+pub struct S3Settings {
+    /// Empty for AWS itself.
+    pub endpoint: String,
+    pub region: String,
+    pub bucket: String,
+    pub access_key: String,
+    pub secret_key: String,
+}
 
 impl Values {
     fn from_rows(rows: &[Model]) -> Self {
@@ -367,6 +444,24 @@ impl Values {
             }),
             hello_name: None,
         })
+    }
+
+    /// S3 settings when uploads go to S3; `None` for the server disk.
+    #[must_use]
+    pub fn s3(&self) -> Option<S3Settings> {
+        (self.text("storage.driver") == "s3").then(|| S3Settings {
+            endpoint: self.text("storage.s3_endpoint"),
+            region: self.text("storage.s3_region"),
+            bucket: self.text("storage.s3_bucket"),
+            access_key: self.text("storage.s3_access_key"),
+            secret_key: self.text("storage.s3_secret_key"),
+        })
+    }
+
+    /// Largest accepted upload, in bytes.
+    #[must_use]
+    pub fn max_upload_bytes(&self) -> usize {
+        usize::try_from(self.number("storage.max_upload_mb")).unwrap_or(10) * 1024 * 1024
     }
 
     /// `From` header, e.g. `Toko Maju <noreply@toko.id>`; `None` keeps the mailer default.

@@ -42,7 +42,10 @@ async fn only_permitted_users_see_and_change_settings() {
             serde_json::from_str(&request.get("/api/settings").add_header(k, v).await.text())
                 .unwrap();
         let groups: Vec<_> = page.groups.iter().map(|g| g.key.as_str()).collect();
-        assert_eq!(groups, ["general", "security", "display", "email"]);
+        assert_eq!(
+            groups,
+            ["general", "security", "display", "email", "storage"]
+        );
     })
     .await;
 }

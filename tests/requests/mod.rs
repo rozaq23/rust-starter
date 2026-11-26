@@ -14,3 +14,5 @@ mod account_email;
 pub mod settings;
 
 pub mod audit_logs;
+
+pub mod media;

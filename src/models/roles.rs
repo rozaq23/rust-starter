@@ -35,6 +35,9 @@ pub const PERMISSIONS: &[(&str, &str, &str)] = &[
     ("core.setting.read", "core", "View application settings"),
     ("core.setting.update", "core", "Change application settings"),
     ("core.audit.read", "core", "View the audit log"),
+    ("core.media.read", "core", "View the media library"),
+    ("core.media.create", "core", "Upload media"),
+    ("core.media.delete", "core", "Delete media"),
 ];
 
 /// Features (permission groups): `(key, label, category)`.

@@ -12,7 +12,7 @@ default-run = "starter-cli"
 
 [workspace.dependencies]
 # worker_redis / cache_redis: production uses Redis for the job queue and the cache.
-loco-rs = { version = "1.2", features = ["worker_redis", "cache_redis"] }
+loco-rs = { version = "1.2", features = ["worker_redis", "cache_redis", "storage_aws_s3"] }
 
 [dependencies]
 loco-rs = { workspace = true  }

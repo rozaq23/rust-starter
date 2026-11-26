@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use crate::{
     controllers::access,
     mailers::account::{Account, Template},
-    models::app_settings,
+    models::{app_settings, medias},
     views::app_settings::{PublicSettings, SettingsPage},
 };
 
@@ -71,6 +71,14 @@ async fn test_email(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Re
     format::json(json!({ "sentTo": actor.email }))
 }
 
+/// Write, read and delete a probe file where new uploads go.
+#[debug_handler]
+async fn test_storage(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    access::authorize(&ctx, &auth, "core.setting.update").await?;
+    let driver = medias::check_storage(&ctx).await?;
+    format::json(json!({ "driver": driver }))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/settings/")
@@ -78,4 +86,5 @@ pub fn routes() -> Routes {
         .add("/", put(update))
         .add("/public", get(public))
         .add("/email/test", post(test_email))
+        .add("/storage/test", post(test_storage))
 }

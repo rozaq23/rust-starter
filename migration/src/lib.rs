@@ -10,6 +10,7 @@ mod m20261125_064317_add_admin_fields_to_users;
 mod m20261126_032644_app_settings;
 mod m20261126_050402_add_deleted_at_to_users;
 mod m20261126_053759_audit_logs;
+mod m20261126_061849_medias;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -24,6 +25,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261126_032644_app_settings::Migration),
             Box::new(m20261126_050402_add_deleted_at_to_users::Migration),
             Box::new(m20261126_053759_audit_logs::Migration),
+            Box::new(m20261126_061849_medias::Migration),
             // inject-above (do not remove this comment)
         ]
     }

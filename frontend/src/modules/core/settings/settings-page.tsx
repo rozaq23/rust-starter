@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Mail, Palette, RotateCcw, Save, Send, Settings2, ShieldCheck } from "lucide-react";
+import { HardDrive, Mail, Palette, RotateCcw, Save, Send, Settings2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
@@ -26,6 +26,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   security: ShieldCheck,
   display: Palette,
   email: Mail,
+  storage: HardDrive,
 };
 
 const SELECT_CLASS =
@@ -39,6 +40,7 @@ export function SettingsPage({ section }: { section: string }) {
   const page = $api.useQuery("get", "/api/settings");
   const save = $api.useMutation("put", "/api/settings");
   const testEmail = $api.useMutation("post", "/api/settings/email/test");
+  const testStorage = $api.useMutation("post", "/api/settings/storage/test");
 
   const group = page.data?.groups.find((g) => g.key === section);
 
@@ -137,6 +139,27 @@ export function SettingsPage({ section }: { section: string }) {
                 >
                   <Send className="mr-2 size-4" />
                   {testEmail.isPending ? "Mengirim…" : "Kirim email uji"}
+                </Button>
+              ) : group.key === "storage" && canUpdate ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={changed.length > 0 || testStorage.isPending}
+                  title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : undefined}
+                  onClick={() =>
+                    testStorage.mutate(
+                      {},
+                      {
+                        onSuccess: (data) =>
+                          toast.success(data.driver === "s3" ? "Bucket S3 bisa ditulis dan dibaca." : "Folder penyimpanan server bisa ditulis."),
+                        onError: (e: unknown) =>
+                          toast.error(e instanceof ApiClientError ? e.userMessage : "Uji penyimpanan gagal."),
+                      },
+                    )
+                  }
+                >
+                  <HardDrive className="mr-2 size-4" />
+                  {testStorage.isPending ? "Menguji…" : "Uji koneksi"}
                 </Button>
               ) : undefined
             }

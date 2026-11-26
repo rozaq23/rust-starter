@@ -43,6 +43,8 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("role.updated", "Mengubah peran"),
     ("role.deleted", "Menghapus peran"),
     ("setting.updated", "Mengubah pengaturan"),
+    ("media.uploaded", "Mengunggah media"),
+    ("media.deleted", "Menghapus media"),
 ];
 
 /// The admin-facing label of an action key.

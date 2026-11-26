@@ -22,6 +22,9 @@ export const PERMISSIONS = {
   CORE_SETTING_READ: 'core.setting.read',
   CORE_SETTING_UPDATE: 'core.setting.update',
   CORE_AUDIT_READ: 'core.audit.read',
+  CORE_MEDIA_READ: 'core.media.read',
+  CORE_MEDIA_CREATE: 'core.media.create',
+  CORE_MEDIA_DELETE: 'core.media.delete',
 } as const
 
 /** True when `held` contains `required`. */

@@ -18,7 +18,7 @@ Keputusan: tanpa multi-tenancy untuk saat ini; UI dwibahasa (Indonesia default, 
 
 ## C. Fitur inti
 - [x] Audit log (siapa, apa, kapan; pencarian + filter) — belum: filter rentang tanggal, retensi otomatis
-- [ ] Media manager + pengaturan Penyimpanan (lokal / S3-compatible)
+- [x] Media manager + pengaturan Penyimpanan (lokal / S3-compatible) — avatar masih di disk server
 - [ ] Identitas & Tampilan (logo, favicon, warna)
 - [ ] Notifikasi multi-channel di atas `loco_rs::notifications`: in-app (lonceng), email, Telegram, WhatsApp
 - [ ] Pengumuman (banner per role, terjadwal)
