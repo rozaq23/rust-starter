@@ -19,7 +19,8 @@ use std::path::Path;
 use crate::{
     controllers,
     models::_entities::{
-        app_settings, audit_logs, medias, notifications, roles, sessions, user_roles, users,
+        announcements, app_settings, audit_logs, medias, notifications, roles, sessions,
+        user_roles, users,
     },
     tasks,
     workers::downloader::DownloadWorker,
@@ -69,6 +70,7 @@ impl Hooks for App {
 
     fn routes(ctx: &AppContext) -> AppRoutes {
         let routes = AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::announcements::routes())
             .add_route(controllers::notifications::routes())
             .add_route(controllers::media::routes())
             .add_route(controllers::audit_logs::routes())
@@ -111,6 +113,7 @@ impl Hooks for App {
         truncate_table(&ctx.db, app_settings::Entity).await?;
         truncate_table(&ctx.db, audit_logs::Entity).await?;
         truncate_table(&ctx.db, medias::Entity).await?;
+        truncate_table(&ctx.db, announcements::Entity).await?;
         // System roles (`super_admin`, `employee`) come from a migration and stay.
         roles::Entity::delete_many()
             .filter(roles::Column::IsSystem.eq(false))

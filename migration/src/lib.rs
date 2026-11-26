@@ -13,6 +13,7 @@ mod m20261126_053759_audit_logs;
 mod m20261126_061849_medias;
 mod m20261126_072113_add_contacts_to_users;
 mod m20261126_072137_notifications;
+mod m20261126_080253_announcements;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -30,6 +31,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261126_061849_medias::Migration),
             Box::new(m20261126_072113_add_contacts_to_users::Migration),
             Box::new(m20261126_072137_notifications::Migration),
+            Box::new(m20261126_080253_announcements::Migration),
             // inject-above (do not remove this comment)
         ]
     }

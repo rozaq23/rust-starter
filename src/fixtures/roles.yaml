@@ -28,6 +28,8 @@
     - core.media.read
     - core.media.create
     - core.media.delete
+    - core.announcement.read
+    - core.announcement.manage
   created_at: "2026-01-01T00:00:00Z"
   updated_at: "2026-01-01T00:00:00Z"
 - id: 4

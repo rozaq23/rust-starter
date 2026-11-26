@@ -85,6 +85,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             Some("core.media.read"),
         ),
         entry(
+            "core.announcements",
+            "Pengumuman",
+            "/core/announcements",
+            "megaphone",
+            CONTENT,
+            Some("core.announcement.read"),
+        ),
+        entry(
             "core.audit_log",
             "Audit log",
             "/core/audit-log",

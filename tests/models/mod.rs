@@ -13,3 +13,5 @@ mod audit_logs;
 mod medias;
 
 mod notifications;
+
+mod announcements;

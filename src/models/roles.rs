@@ -38,6 +38,12 @@ pub const PERMISSIONS: &[(&str, &str, &str)] = &[
     ("core.media.read", "core", "View the media library"),
     ("core.media.create", "core", "Upload media"),
     ("core.media.delete", "core", "Delete media"),
+    ("core.announcement.read", "core", "View announcements"),
+    (
+        "core.announcement.manage",
+        "core",
+        "Create, change and delete announcements",
+    ),
 ];
 
 /// Features (permission groups): `(key, label, category)`.

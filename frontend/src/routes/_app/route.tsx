@@ -11,6 +11,7 @@ import { APP_PATHS } from '@/config/app-paths'
 import { $api } from '@/lib/api'
 import { loadPermissions } from '@/lib/route-guards'
 import { getToken } from '@/lib/token'
+import { AnnouncementBanner } from '@/modules/core/announcements/announcement-banner'
 import { ImpersonationBanner } from '@/modules/core/iam/impersonation-banner'
 import { CommandPalette } from '@/modules/core/search/command-palette'
 
@@ -49,6 +50,7 @@ function AppLayout() {
       <SidebarInset>
         <SiteHeader />
         <ImpersonationBanner />
+        <AnnouncementBanner />
         <div className="flex min-w-0 flex-1 animate-in flex-col pb-20 duration-300 fade-in slide-in-from-bottom-4 md:pb-0">
           <Outlet />
         </div>

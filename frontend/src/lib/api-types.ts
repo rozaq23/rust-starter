@@ -11,6 +11,7 @@ import type { ImpersonationResponse } from "@/bindings/ImpersonationResponse";
 import type { LoginResponse } from "@/bindings/LoginResponse";
 import type { Menu } from "@/bindings/Menu";
 import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
+import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
 import type { AuditAction } from "@/bindings/AuditAction";
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
 import type { MediaResponse } from "@/bindings/MediaResponse";
@@ -54,6 +55,16 @@ type Item<T extends Partial<Record<Method, unknown>>> = {
 type Id = { id: string };
 type UserId = { userId: string };
 
+/** Body of creating or changing an announcement. */
+type AnnouncementBody = {
+  title: string;
+  body: string | null;
+  level: string;
+  roleIds: string[];
+  startsAt: string | null;
+  endsAt: string | null;
+};
+
 export interface paths {
   // ── auth (src/controllers/auth.rs) ──
   "/api/auth/login": Item<{ post: Op<LoginResponse, { email: string; password: string }> }>;
@@ -85,6 +96,15 @@ export interface paths {
   }>;
   "/api/me/contacts": Item<{ put: Op<Profile, { whatsappNumber: string; telegramChatId: string }> }>;
   "/api/notifications": Item<{ get: Op<NotificationFeed> }>;
+  "/api/announcements": Item<{
+    get: Op<AnnouncementResponse[]>;
+    post: Op<AnnouncementResponse, AnnouncementBody>;
+  }>;
+  "/api/announcements/active": Item<{ get: Op<AnnouncementResponse[]> }>;
+  "/api/announcements/{id}": Item<{
+    put: Op<AnnouncementResponse, AnnouncementBody, Id>;
+    delete: Op<Empty, never, Id>;
+  }>;
   "/api/notifications/read-all": Item<{ post: Op<Empty> }>;
   "/api/notifications/{id}/read": Item<{ post: Op<Empty, never, Id> }>;
   "/api/me/profile/avatar": Item<{
