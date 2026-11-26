@@ -142,3 +142,19 @@ async fn required_2fa_blocks_everything_but_the_security_page() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn responses_carry_security_headers() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let res = request.get("/api/settings/public").await;
+        let csp = res.header("content-security-policy");
+        let csp = csp.to_str().unwrap();
+        assert!(csp.contains("script-src 'self'") && csp.contains("frame-ancestors 'none'"));
+        assert_eq!(res.header("x-frame-options"), "deny");
+        assert_eq!(res.header("x-content-type-options"), "nosniff");
+        // Plain http outside production: no HSTS.
+        assert!(res.maybe_header("strict-transport-security").is_none());
+    })
+    .await;
+}

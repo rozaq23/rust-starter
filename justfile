@@ -67,9 +67,10 @@ typecheck:
     bun run typecheck
 
 # Everything to run before committing (see AGENTS.md)
+# Tests build into target/check, so this also works while `just dev` holds the binary.
 check: fmt
     cargo clippy --all-targets -- -D warnings
-    cargo test
+    cargo test --target-dir target/check
     just typecheck
 
 # Production-like stack: app + Postgres + Redis (needs Docker and a .env from .env.example)

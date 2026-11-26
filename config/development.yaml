@@ -26,6 +26,24 @@ server:
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    # Security headers on every response. The CSP fits this SPA: every script, style,
+    # image and API call comes from this origin (inline styles are used by the UI kit).
+    secure_headers:
+      enable: true
+      # `empty` + the headers below = the github preset minus HSTS (this runs over plain http).
+      preset: empty
+      overrides:
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        "X-Frame-Options": "deny"
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+        "X-Content-Type-Options": "nosniff"
+        "X-Permitted-Cross-Domain-Policies": "none"
+    # CORS stays off: the SPA and the API share one origin. Enable it only when a frontend
+    # on another origin calls this API, and list that origin exactly (never "*" with cookies).
+    # cors:
+    #   enable: true
+    #   allow_origins: ["https://admin.example.com"]
+    #   allow_credentials: true
     fallback:
       enable: false
     static:
