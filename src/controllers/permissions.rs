@@ -11,6 +11,7 @@ use crate::{
 async fn allow(ctx: &AppContext, auth: &auth::JWT) -> Result<()> {
     let user = access::current_user(ctx, auth).await?;
     let permissions = user.permissions(&ctx.db).await?;
+    access::ensure_2fa(ctx, auth, &user, &permissions).await?;
     if permissions.can("iam.permission.read") || permissions.can("iam.role.read") {
         Ok(())
     } else {

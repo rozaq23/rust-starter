@@ -132,6 +132,19 @@ Migrasi database berjalan otomatis saat app start (`DB_AUTO_MIGRATE`, default `t
 - **Menu sidebar** didefinisikan di `MENU` (`src/views/me.rs`) dan difilter sesuai permission.
 - **Impersonation** (`iam.user.impersonate`): token 30 menit tanpa refresh; super admin tidak bisa di-impersonate.
 
+## Pengaturan Sistem
+
+Halaman **Pengaturan Sistem** (`/core/settings`, izin `core.setting.read`/`update`) menyimpan nilai di tabel `app_settings` (`group`, `key`, `value`). Daftar pengaturan — grup, tipe, default, validasi — ada di `CATALOG` (`src/models/app_settings.rs`); tabel hanya berisi nilai yang diubah admin. Dibaca lewat `app_settings::Model::current(&ctx)` (di-cache: memori saat dev, Redis di production).
+
+| Pengaturan | Dipakai untuk |
+|---|---|
+| Nama aplikasi | Login, judul tab, footer, nama di aplikasi authenticator |
+| Lama sesi login / impersonation | Umur refresh token dan token impersonation |
+| Wajibkan 2FA | Pengguna yang tercakup hanya bisa membuka halaman Keamanan sampai 2FA aktif |
+| Zona waktu / format tanggal | Semua tanggal & jam di frontend (`frontend/src/lib/clock.ts`) |
+
+Menambah pengaturan: tambah baris di `CATALOG`, baca dengan `Values::get("grup.key")` (atau tambah accessor). Halaman admin otomatis menampilkannya.
+
 Menambah fitur baru: endpoint di `src/controllers/` → permission di `roles.rs` → item menu di `views/me.rs` → path di `frontend/src/lib/api-types.ts` → halaman di `frontend/src/routes/_app/`.
 
 ## Prinsip

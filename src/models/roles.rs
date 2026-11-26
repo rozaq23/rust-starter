@@ -32,10 +32,15 @@ pub const PERMISSIONS: &[(&str, &str, &str)] = &[
     ("iam.role.delete", "iam", "Delete roles"),
     ("iam.role.assign", "iam", "Assign roles to users"),
     ("iam.permission.read", "iam", "View the permission catalog"),
+    ("core.setting.read", "core", "View application settings"),
+    ("core.setting.update", "core", "Change application settings"),
 ];
 
 /// Features (permission groups): `(key, label, category)`.
-pub const FEATURES: &[(&str, &str, &str)] = &[("iam", "Identity & Access", "core")];
+pub const FEATURES: &[(&str, &str, &str)] = &[
+    ("iam", "Identity & Access", "core"),
+    ("core", "Pengaturan Sistem", "core"),
+];
 
 fn key_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();

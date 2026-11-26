@@ -38,6 +38,13 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             icon: "key",
             permission: "iam.permission.read",
         },
+        MenuEntry {
+            key: "core.settings",
+            label: "Pengaturan Sistem",
+            route: "/core/settings",
+            icon: "settings",
+            permission: "core.setting.read",
+        },
     ],
 )];
 
@@ -112,12 +119,14 @@ pub struct Profile {
     pub email: String,
     pub avatar_url: Option<String>,
     pub mfa_enabled: bool,
+    /// The 2FA policy covers this user and 2FA is still off.
+    pub mfa_setup_required: bool,
     pub roles: Vec<String>,
 }
 
 impl Profile {
     #[must_use]
-    pub fn new(user: &users::Model, roles: &[roles::Model]) -> Self {
+    pub fn new(user: &users::Model, roles: &[roles::Model], mfa_setup_required: bool) -> Self {
         Self {
             id: user.pid.to_string(),
             name: user.name.clone(),
@@ -128,6 +137,7 @@ impl Profile {
                 .as_ref()
                 .map(|k| format!("/api/me/avatar/{k}")),
             mfa_enabled: user.mfa_enabled(),
+            mfa_setup_required,
             roles: roles.iter().map(|r| r.name.clone()).collect(),
         }
     }

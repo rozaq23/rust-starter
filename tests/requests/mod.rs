@@ -9,3 +9,5 @@ pub mod roles;
 
 mod dev;
 pub mod permissions;
+
+pub mod settings;

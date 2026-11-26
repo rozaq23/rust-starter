@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { wibClock, wibDate, wibShiftLine } from "@/lib/wib-clock";
+import { clockAt, dayLineAt, longDateAt } from "@/lib/clock";
 import { LoginBrandMark, LoginFooter, LoginRibbon } from "@/modules/core/login/login-parts";
 import type { LoginTemplateProps } from "@/modules/core/login/login-parts";
 
 const TICK_MS = 15_000;
 
-/** Template 2: a forest photo with a giant live WIB clock on the left, form panel right. */
+/** Template 2: a forest photo with a giant live clock on the left, form panel right. */
 export function ClockTemplate({ brand, renderForm }: LoginTemplateProps) {
   const [now, setNow] = useState(() => new Date());
 
@@ -15,7 +15,7 @@ export function ClockTemplate({ brand, renderForm }: LoginTemplateProps) {
     return () => window.clearInterval(id);
   }, []);
 
-  const { hours, minutes } = wibClock(now);
+  const { hours, minutes } = clockAt(now);
 
   return (
     <div className="min-h-svh md:grid md:grid-cols-[1fr_minmax(24rem,32%)]">
@@ -30,8 +30,8 @@ export function ClockTemplate({ brand, renderForm }: LoginTemplateProps) {
             <span className="login-t2-colon">.</span>
             {minutes}
           </div>
-          <p className="login-rise mt-4 text-[17px] opacity-90 [animation-delay:0.5s]">{wibDate(now)} · WIB</p>
-          <p className="login-rise mt-1.5 text-[15px] opacity-75 [animation-delay:0.6s]">{wibShiftLine(now)}</p>
+          <p className="login-rise mt-4 text-[17px] opacity-90 [animation-delay:0.5s]">{longDateAt(now)}</p>
+          <p className="login-rise mt-1.5 text-[15px] opacity-75 [animation-delay:0.6s]">{dayLineAt(now)}</p>
         </div>
       </div>
 

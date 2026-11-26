@@ -8,6 +8,7 @@ import { SectionCard } from "@/components/shared/section-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
+import { formatDateTime } from "@/lib/clock";
 import { rangeKeys } from "@/lib/utils";
 
 /** Active sessions with per-session revoke + revoke-all (T1.9 / T2.20). */
@@ -71,7 +72,7 @@ export function SessionsCard() {
                     )}
                   </div>
                   <div className="truncate text-xs text-muted-foreground" title={s.userAgent ?? undefined}>
-                    {new Date(s.lastSeenAt).toLocaleString("id-ID")} · {s.userAgent ?? "—"}
+                    {formatDateTime(s.lastSeenAt)} · {s.userAgent ?? "—"}
                   </div>
                 </div>
               </div>

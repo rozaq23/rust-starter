@@ -17,6 +17,7 @@ import { Route as AppAccountProfileIndexRouteImport } from './routes/_app/accoun
 import { Route as AppAccountSecurityIndexRouteImport } from './routes/_app/account/security/index'
 import { Route as AppCorePermissionsIndexRouteImport } from './routes/_app/core/permissions/index'
 import { Route as AppCoreRolesIndexRouteImport } from './routes/_app/core/roles/index'
+import { Route as AppCoreSettingsIndexRouteImport } from './routes/_app/core/settings/index'
 import { Route as AppCoreUsersIndexRouteImport } from './routes/_app/core/users/index'
 import { Route as AppCoreRolesNewIndexRouteImport } from './routes/_app/core/roles/new/index'
 import { Route as AppCoreRolesRoleIdEditIndexRouteImport } from './routes/_app/core/roles/$roleId/edit/index'
@@ -60,6 +61,11 @@ const AppCoreRolesIndexRoute = AppCoreRolesIndexRouteImport.update({
   path: '/core/roles/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppCoreSettingsIndexRoute = AppCoreSettingsIndexRouteImport.update({
+  id: '/core/settings/',
+  path: '/core/settings/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppCoreUsersIndexRoute = AppCoreUsersIndexRouteImport.update({
   id: '/core/users/',
   path: '/core/users/',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/account/security/': typeof AppAccountSecurityIndexRoute
   '/core/permissions/': typeof AppCorePermissionsIndexRoute
   '/core/roles/': typeof AppCoreRolesIndexRoute
+  '/core/settings/': typeof AppCoreSettingsIndexRoute
   '/core/users/': typeof AppCoreUsersIndexRoute
   '/core/roles/new/': typeof AppCoreRolesNewIndexRoute
   '/core/roles/$roleId/edit/': typeof AppCoreRolesRoleIdEditIndexRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/account/security': typeof AppAccountSecurityIndexRoute
   '/core/permissions': typeof AppCorePermissionsIndexRoute
   '/core/roles': typeof AppCoreRolesIndexRoute
+  '/core/settings': typeof AppCoreSettingsIndexRoute
   '/core/users': typeof AppCoreUsersIndexRoute
   '/core/roles/new': typeof AppCoreRolesNewIndexRoute
   '/core/roles/$roleId/edit': typeof AppCoreRolesRoleIdEditIndexRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/_app/account/security/': typeof AppAccountSecurityIndexRoute
   '/_app/core/permissions/': typeof AppCorePermissionsIndexRoute
   '/_app/core/roles/': typeof AppCoreRolesIndexRoute
+  '/_app/core/settings/': typeof AppCoreSettingsIndexRoute
   '/_app/core/users/': typeof AppCoreUsersIndexRoute
   '/_app/core/roles/new/': typeof AppCoreRolesNewIndexRoute
   '/_app/core/roles/$roleId/edit/': typeof AppCoreRolesRoleIdEditIndexRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/account/security/'
     | '/core/permissions/'
     | '/core/roles/'
+    | '/core/settings/'
     | '/core/users/'
     | '/core/roles/new/'
     | '/core/roles/$roleId/edit/'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/account/security'
     | '/core/permissions'
     | '/core/roles'
+    | '/core/settings'
     | '/core/users'
     | '/core/roles/new'
     | '/core/roles/$roleId/edit'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/_app/account/security/'
     | '/_app/core/permissions/'
     | '/_app/core/roles/'
+    | '/_app/core/settings/'
     | '/_app/core/users/'
     | '/_app/core/roles/new/'
     | '/_app/core/roles/$roleId/edit/'
@@ -218,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoreRolesIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/core/settings/': {
+      id: '/_app/core/settings/'
+      path: '/core/settings'
+      fullPath: '/core/settings/'
+      preLoaderRoute: typeof AppCoreSettingsIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/core/users/': {
       id: '/_app/core/users/'
       path: '/core/users'
@@ -249,6 +268,7 @@ interface AppRouteRouteChildren {
   AppAccountSecurityIndexRoute: typeof AppAccountSecurityIndexRoute
   AppCorePermissionsIndexRoute: typeof AppCorePermissionsIndexRoute
   AppCoreRolesIndexRoute: typeof AppCoreRolesIndexRoute
+  AppCoreSettingsIndexRoute: typeof AppCoreSettingsIndexRoute
   AppCoreUsersIndexRoute: typeof AppCoreUsersIndexRoute
   AppCoreRolesNewIndexRoute: typeof AppCoreRolesNewIndexRoute
   AppCoreRolesRoleIdEditIndexRoute: typeof AppCoreRolesRoleIdEditIndexRoute
@@ -261,6 +281,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAccountSecurityIndexRoute: AppAccountSecurityIndexRoute,
   AppCorePermissionsIndexRoute: AppCorePermissionsIndexRoute,
   AppCoreRolesIndexRoute: AppCoreRolesIndexRoute,
+  AppCoreSettingsIndexRoute: AppCoreSettingsIndexRoute,
   AppCoreUsersIndexRoute: AppCoreUsersIndexRoute,
   AppCoreRolesNewIndexRoute: AppCoreRolesNewIndexRoute,
   AppCoreRolesRoleIdEditIndexRoute: AppCoreRolesRoleIdEditIndexRoute,

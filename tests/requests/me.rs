@@ -38,7 +38,7 @@ async fn menu_and_permissions_follow_roles() {
         let menu: Menu =
             serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
                 .unwrap();
-        assert_eq!(menu.sections[0].items.len(), 3);
+        assert_eq!(menu.sections[0].items.len(), 4);
         let (k, v) = auth_header(&admin.token);
         let perms: PermissionSet = serde_json::from_str(
             &request

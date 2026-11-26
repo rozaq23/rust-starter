@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { clockAt } from "@/lib/clock";
 
 import type { WelcomeTemplateProps } from "@/modules/core/dashboard/welcome-templates";
 
@@ -11,22 +12,24 @@ function scramble(text: string, done: number): string {
   return [...text].map((ch, i) => (i < done || ch === " " ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join("");
 }
 
-/** HH.MM.SS on the WIB clock. */
-function wibTime(): string {
-  const t = new Date(Date.now() + 7 * 3_600_000);
-  return [t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds()].map((n) => String(n).padStart(2, "0")).join(".");
+/** HH.MM.SS on the configured time zone's clock. */
+function clockTime(): string {
+  const now = new Date();
+  const { hours, minutes } = clockAt(now);
+  // Seconds do not depend on the zone (every offered zone is a whole-hour offset).
+  return `${hours}.${minutes}.${String(now.getSeconds()).padStart(2, "0")}`;
 }
 
 function prefersReducedMotion(): number {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? DECODE_STEPS : 0;
 }
 
-/** Template 6: the greeting decodes, a WIB clock ticks, and the photo is scanned and locked on. */
+/** Template 6: the greeting decodes, a clock ticks, and the photo is scanned and locked on. */
 export function HudTemplate({ greeting, firstName, date, quote }: WelcomeTemplateProps) {
   const line = `${greeting}, ${firstName}.`;
   // Reduced motion skips the decode and shows the greeting at once.
   const [step, setStep] = useState(prefersReducedMotion);
-  const [clock, setClock] = useState(wibTime);
+  const [clock, setClock] = useState(clockTime);
 
   useEffect(() => {
     if (prefersReducedMotion() === DECODE_STEPS) return;
@@ -35,7 +38,7 @@ export function HudTemplate({ greeting, firstName, date, quote }: WelcomeTemplat
   }, []);
 
   useEffect(() => {
-    const id = window.setInterval(() => setClock(wibTime()), 1000);
+    const id = window.setInterval(() => setClock(clockTime()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -53,7 +56,7 @@ export function HudTemplate({ greeting, firstName, date, quote }: WelcomeTemplat
             <dd className="text-[22px] font-bold tracking-tight text-[var(--welcome-teal)] tabular-nums">{date.split(", ")[1]}</dd>
           </div>
           <div>
-            <dt>Jam WIB</dt>
+            <dt>Jam</dt>
             <dd className="text-[22px] font-bold tracking-tight text-[var(--welcome-teal)] tabular-nums">{clock}</dd>
           </div>
           <div>

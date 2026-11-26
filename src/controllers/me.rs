@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::{
     controllers::access,
-    models::users,
+    models::{app_settings, users},
     views::{
         me::{Menu, Profile},
         users::PermissionSet,
@@ -54,7 +54,12 @@ fn is_avatar_key(key: &str) -> bool {
 
 async fn profile_of(ctx: &AppContext, user: &users::Model) -> Result<Response> {
     let roles = user.roles(&ctx.db).await?;
-    format::json(Profile::new(user, &roles))
+    let super_admin = user.permissions(&ctx.db).await?.super_admin;
+    let setup_required = !user.mfa_enabled()
+        && app_settings::Model::current(ctx)
+            .await?
+            .requires_2fa(super_admin);
+    format::json(Profile::new(user, &roles, setup_required))
 }
 
 #[debug_handler]

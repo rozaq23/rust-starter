@@ -1,15 +1,10 @@
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
-/// The `settings:` block of `config/<env>.yaml`.
+/// The `settings:` block of `config/<env>.yaml`: deployment concerns only.
+/// Things an admin may change at runtime live in the database (`models::app_settings`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
-    /// Issuer shown in authenticator apps.
-    pub app_name: String,
-    /// Lifetime of a login session (the refresh-token cookie).
-    pub refresh_token_days: i64,
-    /// Lifetime of an impersonation access token.
-    pub impersonation_minutes: u64,
     /// Mark the refresh cookie `Secure` (HTTPS only).
     pub secure_cookies: bool,
 }

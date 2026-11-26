@@ -1,7 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo } from "react";
 
 import { useSettings } from "@/contexts/settings-context";
-import { env } from "@/env";
 
 import { LoginForm } from "./login-form";
 import type { LoginFormLayout } from "./login-form";
@@ -27,10 +26,8 @@ export function LoginPage({ templateParam }: { templateParam?: number }) {
   }, [index]);
 
   const brand: LoginBrand = {
-    name: settings?.app_name || "Starter Admin",
-    logoUrl: settings?.app_logo
-      ? `${import.meta.env.DEV ? "" : (env.VITE_SERVER_URL ?? "")}${settings.app_logo}`
-      : "/logo.svg",
+    name: settings.app_name,
+    logoUrl: "/logo.svg",
   };
   const renderForm = useCallback((layout: LoginFormLayout) => <LoginForm layout={layout} />, []);
 

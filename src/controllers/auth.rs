@@ -14,6 +14,7 @@ use serde_json::{json, Map};
 use crate::{
     controllers::access::{self, IMPERSONATOR_CLAIM, SESSION_CLAIM},
     data::settings::Settings,
+    models::app_settings,
     models::{sessions, users, users::LoginParams},
     views::auth::{
         CurrentResponse, ImpersonationResponse, LoginResponse, MfaEnrollment, MfaStatus,
@@ -69,20 +70,20 @@ fn mfa_signer(ctx: &AppContext) -> Result<JwtSigner> {
     Ok(JwtSigner::new(&derived))
 }
 
-fn refresh_cookie(token: String, settings: &Settings) -> Cookie<'static> {
+/// `secure` comes from the deployment config, `days` from the session-length setting.
+fn refresh_cookie(token: String, secure: bool, days: i64) -> Cookie<'static> {
     Cookie::build((REFRESH_COOKIE, token))
         .path(REFRESH_COOKIE_PATH)
         .http_only(true)
-        .secure(settings.secure_cookies)
+        .secure(secure)
         .same_site(SameSite::Strict)
-        .max_age(time::Duration::days(settings.refresh_token_days))
+        .max_age(time::Duration::days(days))
         .build()
 }
 
-fn cleared_cookie(settings: &Settings) -> Cookie<'static> {
-    let mut cookie = refresh_cookie(String::new(), settings);
-    cookie.set_max_age(time::Duration::ZERO);
-    cookie
+fn cleared_cookie(ctx: &AppContext) -> Result<Cookie<'static>> {
+    let secure = Settings::from_context(ctx)?.secure_cookies;
+    Ok(refresh_cookie(String::new(), secure, 0))
 }
 
 fn access_token(
@@ -102,13 +103,13 @@ pub(crate) async fn start_session(
     user: &users::Model,
     headers: &HeaderMap,
 ) -> Result<Response> {
-    let settings = Settings::from_context(ctx)?;
+    let secure = Settings::from_context(ctx)?.secure_cookies;
+    let days = app_settings::Model::current(ctx).await?.session_days();
     let (ip, agent) = access::client_info(headers);
-    let (session, refresh) =
-        sessions::Model::start(&ctx.db, user.id, ip, agent, settings.refresh_token_days).await?;
+    let (session, refresh) = sessions::Model::start(&ctx.db, user.id, ip, agent, days).await?;
     let roles = user.roles(&ctx.db).await?;
     format::render()
-        .cookies(&[refresh_cookie(refresh, &settings)])?
+        .cookies(&[refresh_cookie(refresh, secure, days)])?
         .json(LoginResponse {
             mfa_required: false,
             mfa_token: None,
@@ -119,8 +120,8 @@ pub(crate) async fn start_session(
 
 /// A 2FA code: the current TOTP code, or one of the unused recovery codes.
 async fn check_mfa_code(ctx: &AppContext, user: &users::Model, code: &str) -> Result<bool> {
-    let settings = Settings::from_context(ctx)?;
-    if user.verify_totp(&settings.app_name, code) {
+    let issuer = app_settings::Model::current(ctx).await?.app_name();
+    if user.verify_totp(&issuer, code) {
         return Ok(true);
     }
     Ok(user
@@ -185,7 +186,6 @@ async fn mfa_verify(
 /// New access token from the refresh cookie; the refresh token rotates.
 #[debug_handler]
 async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<Response> {
-    let settings = Settings::from_context(&ctx)?;
     let session = match jar.get(REFRESH_COOKIE) {
         Some(cookie) => sessions::Model::find_by_token(&ctx.db, cookie.value())
             .await
@@ -195,7 +195,7 @@ async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<
     let Some(session) = session else {
         return format::render()
             .status(401)
-            .cookies(&[cleared_cookie(&settings)])?
+            .cookies(&[cleared_cookie(&ctx)?])?
             .json(json!({"error": "unauthorized", "description": "No active session."}));
     };
     let user = users::Entity::find_by_id(session.user_id)
@@ -205,16 +205,15 @@ async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<
         session.into_active_model().revoke(&ctx.db).await?;
         return format::render()
             .status(401)
-            .cookies(&[cleared_cookie(&settings)])?
+            .cookies(&[cleared_cookie(&ctx)?])?
             .json(json!({"error": "unauthorized", "description": "No active session."}));
     };
-    let (session, refresh) = session
-        .into_active_model()
-        .rotate(&ctx.db, settings.refresh_token_days)
-        .await?;
+    let secure = Settings::from_context(&ctx)?.secure_cookies;
+    let days = app_settings::Model::current(&ctx).await?.session_days();
+    let (session, refresh) = session.into_active_model().rotate(&ctx.db, days).await?;
     let roles = user.roles(&ctx.db).await?;
     format::render()
-        .cookies(&[refresh_cookie(refresh, &settings)])?
+        .cookies(&[refresh_cookie(refresh, secure, days)])?
         .json(TokenResponse {
             access_token: access_token(&ctx, &user, &session)?,
             user: UserInfo::new(&user, &roles),
@@ -223,14 +222,13 @@ async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<
 
 #[debug_handler]
 async fn logout(State(ctx): State<AppContext>, jar: CookieJar) -> Result<Response> {
-    let settings = Settings::from_context(&ctx)?;
     if let Some(cookie) = jar.get(REFRESH_COOKIE) {
         if let Ok(session) = sessions::Model::find_by_token(&ctx.db, cookie.value()).await {
             session.into_active_model().revoke(&ctx.db).await?;
         }
     }
     format::render()
-        .cookies(&[cleared_cookie(&settings)])?
+        .cookies(&[cleared_cookie(&ctx)?])?
         .json(json!({}))
 }
 
@@ -277,14 +275,14 @@ async fn mfa_enroll(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Re
     if user.mfa_enabled() {
         return bad_request("Two-factor authentication is already on.");
     }
-    let settings = Settings::from_context(&ctx)?;
+    let settings = app_settings::Model::current(&ctx).await?;
     let user = user
         .into_active_model()
         .begin_mfa_enrollment(&ctx.db)
         .await?;
     format::json(MfaEnrollment {
         secret: user.mfa_secret.clone().unwrap_or_default(),
-        otpauth_uri: user.mfa_otpauth_uri(&settings.app_name)?,
+        otpauth_uri: user.mfa_otpauth_uri(&settings.app_name())?,
     })
 }
 
@@ -299,8 +297,8 @@ async fn mfa_enroll_confirm(
     if user.mfa_enabled() {
         return bad_request("Two-factor authentication is already on.");
     }
-    let settings = Settings::from_context(&ctx)?;
-    if !user.verify_totp(&settings.app_name, &params.code) {
+    let settings = app_settings::Model::current(&ctx).await?;
+    if !user.verify_totp(&settings.app_name(), &params.code) {
         return bad_request("Invalid verification code.");
     }
     let (_, codes) = user.into_active_model().enable_mfa(&ctx.db).await?;
@@ -388,8 +386,8 @@ async fn impersonate(
     if target.permissions(&ctx.db).await?.super_admin {
         return access::forbidden("Super admins cannot be impersonated.");
     }
-    let settings = Settings::from_context(&ctx)?;
-    let expires_in_seconds = settings.impersonation_minutes * 60;
+    let settings = app_settings::Model::current(&ctx).await?;
+    let expires_in_seconds = settings.impersonation_minutes() * 60;
     let jwt = ctx.config.get_jwt_config()?;
     let mut claims = Map::new();
     claims.insert(IMPERSONATOR_CLAIM.into(), json!(admin.pid.to_string()));

@@ -118,14 +118,9 @@ auth:
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
 
-# App settings, typed in src/data/settings.rs (read via Settings::from_context).
+# Deployment settings, typed in src/data/settings.rs. Runtime settings (app name,
+# session length, 2FA policy, ...) are edited in the admin panel (app_settings table).
 settings:
-  # Shown as the issuer in authenticator apps (2FA).
-  app_name: Starter
-  # Lifetime of a login session (refresh token cookie).
-  refresh_token_days: 30
-  # Lifetime of an impersonation access token.
-  impersonation_minutes: 30
   # Send the refresh cookie only over HTTPS.
   secure_cookies: false
 

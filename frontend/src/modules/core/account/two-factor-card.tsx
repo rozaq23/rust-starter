@@ -26,7 +26,12 @@ export function TwoFactorCard() {
   const [step, setStep] = useState<Step>({ name: "idle" });
   const [code, setCode] = useState("");
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["get", "/api/auth/mfa/status"] });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["get", "/api/auth/mfa/status"] }),
+      // The profile carries `mfaSetupRequired`, which the layout gate reads.
+      queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] }),
+    ]);
   const onError = (e: unknown) =>
     toast.error(e instanceof ApiClientError ? e.userMessage : "Terjadi kesalahan.");
 

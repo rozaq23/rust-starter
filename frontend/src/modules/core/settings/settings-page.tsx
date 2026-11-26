@@ -1,0 +1,221 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Palette, RotateCcw, Save, Settings2, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+
+import { PageContainer } from "@/components/layout/page-container";
+import { SectionCard } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { useMe } from "@/hooks/use-me";
+import { $api } from "@/lib/api";
+import { ApiClientError } from "@/lib/api-error";
+import { PERMISSIONS } from "@/lib/rbac";
+import { cn, rangeKeys } from "@/lib/utils";
+
+import type { SettingField } from "@/bindings/SettingField";
+import type { LucideIcon } from "lucide-react";
+
+type Value = string | number | boolean;
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  general: Settings2,
+  security: ShieldCheck,
+  display: Palette,
+};
+
+const SELECT_CLASS =
+  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
+
+/** Pengaturan Sistem: every setting of the catalog, grouped, saved together. */
+export function SettingsPage() {
+  const queryClient = useQueryClient();
+  const { can } = useMe();
+  const canUpdate = can(PERMISSIONS.CORE_SETTING_UPDATE);
+  const page = $api.useQuery("get", "/api/settings");
+  const save = $api.useMutation("put", "/api/settings");
+
+  // The server's values, flattened to `group.key → value`.
+  const saved = useMemo(() => {
+    const map: Record<string, Value> = {};
+    for (const group of page.data?.groups ?? []) {
+      for (const field of group.fields) map[field.id] = field.value;
+    }
+    return map;
+  }, [page.data]);
+
+  const [draft, setDraft] = useState<Record<string, Value>>({});
+  useEffect(() => setDraft(saved), [saved]);
+
+  const changed = Object.keys(draft).filter((id) => draft[id] !== saved[id]);
+  const set = (id: string, value: Value) => setDraft((d) => ({ ...d, [id]: value }));
+
+  const handleSave = () => {
+    const values = Object.fromEntries(changed.map((id) => [id, draft[id]]));
+    save.mutate(
+      { body: { values } },
+      {
+        onSuccess: () => {
+          // Prefix match: also covers the page's own query, whatever its init key looks like.
+          void queryClient.invalidateQueries({ queryKey: ["get", "/api/settings"] });
+          // The app name, time zone and date format are read everywhere through this one.
+          void queryClient.invalidateQueries({ queryKey: ["get", "/api/settings/public"] });
+          void queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] });
+          toast.success("Pengaturan disimpan.");
+        },
+        onError: (e: unknown) =>
+          toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal menyimpan pengaturan."),
+      },
+    );
+  };
+
+  return (
+    <PageContainer
+      pageTitle="Pengaturan Sistem"
+      pageDescription={
+        canUpdate
+          ? "Berlaku untuk seluruh aplikasi dan semua pengguna."
+          : "Anda hanya dapat melihat pengaturan ini."
+      }
+      pageHeaderAction={
+        canUpdate && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setDraft(saved)}
+              disabled={changed.length === 0 || save.isPending}
+            >
+              <RotateCcw className="mr-2 size-4" /> Batalkan
+            </Button>
+            <Button onClick={handleSave} disabled={changed.length === 0 || save.isPending}>
+              <Save className="mr-2 size-4" />
+              {save.isPending
+                ? "Menyimpan…"
+                : changed.length > 0
+                  ? `Simpan (${changed.length})`
+                  : "Simpan"}
+            </Button>
+          </div>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {page.isLoading &&
+          rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="h-48 w-full" />)}
+
+        {page.data?.groups.map((group) => (
+          <SectionCard
+            key={group.key}
+            icon={GROUP_ICONS[group.key] ?? Settings2}
+            title={group.label}
+            bodyClassName="divide-y p-0"
+          >
+            {group.fields.map((field) => (
+              <FieldRow
+                key={field.id}
+                field={field}
+                value={draft[field.id] ?? field.value}
+                changed={draft[field.id] !== undefined && draft[field.id] !== saved[field.id]}
+                disabled={!canUpdate || save.isPending}
+                onChange={(v) => set(field.id, v)}
+              />
+            ))}
+          </SectionCard>
+        ))}
+      </div>
+    </PageContainer>
+  );
+}
+
+function FieldRow({
+  field,
+  value,
+  changed,
+  disabled,
+  onChange,
+}: {
+  field: SettingField;
+  value: Value;
+  changed: boolean;
+  disabled: boolean;
+  onChange: (value: Value) => void;
+}) {
+  const inputId = `setting-${field.id}`;
+  const isDefault = value === field.defaultValue;
+
+  return (
+    <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:gap-6">
+      <div className="grid gap-1">
+        <Label htmlFor={inputId} className="flex items-center gap-2 font-medium">
+          {field.label}
+          {changed && (
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+              belum disimpan
+            </span>
+          )}
+        </Label>
+        <p className="text-xs text-muted-foreground">{field.description}</p>
+        {!isDefault && !disabled && (
+          <button
+            type="button"
+            onClick={() => onChange(field.defaultValue)}
+            className="justify-self-start text-xs text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Kembalikan ke bawaan ({String(defaultLabel(field))})
+          </button>
+        )}
+      </div>
+
+      <div className={cn(field.kind === "bool" && "md:justify-self-end")}>
+        {field.kind === "bool" ? (
+          <Switch
+            id={inputId}
+            checked={value === true}
+            onCheckedChange={(checked) => onChange(checked)}
+            disabled={disabled}
+          />
+        ) : field.kind === "select" ? (
+          <select
+            id={inputId}
+            className={SELECT_CLASS}
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+          >
+            {field.options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        ) : field.kind === "number" ? (
+          <Input
+            id={inputId}
+            type="number"
+            min={field.min ?? undefined}
+            max={field.max ?? undefined}
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))}
+            disabled={disabled}
+          />
+        ) : (
+          <Input
+            id={inputId}
+            maxLength={field.maxLength ?? undefined}
+            value={String(value)}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The default as the admin would read it (an option's label, not its value). */
+function defaultLabel(field: SettingField): Value {
+  return field.options.find((o) => o.value === field.defaultValue)?.label ?? field.defaultValue;
+}

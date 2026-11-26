@@ -4,7 +4,7 @@
 use axum::http::{HeaderMap, StatusCode};
 use loco_rs::{auth::jwt::UserClaims, controller::ErrorDetail, prelude::*};
 
-use crate::models::{sessions, users};
+use crate::models::{app_settings, sessions, users};
 
 /// Claim holding the session (refresh token) an access token belongs to.
 pub const SESSION_CLAIM: &str = "sid";
@@ -68,11 +68,40 @@ pub async fn authorize(
     permission: &str,
 ) -> Result<users::Model> {
     let user = current_user(ctx, auth).await?;
-    if user.permissions(&ctx.db).await?.can(permission) {
+    let permissions = user.permissions(&ctx.db).await?;
+    ensure_2fa(ctx, auth, &user, &permissions).await?;
+    if permissions.can(permission) {
         Ok(user)
     } else {
         forbidden("You do not have permission to do this.")
     }
+}
+
+/// When the 2FA policy (`security.require_2fa` setting) covers this user and they have not
+/// turned 2FA on, refuse with `mfa_required`; the SPA then sends them to the security page.
+/// Endpoints needed to turn it on only use `current_user`, so they stay reachable.
+pub async fn ensure_2fa(
+    ctx: &AppContext,
+    auth: &auth::JWT,
+    user: &users::Model,
+    permissions: &users::Permissions,
+) -> Result<()> {
+    if user.mfa_enabled() || is_impersonating(&auth.claims) {
+        return Ok(());
+    }
+    if app_settings::Model::current(ctx)
+        .await?
+        .requires_2fa(permissions.super_admin)
+    {
+        return Err(Error::CustomError(
+            StatusCode::FORBIDDEN,
+            ErrorDetail::new(
+                "mfa_required",
+                "Aktifkan verifikasi dua langkah di halaman Keamanan terlebih dahulu.",
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// Client address and browser, for the sessions list (display only: headers can be spoofed).

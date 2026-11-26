@@ -1,19 +1,21 @@
 import { createContext, useContext, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 
-/** Settings context — apps/api exposes no public settings endpoint yet, so this is local. */
+import { $api } from '@/lib/api';
+import { configureClock } from '@/lib/clock';
+
+/** Public settings (Pengaturan Sistem): `GET /api/settings/public`, no login needed. */
 interface Settings {
-    app_name?: string;
-    app_description?: string;
-    app_logo?: string | null;
-    app_favicon?: string | null;
-    app_letterhead?: string | null;
-    [key: string]: string | null | undefined;
+    app_name: string;
+    timezone: string;
+    date_format: string;
 }
 
-const STATIC_SETTINGS: Settings = {
-    app_name: "Starter Admin",
-    app_description: "Core System Base",
+/** Shown until the server answers (and if it cannot). Mirrors the backend defaults. */
+const DEFAULTS: Settings = {
+    app_name: 'Starter Admin',
+    timezone: 'Asia/Jakarta',
+    date_format: 'dd/MM/yyyy',
 };
 
 interface SettingsContextType {
@@ -25,15 +27,28 @@ interface SettingsContextType {
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
-    const settings = STATIC_SETTINGS;
+    const query = $api.useQuery('get', '/api/settings/public', {}, { staleTime: 60_000 });
+
+    const settings = useMemo<Settings>(
+        () =>
+            query.data
+                ? {
+                      app_name: query.data.appName,
+                      timezone: query.data.timezone,
+                      date_format: query.data.dateFormat,
+                  }
+                : DEFAULTS,
+        [query.data],
+    );
 
     useEffect(() => {
-        if (settings.app_name) document.title = settings.app_name;
-    }, [settings.app_name]);
+        document.title = settings.app_name;
+        configureClock({ timeZone: settings.timezone, dateFormat: settings.date_format });
+    }, [settings]);
 
     const value = useMemo(
-        () => ({ settings, isLoading: false, error: null }),
-        [settings],
+        () => ({ settings, isLoading: query.isLoading, error: query.error }),
+        [settings, query.isLoading, query.error],
     );
 
     return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
@@ -42,7 +57,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 export const useSettings = () => {
     const context = useContext(SettingsContext);
     if (context === undefined) {
-        throw new Error("useSettings must be used within a SettingsProvider");
+        throw new Error('useSettings must be used within a SettingsProvider');
     }
     return context;
 };

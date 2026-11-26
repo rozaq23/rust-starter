@@ -6,6 +6,7 @@ export const APP_PATHS = {
   USERS: '/core/users',
   ROLES: '/core/roles',
   PERMISSIONS: '/core/permissions',
+  SETTINGS: '/core/settings',
   ACCOUNT: '/account',
   SETTINGS_PROFILE: '/account/profile',
   SETTINGS_SECURITY: '/account/security',

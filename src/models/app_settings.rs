@@ -1,0 +1,349 @@
+//! Application settings an admin can change at runtime.
+//!
+//! The catalog below defines every setting (group, key, type, default, validation);
+//! the `app_settings` table only holds the values an admin changed. Reads go through
+//! `ctx.cache` (in-memory in development, Redis in production) and every write
+//! invalidates it.
+
+use std::collections::BTreeMap;
+
+use loco_rs::prelude::*;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+pub use super::_entities::app_settings::{self, ActiveModel, Entity, Model};
+
+const CACHE_KEY: &str = "app_settings:values";
+/// Writes through the app invalidate at once; the TTL only bounds staleness when the
+/// table changes elsewhere (e.g. `cargo loco db seed` while a dev server holds an
+/// in-memory cache).
+const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The type of a setting, which also drives the form field in the admin panel.
+#[derive(Debug, Clone, Copy)]
+pub enum Kind {
+    Text {
+        max_len: usize,
+    },
+    Number {
+        min: i64,
+        max: i64,
+    },
+    Bool,
+    /// `(value, label)` pairs.
+    Select(&'static [(&'static str, &'static str)]),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum DefaultValue {
+    Text(&'static str),
+    Number(i64),
+    Bool(bool),
+}
+
+impl DefaultValue {
+    #[must_use]
+    pub fn to_json(self) -> Value {
+        match self {
+            Self::Text(v) => json!(v),
+            Self::Number(v) => json!(v),
+            Self::Bool(v) => json!(v),
+        }
+    }
+}
+
+/// One setting of the catalog.
+#[derive(Debug, Clone, Copy)]
+pub struct Definition {
+    pub group: &'static str,
+    pub key: &'static str,
+    pub label: &'static str,
+    pub description: &'static str,
+    pub kind: Kind,
+    pub default: DefaultValue,
+}
+
+impl Definition {
+    /// `group.key`, the id the API uses.
+    #[must_use]
+    pub fn id(&self) -> String {
+        format!("{}.{}", self.group, self.key)
+    }
+
+    /// Check a value against this setting's type and limits.
+    ///
+    /// # Errors
+    /// A message for the admin when the value does not fit.
+    pub fn check(&self, value: &Value) -> Result<(), String> {
+        let ok = match self.kind {
+            Kind::Text { max_len } => value
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= max_len),
+            Kind::Number { min, max } => value.as_i64().is_some_and(|n| (min..=max).contains(&n)),
+            Kind::Bool => value.is_boolean(),
+            Kind::Select(options) => value
+                .as_str()
+                .is_some_and(|s| options.iter().any(|(v, _)| *v == s)),
+        };
+        if ok {
+            return Ok(());
+        }
+        Err(match self.kind {
+            Kind::Text { max_len } => {
+                format!("{}: wajib diisi, maksimal {max_len} karakter.", self.label)
+            }
+            Kind::Number { min, max } => format!("{}: harus angka {min}–{max}.", self.label),
+            Kind::Bool => format!("{}: harus ya/tidak.", self.label),
+            Kind::Select(_) => format!("{}: pilihan tidak dikenal.", self.label),
+        })
+    }
+}
+
+/// Groups in display order: `(key, label)`.
+pub const GROUPS: &[(&str, &str)] = &[
+    ("general", "Umum"),
+    ("security", "Keamanan"),
+    ("display", "Tampilan"),
+];
+
+/// Who must turn on two-factor authentication.
+pub const REQUIRE_2FA_OPTIONS: &[(&str, &str)] = &[
+    ("off", "Tidak wajib"),
+    ("super_admin", "Wajib untuk super admin"),
+    ("all", "Wajib untuk semua pengguna"),
+];
+
+/// The catalog. Add a row here to add a setting; read it through [`Values`].
+pub const CATALOG: &[Definition] = &[
+    Definition {
+        group: "general",
+        key: "app_name",
+        label: "Nama aplikasi",
+        description: "Tampil di halaman login, judul tab, footer, dan aplikasi authenticator (2FA).",
+        kind: Kind::Text { max_len: 60 },
+        default: DefaultValue::Text("Starter Admin"),
+    },
+    Definition {
+        group: "security",
+        key: "session_days",
+        label: "Lama sesi login (hari)",
+        description: "Berapa lama pengguna tetap masuk tanpa login ulang. Berlaku untuk login berikutnya.",
+        kind: Kind::Number { min: 1, max: 365 },
+        default: DefaultValue::Number(30),
+    },
+    Definition {
+        group: "security",
+        key: "impersonation_minutes",
+        label: "Lama impersonation (menit)",
+        description: "Batas waktu saat admin masuk sebagai pengguna lain.",
+        kind: Kind::Number { min: 5, max: 240 },
+        default: DefaultValue::Number(30),
+    },
+    Definition {
+        group: "security",
+        key: "require_2fa",
+        label: "Wajibkan verifikasi dua langkah",
+        description: "Pengguna yang wajib tetapi belum mengaktifkan 2FA hanya bisa membuka halaman Keamanan sampai 2FA aktif.",
+        kind: Kind::Select(REQUIRE_2FA_OPTIONS),
+        default: DefaultValue::Text("off"),
+    },
+    Definition {
+        group: "display",
+        key: "timezone",
+        label: "Zona waktu",
+        description: "Dipakai untuk menampilkan tanggal dan jam di seluruh aplikasi.",
+        kind: Kind::Select(&[
+            ("Asia/Jakarta", "WIB — Asia/Jakarta"),
+            ("Asia/Makassar", "WITA — Asia/Makassar"),
+            ("Asia/Jayapura", "WIT — Asia/Jayapura"),
+            ("UTC", "UTC"),
+        ]),
+        default: DefaultValue::Text("Asia/Jakarta"),
+    },
+    Definition {
+        group: "display",
+        key: "date_format",
+        label: "Format tanggal",
+        description: "Cara tanggal ditulis di tabel dan detail.",
+        kind: Kind::Select(&[
+            ("dd/MM/yyyy", "31/12/2026"),
+            ("dd MMM yyyy", "31 Des 2026"),
+            ("yyyy-MM-dd", "2026-12-31"),
+        ]),
+        default: DefaultValue::Text("dd/MM/yyyy"),
+    },
+];
+
+fn definition(id: &str) -> Option<&'static Definition> {
+    CATALOG.iter().find(|d| d.id() == id)
+}
+
+/// Every setting's current value (stored or default), keyed by `group.key`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Values(BTreeMap<String, Value>);
+
+impl Values {
+    fn from_rows(rows: &[Model]) -> Self {
+        let stored: BTreeMap<String, &Value> = rows
+            .iter()
+            .map(|r| (format!("{}.{}", r.group, r.key), &r.value))
+            .collect();
+        Self(
+            CATALOG
+                .iter()
+                .map(|d| {
+                    let id = d.id();
+                    // A stored value that no longer fits (catalog changed) falls back to the default.
+                    let value = stored
+                        .get(&id)
+                        .filter(|v| d.check(v).is_ok())
+                        .map_or_else(|| d.default.to_json(), |v| (*v).clone());
+                    (id, value)
+                })
+                .collect(),
+        )
+    }
+
+    /// The value of `group.key` (always present for catalog ids).
+    #[must_use]
+    pub fn get(&self, id: &str) -> Value {
+        self.0.get(id).cloned().unwrap_or(Value::Null)
+    }
+
+    fn text(&self, id: &str) -> String {
+        self.get(id).as_str().unwrap_or_default().to_string()
+    }
+
+    fn number(&self, id: &str) -> i64 {
+        self.get(id).as_i64().unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn app_name(&self) -> String {
+        self.text("general.app_name")
+    }
+
+    #[must_use]
+    pub fn session_days(&self) -> i64 {
+        self.number("security.session_days")
+    }
+
+    #[must_use]
+    pub fn impersonation_minutes(&self) -> u64 {
+        u64::try_from(self.number("security.impersonation_minutes")).unwrap_or(30)
+    }
+
+    #[must_use]
+    pub fn timezone(&self) -> String {
+        self.text("display.timezone")
+    }
+
+    #[must_use]
+    pub fn date_format(&self) -> String {
+        self.text("display.date_format")
+    }
+
+    /// Whether a user with these traits must have 2FA on.
+    #[must_use]
+    pub fn requires_2fa(&self, is_super_admin: bool) -> bool {
+        match self.text("security.require_2fa").as_str() {
+            "all" => true,
+            "super_admin" => is_super_admin,
+            _ => false,
+        }
+    }
+}
+
+/// A checked change: the catalog entry and its new value.
+pub type Change = (&'static Definition, Value);
+
+/// Validate `group.key → value` pairs against the catalog.
+///
+/// # Errors
+/// The first problem, worded for the admin.
+pub fn check_changes(changes: &BTreeMap<String, Value>) -> Result<Vec<Change>, String> {
+    changes
+        .iter()
+        .map(|(id, value)| {
+            let def = definition(id).ok_or_else(|| format!("Pengaturan `{id}` tidak dikenal."))?;
+            def.check(value)?;
+            let value = match (def.kind, value) {
+                (Kind::Text { .. }, Value::String(s)) => json!(s.trim()),
+                _ => value.clone(),
+            };
+            Ok((def, value))
+        })
+        .collect()
+}
+
+#[async_trait::async_trait]
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(self, _db: &C, insert: bool) -> std::result::Result<Self, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if !insert && self.updated_at.is_unchanged() {
+            let mut this = self;
+            this.updated_at = ActiveValue::Set(chrono::Utc::now().into());
+            Ok(this)
+        } else {
+            Ok(self)
+        }
+    }
+}
+
+impl Model {
+    /// Current values, from the cache or the database.
+    ///
+    /// # Errors
+    /// DB or cache error.
+    pub async fn current(ctx: &AppContext) -> ModelResult<Values> {
+        let values = ctx
+            .cache
+            .get_or_insert_with_expiry(CACHE_KEY, CACHE_TTL, async {
+                let rows = Entity::find().all(&ctx.db).await?;
+                Ok::<_, loco_rs::Error>(Values::from_rows(&rows))
+            })
+            .await
+            .map_err(|e| ModelError::Any(e.into()))?;
+        Ok(values)
+    }
+
+    /// Store checked changes (see [`check_changes`]) and drop the cached values.
+    ///
+    /// # Errors
+    /// DB or cache error.
+    pub async fn apply(ctx: &AppContext, changes: Vec<Change>) -> ModelResult<Values> {
+        let txn = ctx.db.begin().await?;
+        for (def, value) in changes {
+            let existing = Entity::find()
+                .filter(app_settings::Column::Group.eq(def.group))
+                .filter(app_settings::Column::Key.eq(def.key))
+                .one(&txn)
+                .await?;
+            match existing {
+                Some(row) => {
+                    let mut row = row.into_active_model();
+                    row.value = ActiveValue::set(value);
+                    row.update(&txn).await?;
+                }
+                None => {
+                    ActiveModel {
+                        group: ActiveValue::set(def.group.to_string()),
+                        key: ActiveValue::set(def.key.to_string()),
+                        value: ActiveValue::set(value),
+                        ..Default::default()
+                    }
+                    .insert(&txn)
+                    .await?;
+                }
+            }
+        }
+        txn.commit().await?;
+        ctx.cache
+            .remove(CACHE_KEY)
+            .await
+            .map_err(|e| ModelError::Any(e.into()))?;
+        Self::current(ctx).await
+    }
+}

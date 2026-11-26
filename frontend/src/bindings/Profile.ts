@@ -3,4 +3,8 @@
 /**
  * `GET /api/me/profile`.
  */
-export type Profile = { id: string, name: string, displayName: string | null, email: string, avatarUrl: string | null, mfaEnabled: boolean, roles: Array<string>, };
+export type Profile = { id: string, name: string, displayName: string | null, email: string, avatarUrl: string | null, mfaEnabled: boolean, 
+/**
+ * The 2FA policy covers this user and 2FA is still off.
+ */
+mfaSetupRequired: boolean, roles: Array<string>, };

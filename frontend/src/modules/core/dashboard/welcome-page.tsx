@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo } from "react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { parseTemplateParam, pickTemplate, readLastTemplate, writeLastTemplate } from "@/lib/random-template";
-import { greetingNow, wibDateNow } from "@/lib/wib-clock";
+import { greetingNow, longDateNow } from "@/lib/clock";
 
 import { welcomeFirstName } from "./welcome-name";
 import { pickQuote } from "./welcome-quotes";
@@ -22,7 +22,7 @@ export function WelcomePage({ templateParam }: { templateParam?: number }) {
     [templateParam, count],
   );
   // One quote, greeting and date per visit: the moments are not built to replay.
-  const visit = useMemo(() => ({ quote: pickQuote(), greeting: greetingNow(), date: wibDateNow() }), []);
+  const visit = useMemo(() => ({ quote: pickQuote(), greeting: greetingNow(), date: longDateNow() }), []);
 
   useEffect(() => {
     writeLastTemplate(STORAGE_KEY, index);

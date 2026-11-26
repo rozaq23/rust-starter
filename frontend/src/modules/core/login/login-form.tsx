@@ -15,7 +15,7 @@ import { login, verifyMfa } from "@/lib/auth";
 import { DevQuickLogin } from "./dev-quick-login";
 import { cn } from "@/lib/utils";
 
-import { greetingNow } from "@/lib/wib-clock";
+import { greetingNow } from "@/lib/clock";
 
 export type LoginFormLayout = "stacked" | "row";
 

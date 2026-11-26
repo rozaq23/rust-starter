@@ -7,6 +7,8 @@ import { BackToTop } from '@/components/layout/back-to-top'
 import { SiteHeader } from '@/components/layout/site-header'
 import { RouteError } from '@/components/shared/route-error'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { APP_PATHS } from '@/config/app-paths'
+import { $api } from '@/lib/api'
 import { loadPermissions } from '@/lib/route-guards'
 import { getToken } from '@/lib/token'
 import { ImpersonationBanner } from '@/modules/core/iam/impersonation-banner'
@@ -14,9 +16,16 @@ import { CommandPalette } from '@/modules/core/search/command-palette'
 
 /** The pathless `_app` layout, wrapping every authenticated page. */
 export const Route = createFileRoute('/_app')({
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, location }) => {
     if (!getToken()) {
       throw redirect({ to: '/' })
+    }
+    // 2FA policy (Pengaturan Sistem → Keamanan): until it is on, only the security page opens.
+    const profile = await context.queryClient.ensureQueryData(
+      $api.queryOptions('get', '/api/me/profile', {}),
+    )
+    if (profile.mfaSetupRequired && location.pathname !== APP_PATHS.SETTINGS_SECURITY) {
+      throw redirect({ to: APP_PATHS.SETTINGS_SECURITY })
     }
     // Available to child guards as `context.permissions`.
     const permissions = await loadPermissions(context.queryClient)

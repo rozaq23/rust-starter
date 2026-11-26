@@ -106,7 +106,12 @@ apiClient.use({
           .clone()
           .json()
           .catch(() => null);
-        throw toApiError(data, response.status);
+        const error = toApiError(data, response.status);
+        // The 2FA policy now covers this user (e.g. an admin just turned it on).
+        if (error.code === "mfa_required" && globalThis.location?.pathname !== "/account/security") {
+          globalThis.location.assign("/account/security");
+        }
+        throw error;
       }
       return response;
     }

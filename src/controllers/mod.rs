@@ -10,3 +10,5 @@ pub mod permissions;
 
 pub mod access;
 pub mod dev;
+
+pub mod settings;

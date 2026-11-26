@@ -14,10 +14,12 @@ import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
 import type { MfaStatus } from "@/bindings/MfaStatus";
 import type { PermissionItem } from "@/bindings/PermissionItem";
 import type { PermissionSet } from "@/bindings/PermissionSet";
+import type { PublicSettings } from "@/bindings/PublicSettings";
 import type { Profile } from "@/bindings/Profile";
 import type { RecoveryCodes } from "@/bindings/RecoveryCodes";
 import type { RoleResponse } from "@/bindings/RoleResponse";
 import type { SessionList } from "@/bindings/SessionList";
+import type { SettingsPage } from "@/bindings/SettingsPage";
 import type { TokenResponse } from "@/bindings/TokenResponse";
 import type { UserInfo } from "@/bindings/UserInfo";
 import type { UserList } from "@/bindings/UserList";
@@ -127,6 +129,13 @@ export interface paths {
     >;
     delete: Op<Empty, never, Id>;
   }>;
+
+  // ── settings (src/controllers/settings.rs) ──
+  "/api/settings": Item<{
+    get: Op<SettingsPage>;
+    put: Op<SettingsPage, { values: Record<string, string | number | boolean> }>;
+  }>;
+  "/api/settings/public": Item<{ get: Op<PublicSettings> }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──
   "/api/dev/users": Item<{ get: Op<UserInfo[]> }>;

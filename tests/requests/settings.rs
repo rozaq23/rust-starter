@@ -1,0 +1,144 @@
+use loco_rs::testing::prelude::*;
+use serde_json::json;
+use serial_test::serial;
+use starter::{
+    app::App,
+    views::app_settings::{PublicSettings, SettingsPage},
+};
+
+use super::prepare_data::{self, auth_header, USER_PASSWORD};
+
+#[tokio::test]
+#[serial]
+async fn public_settings_need_no_login_and_start_at_defaults() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let res = request.get("/api/settings/public").await;
+        assert_eq!(res.status_code(), 200);
+        let public: PublicSettings = serde_json::from_str(&res.text()).unwrap();
+        assert_eq!(public.app_name, "Starter Admin");
+        assert_eq!(public.timezone, "Asia/Jakarta");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn only_permitted_users_see_and_change_settings() {
+    request::<App, _, _>(|request, ctx| async move {
+        let employee = prepare_data::init_employee(&request, &ctx).await;
+        let (k, v) = auth_header(&employee.token);
+        assert_eq!(
+            request
+                .get("/api/settings")
+                .add_header(k, v)
+                .await
+                .status_code(),
+            403
+        );
+
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let (k, v) = auth_header(&admin.token);
+        let page: SettingsPage =
+            serde_json::from_str(&request.get("/api/settings").add_header(k, v).await.text())
+                .unwrap();
+        let groups: Vec<_> = page.groups.iter().map(|g| g.key.as_str()).collect();
+        assert_eq!(groups, ["general", "security", "display"]);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn updates_are_validated_saved_and_visible_at_once() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let put = |values: serde_json::Value| {
+            let (k, v) = auth_header(&admin.token);
+            request
+                .put("/api/settings")
+                .add_header(k, v)
+                .json(&json!({ "values": values }))
+        };
+
+        assert_eq!(put(json!({ "nope.key": 1 })).await.status_code(), 400);
+        assert_eq!(
+            put(json!({ "security.session_days": 0 }))
+                .await
+                .status_code(),
+            400
+        );
+        assert_eq!(
+            put(json!({ "general.app_name": "   " }))
+                .await
+                .status_code(),
+            400
+        );
+        assert_eq!(
+            put(json!({ "display.timezone": "Mars/Base" }))
+                .await
+                .status_code(),
+            400
+        );
+
+        let res =
+            put(json!({ "general.app_name": "  Toko Kita  ", "security.session_days": 7 })).await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+
+        // The cache was invalidated: the public endpoint shows the new name right away.
+        let public: PublicSettings =
+            serde_json::from_str(&request.get("/api/settings/public").await.text()).unwrap();
+        assert_eq!(public.app_name, "Toko Kita");
+
+        // The session-length setting drives the refresh cookie of the next login.
+        let res = prepare_data::login(&request, "admin@example.com", USER_PASSWORD).await;
+        let max_age = res.cookie("refresh_token").max_age().unwrap();
+        assert_eq!(max_age.whole_days(), 7);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn required_2fa_blocks_everything_but_the_security_page() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let employee = prepare_data::init_employee(&request, &ctx).await;
+
+        let (k, v) = auth_header(&admin.token);
+        let res = request
+            .put("/api/settings")
+            .add_header(k, v)
+            .json(&json!({ "values": { "security.require_2fa": "super_admin" } }))
+            .await;
+        assert_eq!(res.status_code(), 200);
+
+        // The super admin (no 2FA yet) is sent to set it up...
+        let (k, v) = auth_header(&admin.token);
+        let res = request.get("/api/users").add_header(k, v).await;
+        assert_eq!(res.status_code(), 403);
+        assert!(res.text().contains("mfa_required"), "{}", res.text());
+        let (k, v) = auth_header(&admin.token);
+        let profile: serde_json::Value =
+            serde_json::from_str(&request.get("/api/me/profile").add_header(k, v).await.text())
+                .unwrap();
+        assert_eq!(profile["mfaSetupRequired"], true);
+        // ...and can still reach what that needs.
+        let (k, v) = auth_header(&admin.token);
+        assert_eq!(
+            request
+                .post("/api/auth/mfa/enroll")
+                .add_header(k, v)
+                .await
+                .status_code(),
+            200
+        );
+
+        // Policy "super_admin" leaves other users alone.
+        let (k, v) = auth_header(&employee.token);
+        let profile: serde_json::Value =
+            serde_json::from_str(&request.get("/api/me/profile").add_header(k, v).await.text())
+                .unwrap();
+        assert_eq!(profile["mfaSetupRequired"], false);
+    })
+    .await;
+}

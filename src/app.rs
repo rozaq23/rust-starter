@@ -18,7 +18,7 @@ use std::path::Path;
 #[allow(unused_imports)]
 use crate::{
     controllers,
-    models::_entities::{roles, sessions, user_roles, users},
+    models::_entities::{app_settings, roles, sessions, user_roles, users},
     tasks,
     workers::downloader::DownloadWorker,
 };
@@ -67,6 +67,7 @@ impl Hooks for App {
 
     fn routes(ctx: &AppContext) -> AppRoutes {
         let routes = AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::settings::routes())
             .add_route(controllers::permissions::routes())
             .add_route(controllers::roles::routes())
             .add_route(controllers::users::routes())
@@ -94,6 +95,8 @@ impl Hooks for App {
         truncate_table(&ctx.db, user_roles::Entity).await?;
         truncate_table(&ctx.db, sessions::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
+        // Back to the catalog defaults (a stored policy such as required 2FA must not survive).
+        truncate_table(&ctx.db, app_settings::Entity).await?;
         // System roles (`super_admin`, `employee`) come from a migration and stay.
         roles::Entity::delete_many()
             .filter(roles::Column::IsSystem.eq(false))
