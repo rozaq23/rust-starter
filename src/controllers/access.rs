@@ -4,7 +4,7 @@
 use axum::http::{HeaderMap, StatusCode};
 use loco_rs::{auth::jwt::UserClaims, controller::ErrorDetail, prelude::*};
 
-use crate::models::{app_settings, sessions, users};
+use crate::models::{app_settings, audit_logs, sessions, users};
 
 /// Claim holding the session (refresh token) an access token belongs to.
 pub const SESSION_CLAIM: &str = "sid";
@@ -129,4 +129,54 @@ pub fn client_info(headers: &HeaderMap) -> (Option<String>, Option<String>) {
         .and_then(|v| v.split(',').next().map(|s| s.trim().to_string()))
         .or_else(|| header("x-real-ip"));
     (ip, header("user-agent"))
+}
+
+/// Where a request comes from; extract it in a handler that writes to the audit log.
+pub struct Client {
+    pub ip: Option<String>,
+    pub user_agent: Option<String>,
+}
+
+impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Client {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        _state: &S,
+    ) -> std::result::Result<Self, Self::Rejection> {
+        Ok(Self::from_headers(&parts.headers))
+    }
+}
+
+impl Client {
+    #[must_use]
+    pub fn from_headers(headers: &HeaderMap) -> Self {
+        let (ip, user_agent) = client_info(headers);
+        Self { ip, user_agent }
+    }
+
+    /// Record an audit log entry made from this client.
+    ///
+    /// # Errors
+    /// Database failure.
+    pub async fn audit(
+        &self,
+        ctx: &AppContext,
+        actor: Option<&str>,
+        action: &'static str,
+        target: Option<&str>,
+        details: Option<serde_json::Value>,
+    ) -> Result<()> {
+        audit_logs::Entry {
+            actor,
+            action,
+            target,
+            details,
+            ip_address: self.ip.clone(),
+            user_agent: self.user_agent.clone(),
+        }
+        .save(&ctx.db)
+        .await?;
+        Ok(())
+    }
 }

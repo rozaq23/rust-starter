@@ -27,13 +27,23 @@ async fn show(
 async fn create(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<roles::CreateParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.role.create").await?;
+    let actor = access::authorize(&ctx, &auth, "iam.role.create").await?;
     if params.permission_keys.iter().any(|k| k == roles::WILDCARD) {
         return bad_request("Only the super admin role holds every permission.");
     }
     let role = roles::Model::create(&ctx.db, &params).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "role.created",
+            Some(&role.key),
+            None,
+        )
+        .await?;
     format::json(RoleResponse::from(&role))
 }
 
@@ -41,10 +51,11 @@ async fn create(
 async fn update(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
     Json(params): Json<roles::UpdateParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.role.update").await?;
+    let actor = access::authorize(&ctx, &auth, "iam.role.update").await?;
     let role = roles::Model::find_by_pid(&ctx.db, &id).await?;
     if role.is_locked() {
         return bad_request("The super admin role cannot be changed.");
@@ -57,6 +68,15 @@ async fn update(
         return bad_request("Only the super admin role holds every permission.");
     }
     let role = role.into_active_model().apply(&ctx.db, params).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "role.updated",
+            Some(&role.key),
+            None,
+        )
+        .await?;
     format::json(RoleResponse::from(&role))
 }
 
@@ -64,13 +84,23 @@ async fn update(
 async fn remove(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.role.delete").await?;
+    let actor = access::authorize(&ctx, &auth, "iam.role.delete").await?;
     let role = roles::Model::find_by_pid(&ctx.db, &id).await?;
     if role.is_system {
         return bad_request("System roles cannot be deleted.");
     }
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "role.deleted",
+            Some(&role.key),
+            None,
+        )
+        .await?;
     role.delete(&ctx.db).await?;
     format::json(json!({}))
 }

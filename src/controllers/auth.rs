@@ -108,6 +108,9 @@ pub(crate) async fn start_session(
     let days = app_settings::Model::current(ctx).await?.session_days();
     let (ip, agent) = access::client_info(headers);
     let (session, refresh) = sessions::Model::start(&ctx.db, user.id, ip, agent, days).await?;
+    access::Client::from_headers(headers)
+        .audit(ctx, Some(&user.email), "auth.login", None, None)
+        .await?;
     let roles = user.roles(&ctx.db).await?;
     format::render()
         .cookies(&[refresh_cookie(refresh, secure, days)])?
@@ -161,6 +164,15 @@ async fn login(
         Ok(user) if user.verify_password(&params.password) && !user.is_archived() => user,
         // Unknown emails count too, so a lock never tells whether an account exists.
         _ => {
+            access::Client::from_headers(&headers)
+                .audit(
+                    &ctx,
+                    Some(params.email.trim()),
+                    "auth.login_failed",
+                    None,
+                    None,
+                )
+                .await?;
             if let Some(seconds) = login_throttle::record_failure(&ctx, &key).await? {
                 tracing::warn!(
                     email = params.email,
@@ -206,6 +218,15 @@ async fn mfa_verify(
         return access::unauthenticated("Langkah masuk kedaluwarsa. Silakan masuk lagi.");
     }
     if !check_mfa_code(&ctx, &user, &params.code, true).await? {
+        access::Client::from_headers(&headers)
+            .audit(
+                &ctx,
+                Some(&user.email),
+                "auth.login_failed",
+                None,
+                Some(json!({ "step": "2fa" })),
+            )
+            .await?;
         return access::unauthenticated("Kode verifikasi salah.");
     }
     start_session(&ctx, &user, &headers).await
@@ -249,10 +270,26 @@ async fn refresh_token(State(ctx): State<AppContext>, jar: CookieJar) -> Result<
 }
 
 #[debug_handler]
-async fn logout(State(ctx): State<AppContext>, jar: CookieJar) -> Result<Response> {
+async fn logout(
+    State(ctx): State<AppContext>,
+    client: access::Client,
+    jar: CookieJar,
+) -> Result<Response> {
     if let Some(cookie) = jar.get(REFRESH_COOKIE) {
         if let Ok(session) = sessions::Model::find_by_token(&ctx.db, cookie.value()).await {
+            let user = users::Entity::find_by_id(session.user_id)
+                .one(&ctx.db)
+                .await?;
             session.into_active_model().revoke(&ctx.db).await?;
+            client
+                .audit(
+                    &ctx,
+                    user.as_ref().map(|u| u.email.as_str()),
+                    "auth.logout",
+                    None,
+                    None,
+                )
+                .await?;
         }
     }
     format::render()
@@ -265,6 +302,7 @@ async fn logout(State(ctx): State<AppContext>, jar: CookieJar) -> Result<Respons
 async fn change_password(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<ChangePasswordParams>,
 ) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
@@ -282,6 +320,9 @@ async fn change_password(
         .reset_password(&ctx.db, &params.new_password)
         .await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    client
+        .audit(&ctx, Some(&user.email), "auth.password_changed", None, None)
+        .await?;
     format::json(json!({}))
 }
 
@@ -319,6 +360,7 @@ async fn mfa_enroll(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Re
 async fn mfa_enroll_confirm(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<CodeParams>,
 ) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
@@ -328,7 +370,10 @@ async fn mfa_enroll_confirm(
     if !check_mfa_code(&ctx, &user, &params.code, false).await? {
         return bad_request("Kode verifikasi salah.");
     }
-    let (_, codes) = user.into_active_model().enable_mfa(&ctx.db).await?;
+    let (user, codes) = user.into_active_model().enable_mfa(&ctx.db).await?;
+    client
+        .audit(&ctx, Some(&user.email), "auth.mfa_enabled", None, None)
+        .await?;
     format::json(RecoveryCodes {
         recovery_codes: codes,
     })
@@ -338,6 +383,7 @@ async fn mfa_enroll_confirm(
 async fn mfa_disable(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<CodeParams>,
 ) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
@@ -350,6 +396,9 @@ async fn mfa_disable(
     if !check_mfa_code(&ctx, &user, &params.code, true).await? {
         return bad_request("Invalid verification code.");
     }
+    client
+        .audit(&ctx, Some(&user.email), "auth.mfa_disabled", None, None)
+        .await?;
     user.into_active_model().disable_mfa(&ctx.db).await?;
     format::json(json!({}))
 }
@@ -368,6 +417,7 @@ async fn list_sessions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result
 async fn revoke_session(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<RevokeSessionParams>,
 ) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
@@ -377,18 +427,40 @@ async fn revoke_session(
         return Err(Error::NotFound);
     }
     session.into_active_model().revoke(&ctx.db).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&user.email),
+            "auth.sessions_revoked",
+            None,
+            Some(json!({ "scope": "one" })),
+        )
+        .await?;
     format::json(json!({}))
 }
 
 /// End every session except the current one.
 #[debug_handler]
-async fn revoke_other_sessions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+async fn revoke_other_sessions(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    client: access::Client,
+) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
     let keep = match access::session_pid(&auth.claims) {
         Some(pid) => Some(sessions::Model::find_by_pid(&ctx.db, &pid).await?.id),
         None => None,
     };
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, keep).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&user.email),
+            "auth.sessions_revoked",
+            None,
+            Some(json!({ "scope": "others" })),
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -397,6 +469,7 @@ async fn revoke_other_sessions(auth: auth::JWT, State(ctx): State<AppContext>) -
 async fn impersonate(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<ImpersonateParams>,
 ) -> Result<Response> {
     let admin = access::authorize(&ctx, &auth, "iam.user.impersonate").await?;
@@ -419,7 +492,15 @@ async fn impersonate(
     let mut claims = Map::new();
     claims.insert(IMPERSONATOR_CLAIM.into(), json!(admin.pid.to_string()));
     let token = target.generate_jwt_with(&jwt.secret, expires_in_seconds, claims)?;
-    tracing::info!(admin = %admin.pid, target = %target.pid, "impersonation started");
+    client
+        .audit(
+            &ctx,
+            Some(&admin.email),
+            "auth.impersonation_started",
+            Some(&target.email),
+            None,
+        )
+        .await?;
     let roles = target.roles(&ctx.db).await?;
     format::json(ImpersonationResponse {
         access_token: token,
@@ -490,6 +571,7 @@ async fn forgot(
 #[debug_handler]
 async fn reset(
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<TokenPasswordParams>,
 ) -> Result<Response> {
     let Ok(user) = users::Model::find_by_reset_token(&ctx.db, &params.token).await else {
@@ -504,6 +586,9 @@ async fn reset(
         .await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
     login_throttle::reset(&ctx, &login_throttle::login_key(&user.email)).await?;
+    client
+        .audit(&ctx, Some(&user.email), "auth.password_reset", None, None)
+        .await?;
     format::json(json!({}))
 }
 
@@ -511,6 +596,7 @@ async fn reset(
 #[debug_handler]
 async fn accept_invite(
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<TokenPasswordParams>,
 ) -> Result<Response> {
     let Ok(user) = users::Model::find_by_invite_token(&ctx.db, &params.token).await else {
@@ -525,7 +611,10 @@ async fn accept_invite(
         .into_active_model()
         .reset_password(&ctx.db, &params.password)
         .await?;
-    user.into_active_model().verified(&ctx.db).await?;
+    let user = user.into_active_model().verified(&ctx.db).await?;
+    client
+        .audit(&ctx, Some(&user.email), "auth.invite_accepted", None, None)
+        .await?;
     format::json(json!({}))
 }
 

@@ -11,7 +11,10 @@ import type { ImpersonationResponse } from "@/bindings/ImpersonationResponse";
 import type { LoginResponse } from "@/bindings/LoginResponse";
 import type { Menu } from "@/bindings/Menu";
 import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
+import type { AuditAction } from "@/bindings/AuditAction";
+import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
 import type { MfaStatus } from "@/bindings/MfaStatus";
+import type { Page } from "@/bindings/Page";
 import type { PermissionItem } from "@/bindings/PermissionItem";
 import type { PermissionSet } from "@/bindings/PermissionSet";
 import type { PublicSettings } from "@/bindings/PublicSettings";
@@ -93,6 +96,10 @@ export interface paths {
     post: Op<Created, { email: string; password: string; name?: string }>;
   }>;
   "/api/users/summary": Item<{ get: Op<UserSummary> }>;
+  "/api/audit-logs": Item<{
+    get: Op<Page<AuditLogResponse>, never, never, { page?: number; pageSize?: number; search?: string; action?: string }>;
+  }>;
+  "/api/audit-logs/actions": Item<{ get: Op<AuditAction[]> }>;
   "/api/users/invite": Item<{
     post: Op<Created, { email: string; name: string; roleIds?: string[] }>;
   }>;

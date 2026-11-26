@@ -30,11 +30,25 @@ async fn show(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response
 async fn update(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<UpdateParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.setting.update").await?;
+    let actor = access::authorize(&ctx, &auth, "core.setting.update").await?;
     let changes = app_settings::check_changes(&params.values).map_err(Error::BadRequest)?;
+    // Which settings changed, never their values (some are secrets).
+    let changed: Vec<String> = changes.iter().map(|(def, _)| def.id()).collect();
     let values = app_settings::Model::apply(&ctx, changes).await?;
+    if !changed.is_empty() {
+        client
+            .audit(
+                &ctx,
+                Some(&actor.email),
+                "setting.updated",
+                None,
+                Some(json!({ "changed": changed })),
+            )
+            .await?;
+    }
     format::json(SettingsPage::new(&values))
 }
 

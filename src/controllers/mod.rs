@@ -12,3 +12,5 @@ pub mod access;
 pub mod dev;
 
 pub mod settings;
+
+pub mod audit_logs;

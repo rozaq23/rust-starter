@@ -21,6 +21,7 @@ export const PERMISSIONS = {
   IAM_PERMISSION_READ: 'iam.permission.read',
   CORE_SETTING_READ: 'core.setting.read',
   CORE_SETTING_UPDATE: 'core.setting.update',
+  CORE_AUDIT_READ: 'core.audit.read',
 } as const
 
 /** True when `held` contains `required`. */

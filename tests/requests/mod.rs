@@ -12,3 +12,5 @@ pub mod permissions;
 
 mod account_email;
 pub mod settings;
+
+pub mod audit_logs;

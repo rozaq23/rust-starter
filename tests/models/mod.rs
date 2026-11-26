@@ -7,3 +7,5 @@ mod user_roles;
 mod sessions;
 
 mod app_settings;
+
+mod audit_logs;

@@ -34,6 +34,7 @@ pub const PERMISSIONS: &[(&str, &str, &str)] = &[
     ("iam.permission.read", "iam", "View the permission catalog"),
     ("core.setting.read", "core", "View application settings"),
     ("core.setting.update", "core", "Change application settings"),
+    ("core.audit.read", "core", "View the audit log"),
 ];
 
 /// Features (permission groups): `(key, label, category)`.

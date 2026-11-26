@@ -64,13 +64,23 @@ async fn summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
 async fn create(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<users::CreateParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.user.create").await?;
+    let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
     if params.password.chars().count() < MIN_PASSWORD_LENGTH {
         return bad_request("The password must be at least 8 characters.");
     }
     let user = users::Model::create_by_admin(&ctx.db, &params).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.created",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(Created {
         id: user.pid.to_string(),
     })
@@ -94,6 +104,7 @@ async fn get_roles(
 async fn set_roles(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
     Json(params): Json<UserRoleIds>,
 ) -> Result<Response> {
@@ -101,6 +112,21 @@ async fn set_roles(
     let user = load_other(&ctx, &actor, &id).await?;
     let role_ids = roles::Model::ids_for_pids(&ctx.db, &params.role_ids).await?;
     user.set_roles(&ctx.db, &role_ids).await?;
+    let keys: Vec<String> = user
+        .roles(&ctx.db)
+        .await?
+        .into_iter()
+        .map(|r| r.key)
+        .collect();
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.roles_changed",
+            Some(&user.email),
+            Some(json!({ "roles": keys })),
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -121,11 +147,21 @@ async fn permissions(
 async fn activate(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
-    user.into_active_model().set_active(&ctx.db, true).await?;
+    let user = user.into_active_model().set_active(&ctx.db, true).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.activated",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -134,12 +170,22 @@ async fn activate(
 async fn deactivate(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     let user = user.into_active_model().set_active(&ctx.db, false).await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.deactivated",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -147,6 +193,7 @@ async fn deactivate(
 async fn reset_password(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
     Json(params): Json<ResetPasswordParams>,
 ) -> Result<Response> {
@@ -160,6 +207,15 @@ async fn reset_password(
         .reset_password(&ctx.db, &params.new_password)
         .await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.password_reset",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -169,6 +225,7 @@ async fn reset_password(
 async fn remove(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
@@ -178,6 +235,15 @@ async fn remove(
     }
     let user = user.into_active_model().archive(&ctx.db).await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.archived",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -185,6 +251,7 @@ async fn remove(
 async fn restore(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
@@ -192,7 +259,16 @@ async fn restore(
     if !user.is_archived() {
         return bad_request("Pengguna ini tidak diarsipkan.");
     }
-    user.into_active_model().restore(&ctx.db).await?;
+    let user = user.into_active_model().restore(&ctx.db).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.restored",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(json!({}))
 }
 
@@ -201,6 +277,7 @@ async fn restore(
 async fn purge(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
@@ -208,6 +285,15 @@ async fn purge(
     if !user.is_archived() {
         return bad_request("Arsipkan pengguna terlebih dahulu sebelum menghapus permanen.");
     }
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.purged",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     user.delete(&ctx.db).await?;
     format::json(json!({}))
 }
@@ -232,6 +318,7 @@ async fn send_invite(ctx: &AppContext, user: &users::Model) -> Result<()> {
 async fn invite(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Json(params): Json<InviteParams>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
@@ -249,6 +336,15 @@ async fn invite(
         user.set_roles(&ctx.db, &role_ids).await?;
     }
     send_invite(&ctx, &user).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.invited",
+            Some(&user.email),
+            None,
+        )
+        .await?;
     format::json(Created {
         id: user.pid.to_string(),
     })
@@ -259,6 +355,7 @@ async fn invite(
 async fn resend_invite(
     auth: auth::JWT,
     State(ctx): State<AppContext>,
+    client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
@@ -271,6 +368,15 @@ async fn resend_invite(
         .set_email_verification_sent(&ctx.db)
         .await?;
     send_invite(&ctx, &user).await?;
+    client
+        .audit(
+            &ctx,
+            Some(&actor.email),
+            "user.invited",
+            Some(&user.email),
+            Some(json!({ "resend": true })),
+        )
+        .await?;
     format::json(json!({}))
 }
 

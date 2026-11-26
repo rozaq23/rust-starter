@@ -34,6 +34,7 @@ const fn entry(
 
 const IAM: Option<&str> = Some("Identity & Access");
 /// The frontend always puts this group last in a section.
+const SYSTEM: Option<&str> = Some("Sistem");
 const SETTINGS: Option<&str> = Some("Pengaturan");
 
 /// The sidebar: `(section key, label, entries)`. Add an entry here when you add a page;
@@ -73,6 +74,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "key",
             IAM,
             Some("iam.permission.read"),
+        ),
+        entry(
+            "core.audit_log",
+            "Audit log",
+            "/core/audit-log",
+            "history",
+            SYSTEM,
+            Some("core.audit.read"),
         ),
         entry(
             "core.settings.general",
