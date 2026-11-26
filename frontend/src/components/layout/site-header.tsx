@@ -2,6 +2,7 @@ import { useLocation } from '@tanstack/react-router'
 import { Search } from 'lucide-react'
 
 import { MobilePageTitle } from '@/components/layout/mobile-page-title'
+import { NotificationBell } from '@/components/layout/notification-bell'
 import { UserNav } from '@/components/layout/user-nav'
 import { ThemeModeToggle } from '@/components/themes/theme-mode-toggle'
 import {
@@ -93,6 +94,7 @@ export function SiteHeader() {
           <div className="hidden md:block">
             <ThemeModeToggle />
           </div>
+          <NotificationBell />
           <UserNav />
         </div>
       </div>

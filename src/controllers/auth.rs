@@ -15,7 +15,7 @@ use crate::{
     controllers::access::{self, IMPERSONATOR_CLAIM, SESSION_CLAIM},
     data::settings::Settings,
     mailers::account::{Account, Template},
-    models::{app_settings, login_throttle},
+    models::{app_settings, login_throttle, notifications},
     models::{sessions, users, users::LoginParams},
     views::auth::{
         CurrentResponse, ImpersonationResponse, LoginResponse, MfaEnrollment, MfaStatus,
@@ -323,6 +323,16 @@ async fn change_password(
     client
         .audit(&ctx, Some(&user.email), "auth.password_changed", None, None)
         .await?;
+    notifications::Model::send(
+        &ctx,
+        &user,
+        &notifications::Notice {
+            title: "Kata sandi Anda diganti",
+            body: Some("Semua sesi telah dikeluarkan. Bila ini bukan Anda, segera hubungi admin."),
+            url: Some("/account/security"),
+        },
+    )
+    .await?;
     format::json(json!({}))
 }
 
@@ -399,6 +409,16 @@ async fn mfa_disable(
     client
         .audit(&ctx, Some(&user.email), "auth.mfa_disabled", None, None)
         .await?;
+    notifications::Model::send(
+        &ctx,
+        &user,
+        &notifications::Notice {
+            title: "Verifikasi dua langkah dimatikan",
+            body: Some("Akun Anda kini hanya dilindungi kata sandi. Bila ini bukan Anda, segera hubungi admin."),
+            url: Some("/account/security"),
+        },
+    )
+    .await?;
     user.into_active_model().disable_mfa(&ctx.db).await?;
     format::json(json!({}))
 }

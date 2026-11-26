@@ -14,7 +14,9 @@ import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
 import type { AuditAction } from "@/bindings/AuditAction";
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
 import type { MediaResponse } from "@/bindings/MediaResponse";
+import type { ChannelResult } from "@/bindings/ChannelResult";
 import type { MfaStatus } from "@/bindings/MfaStatus";
+import type { NotificationFeed } from "@/bindings/NotificationFeed";
 import type { Page } from "@/bindings/Page";
 import type { PermissionItem } from "@/bindings/PermissionItem";
 import type { PermissionSet } from "@/bindings/PermissionSet";
@@ -81,6 +83,10 @@ export interface paths {
     get: Op<Profile>;
     patch: Op<Profile, { name: string; displayName: string | null }>;
   }>;
+  "/api/me/contacts": Item<{ put: Op<Profile, { whatsappNumber: string; telegramChatId: string }> }>;
+  "/api/notifications": Item<{ get: Op<NotificationFeed> }>;
+  "/api/notifications/read-all": Item<{ post: Op<Empty> }>;
+  "/api/notifications/{id}/read": Item<{ post: Op<Empty, never, Id> }>;
   "/api/me/profile/avatar": Item<{
     put: Op<Profile, { imageBase64: string; contentType: string }>;
     delete: Op<Profile>;
@@ -160,6 +166,7 @@ export interface paths {
   "/api/settings/public": Item<{ get: Op<PublicSettings> }>;
   "/api/settings/email/test": Item<{ post: Op<{ sentTo: string }> }>;
   "/api/settings/storage/test": Item<{ post: Op<{ driver: string }> }>;
+  "/api/settings/notifications/test": Item<{ post: Op<ChannelResult[]> }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──
   "/api/dev/users": Item<{ get: Op<UserInfo[]> }>;

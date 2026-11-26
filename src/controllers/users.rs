@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::{
     controllers::{access, auth::MIN_PASSWORD_LENGTH},
     mailers::account::{Account, Template},
-    models::{roles, sessions, users},
+    models::{notifications, roles, sessions, users},
     views::users::{Created, PermissionSet, UserList, UserResponse, UserRoleIds, UserSummary},
 };
 
@@ -118,6 +118,23 @@ async fn set_roles(
         .into_iter()
         .map(|r| r.key)
         .collect();
+    notifications::Model::send(
+        &ctx,
+        &user,
+        &notifications::Notice {
+            title: "Peran Anda diubah",
+            body: Some(&format!(
+                "Peran Anda sekarang: {}.",
+                if keys.is_empty() {
+                    "-".to_string()
+                } else {
+                    keys.join(", ")
+                }
+            )),
+            url: Some("/dashboard"),
+        },
+    )
+    .await?;
     client
         .audit(
             &ctx,
@@ -207,6 +224,16 @@ async fn reset_password(
         .reset_password(&ctx.db, &params.new_password)
         .await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    notifications::Model::send(
+        &ctx,
+        &user,
+        &notifications::Notice {
+            title: "Kata sandi Anda diatur ulang oleh admin",
+            body: Some("Gunakan kata sandi baru dari admin, lalu gantilah di halaman Keamanan."),
+            url: Some("/account/security"),
+        },
+    )
+    .await?;
     client
         .audit(
             &ctx,

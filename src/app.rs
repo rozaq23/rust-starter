@@ -18,7 +18,9 @@ use std::path::Path;
 #[allow(unused_imports)]
 use crate::{
     controllers,
-    models::_entities::{app_settings, audit_logs, medias, roles, sessions, user_roles, users},
+    models::_entities::{
+        app_settings, audit_logs, medias, notifications, roles, sessions, user_roles, users,
+    },
     tasks,
     workers::downloader::DownloadWorker,
 };
@@ -67,6 +69,7 @@ impl Hooks for App {
 
     fn routes(ctx: &AppContext) -> AppRoutes {
         let routes = AppRoutes::with_default_routes() // controller routes below
+            .add_route(controllers::notifications::routes())
             .add_route(controllers::media::routes())
             .add_route(controllers::audit_logs::routes())
             .add_route(controllers::settings::routes())
@@ -84,6 +87,9 @@ impl Hooks for App {
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue
+            .register(crate::workers::outbound_message::Worker::build(ctx))
+            .await?;
+        queue
             .register(crate::workers::outbound_mail::Worker::build(ctx))
             .await?;
         queue.register(DownloadWorker::build(ctx)).await?;
@@ -99,6 +105,7 @@ impl Hooks for App {
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, user_roles::Entity).await?;
         truncate_table(&ctx.db, sessions::Entity).await?;
+        truncate_table(&ctx.db, notifications::Entity).await?;
         truncate_table(&ctx.db, users::Entity).await?;
         // Back to the catalog defaults (a stored policy such as required 2FA must not survive).
         truncate_table(&ctx.db, app_settings::Entity).await?;

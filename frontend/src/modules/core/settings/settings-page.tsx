@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { HardDrive, Mail, Palette, RotateCcw, Save, Send, Settings2, ShieldCheck } from "lucide-react";
+import { Bell, HardDrive, Mail, Palette, RotateCcw, Save, Send, Settings2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
@@ -28,6 +28,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   display: Palette,
   email: Mail,
   storage: HardDrive,
+  notifications: Bell,
 };
 
 const SELECT_CLASS =
@@ -42,6 +43,7 @@ export function SettingsPage({ section }: { section: string }) {
   const save = $api.useMutation("put", "/api/settings");
   const testEmail = $api.useMutation("post", "/api/settings/email/test");
   const testStorage = $api.useMutation("post", "/api/settings/storage/test");
+  const testNotifications = $api.useMutation("post", "/api/settings/notifications/test");
 
   const group = page.data?.groups.find((g) => g.key === section);
 
@@ -161,6 +163,32 @@ export function SettingsPage({ section }: { section: string }) {
                 >
                   <HardDrive className="mr-2 size-4" />
                   {testStorage.isPending ? "Menguji…" : "Uji koneksi"}
+                </Button>
+              ) : group.key === "notifications" && canUpdate ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={changed.length > 0 || testNotifications.isPending}
+                  title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : "Kirim notifikasi uji ke akun Anda"}
+                  onClick={() =>
+                    testNotifications.mutate(
+                      {},
+                      {
+                        onSuccess: (results) => {
+                          void queryClient.invalidateQueries({ queryKey: ["get", "/api/notifications"] });
+                          for (const r of results) {
+                            const show = r.ok ? toast.success : toast.error;
+                            show(`${r.channel}: ${r.message}`);
+                          }
+                        },
+                        onError: (e: unknown) =>
+                          toast.error(e instanceof ApiClientError ? e.userMessage : "Uji notifikasi gagal."),
+                      },
+                    )
+                  }
+                >
+                  <Bell className="mr-2 size-4" />
+                  {testNotifications.isPending ? "Mengirim…" : "Kirim notifikasi uji"}
                 </Button>
               ) : undefined
             }

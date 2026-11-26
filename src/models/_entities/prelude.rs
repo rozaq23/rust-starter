@@ -3,6 +3,7 @@
 pub use super::app_settings::Entity as AppSettings;
 pub use super::audit_logs::Entity as AuditLogs;
 pub use super::medias::Entity as Medias;
+pub use super::notifications::Entity as Notifications;
 pub use super::roles::Entity as Roles;
 pub use super::sessions::Entity as Sessions;
 pub use super::user_roles::Entity as UserRoles;

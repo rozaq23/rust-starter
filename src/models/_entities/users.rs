@@ -31,14 +31,24 @@ pub struct Model {
     pub mfa_enabled_at: Option<DateTimeWithTimeZone>,
     pub mfa_recovery_codes: Option<Json>,
     pub deleted_at: Option<DateTimeWithTimeZone>,
+    pub whatsapp_number: Option<String>,
+    pub telegram_chat_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(has_many = "super::notifications::Entity")]
+    Notifications,
     #[sea_orm(has_many = "super::sessions::Entity")]
     Sessions,
     #[sea_orm(has_many = "super::user_roles::Entity")]
     UserRoles,
+}
+
+impl Related<super::notifications::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Notifications.def()
+    }
 }
 
 impl Related<super::sessions::Entity> for Entity {

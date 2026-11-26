@@ -769,6 +769,21 @@ impl ActiveModel {
         Ok(self.update(db).await?)
     }
 
+    /// Save the WhatsApp number and Telegram chat id (already normalized).
+    ///
+    /// # Errors
+    /// DB error.
+    pub async fn set_contacts(
+        mut self,
+        db: &DatabaseConnection,
+        whatsapp_number: Option<String>,
+        telegram_chat_id: Option<String>,
+    ) -> ModelResult<Model> {
+        self.whatsapp_number = ActiveValue::set(whatsapp_number);
+        self.telegram_chat_id = ActiveValue::set(telegram_chat_id);
+        Ok(self.update(db).await?)
+    }
+
     /// # Errors
     /// DB error.
     pub async fn set_avatar_key(
@@ -844,5 +859,71 @@ impl ActiveModel {
         self.mfa_recovery_codes = ActiveValue::set(Some(serde_json::json!(hashes)));
         self.update(db).await?;
         Ok(true)
+    }
+}
+
+/// A WhatsApp number in international form, digits only (`6281234567890`).
+/// Spaces, dashes and a leading `+` are dropped; empty means "none".
+///
+/// # Errors
+/// A message for the user.
+pub fn normalize_whatsapp(input: &str) -> Result<Option<String>, &'static str> {
+    let digits: String = input
+        .trim()
+        .trim_start_matches('+')
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '.' | '(' | ')'))
+        .collect();
+    if digits.is_empty() {
+        return Ok(None);
+    }
+    if !digits.chars().all(|c| c.is_ascii_digit()) || !(8..=15).contains(&digits.len()) {
+        return Err("Nomor WhatsApp harus 8–15 digit.");
+    }
+    if digits.starts_with('0') {
+        return Err("Tulis nomor WhatsApp dengan kode negara, mis. 6281234567890.");
+    }
+    Ok(Some(digits))
+}
+
+/// A Telegram chat id (`123456789`, or `-100…` for a group); empty means "none".
+///
+/// # Errors
+/// A message for the user.
+pub fn normalize_telegram_chat_id(input: &str) -> Result<Option<String>, &'static str> {
+    let id = input.trim();
+    if id.is_empty() {
+        return Ok(None);
+    }
+    let digits = id.strip_prefix('-').unwrap_or(id);
+    if digits.is_empty() || digits.len() > 20 || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return Err("Chat ID Telegram berupa angka, mis. 123456789.");
+    }
+    Ok(Some(id.to_string()))
+}
+
+#[cfg(test)]
+mod contact_tests {
+    use super::*;
+
+    #[test]
+    fn whatsapp_numbers_are_normalized() {
+        assert_eq!(
+            normalize_whatsapp(" +62 812-3456-7890 "),
+            Ok(Some("6281234567890".into()))
+        );
+        assert_eq!(normalize_whatsapp(""), Ok(None));
+        assert!(normalize_whatsapp("081234567890").is_err());
+        assert!(normalize_whatsapp("62abc").is_err());
+    }
+
+    #[test]
+    fn telegram_chat_ids_are_numbers() {
+        assert_eq!(
+            normalize_telegram_chat_id("-1001234"),
+            Ok(Some("-1001234".into()))
+        );
+        assert_eq!(normalize_telegram_chat_id(" "), Ok(None));
+        assert!(normalize_telegram_chat_id("@someone").is_err());
     }
 }

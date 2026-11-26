@@ -34,6 +34,13 @@ pub struct ProfileParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ContactParams {
+    pub whatsapp_number: String,
+    pub telegram_chat_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AvatarParams {
     pub image_base64: String,
     pub content_type: String,
@@ -93,6 +100,25 @@ async fn update_profile(
     let user = user
         .into_active_model()
         .update_profile(&ctx.db, params.name.trim().to_string(), params.display_name)
+        .await?;
+    profile_of(&ctx, &user).await
+}
+
+/// Where chat notifications reach me (empty strings clear them).
+#[debug_handler]
+async fn update_contacts(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<ContactParams>,
+) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    let whatsapp = users::normalize_whatsapp(&params.whatsapp_number)
+        .map_err(|e| Error::BadRequest(e.into()))?;
+    let telegram = users::normalize_telegram_chat_id(&params.telegram_chat_id)
+        .map_err(|e| Error::BadRequest(e.into()))?;
+    let user = user
+        .into_active_model()
+        .set_contacts(&ctx.db, whatsapp, telegram)
         .await?;
     profile_of(&ctx, &user).await
 }
@@ -183,6 +209,7 @@ pub fn routes() -> Routes {
         .add("/sidebar-badges", get(sidebar_badges))
         .add("/profile", get(profile))
         .add("/profile", patch(update_profile))
+        .add("/contacts", put(update_contacts))
         .add("/profile/avatar", put(upload_avatar))
         .add("/profile/avatar", delete(delete_avatar))
         .add("/avatar/{key}", get(show_avatar))

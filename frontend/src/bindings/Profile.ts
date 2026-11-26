@@ -7,4 +7,4 @@ export type Profile = { id: string, name: string, displayName: string | null, em
 /**
  * The 2FA policy covers this user and 2FA is still off.
  */
-mfaSetupRequired: boolean, roles: Array<string>, };
+mfaSetupRequired: boolean, roles: Array<string>, whatsappNumber: string | null, telegramChatId: string | null, };

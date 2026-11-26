@@ -132,6 +132,14 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             SETTINGS,
             Some("core.setting.read"),
         ),
+        entry(
+            "core.settings.notifications",
+            "Notifikasi",
+            "/core/settings/notifications",
+            "bell",
+            SETTINGS,
+            Some("core.setting.read"),
+        ),
     ],
 )];
 
@@ -212,6 +220,8 @@ pub struct Profile {
     /// The 2FA policy covers this user and 2FA is still off.
     pub mfa_setup_required: bool,
     pub roles: Vec<String>,
+    pub whatsapp_number: Option<String>,
+    pub telegram_chat_id: Option<String>,
 }
 
 impl Profile {
@@ -229,6 +239,8 @@ impl Profile {
             mfa_enabled: user.mfa_enabled(),
             mfa_setup_required,
             roles: roles.iter().map(|r| r.name.clone()).collect(),
+            whatsapp_number: user.whatsapp_number.clone(),
+            telegram_chat_id: user.telegram_chat_id.clone(),
         }
     }
 }

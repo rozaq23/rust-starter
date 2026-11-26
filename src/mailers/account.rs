@@ -1,4 +1,4 @@
-//! Account emails (invitation, password reset, settings test).
+//! Account emails (invitation, password reset, notifications, settings test).
 //!
 //! Delivery goes through the SMTP server configured in Pengaturan > Email when one is
 //! set, otherwise through the `mailer:` block of config/*.yaml (`ctx.mailer`).
@@ -14,6 +14,7 @@ use crate::{models::app_settings, workers::outbound_mail};
 static invite: Dir<'_> = include_dir!("src/mailers/account/invite");
 static reset_password: Dir<'_> = include_dir!("src/mailers/account/reset_password");
 static test: Dir<'_> = include_dir!("src/mailers/account/test");
+static notification: Dir<'_> = include_dir!("src/mailers/account/notification");
 
 /// Which account email to send.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -21,6 +22,7 @@ pub enum Template {
     Invite,
     ResetPassword,
     Test,
+    Notification,
 }
 
 impl Template {
@@ -29,6 +31,7 @@ impl Template {
             Self::Invite => &invite,
             Self::ResetPassword => &reset_password,
             Self::Test => &test,
+            Self::Notification => &notification,
         }
     }
 }

@@ -20,7 +20,7 @@ Keputusan: tanpa multi-tenancy untuk saat ini; UI dwibahasa (Indonesia default, 
 - [x] Audit log (siapa, apa, kapan; pencarian + filter) — belum: filter rentang tanggal, retensi otomatis
 - [x] Media manager + pengaturan Penyimpanan (lokal / S3-compatible) — avatar masih di disk server
 - [x] Identitas & Tampilan (logo, favicon, warna)
-- [ ] Notifikasi multi-channel di atas `loco_rs::notifications`: in-app (lonceng), email, Telegram, WhatsApp
+- [x] Notifikasi multi-channel: in-app (lonceng), email, Telegram, WhatsApp (Fonnte / Meta Cloud API) — worker sendiri, bukan `loco_rs::notifications` (kanalnya hanya Slack/webhook/email YAML); belum: preferensi kanal per user, push real-time
 - [ ] Pengumuman (banner per role, terjadwal)
 - [ ] API keys (izin + kedaluwarsa)
 - [ ] Webhook (event → URL, HMAC, retry)

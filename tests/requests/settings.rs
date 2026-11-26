@@ -44,7 +44,14 @@ async fn only_permitted_users_see_and_change_settings() {
         let groups: Vec<_> = page.groups.iter().map(|g| g.key.as_str()).collect();
         assert_eq!(
             groups,
-            ["general", "security", "display", "email", "storage"]
+            [
+                "general",
+                "security",
+                "display",
+                "email",
+                "storage",
+                "notifications"
+            ]
         );
     })
     .await;
