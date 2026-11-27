@@ -144,6 +144,17 @@ pub const GROUPS: &[(&str, &str)] = &[
 
 /// SMTP transport security: `(value, label)`.
 /// Where new uploads go: `(value, label)`.
+/// Style presets (shape, lines, shadows, type): `(key, name)`. Keys match
+/// frontend/src/styles/themes/styles.css; any style combines with any colour theme.
+pub const STYLES: &[(&str, &str)] = &[
+    ("standar", "Standar"),
+    ("brutal", "Brutal"),
+    ("lembut", "Lembut"),
+    ("terminal", "Terminal"),
+    ("editorial", "Editorial"),
+    ("ringkas", "Ringkas"),
+];
+
 /// Colour theme presets: `(key, name)`. Keys match frontend/src/styles/themes/palettes.css.
 pub const THEMES: &[(&str, &str)] = &[
     ("tinta", "Tinta"),
@@ -302,6 +313,14 @@ pub const CATALOG: &[Definition] = &[
             ("yyyy-MM-dd", "2026-12-31"),
         ]),
         default: DefaultValue::Text("dd/MM/yyyy"),
+    },
+    Definition {
+        group: "display",
+        key: "style",
+        label: "Gaya",
+        description: "Bentuk tampilan: sudut, garis, bayangan dan huruf. Bisa dipadukan dengan tema warna mana pun.",
+        kind: Kind::Theme(STYLES),
+        default: DefaultValue::Text("standar"),
     },
     Definition {
         group: "display",
@@ -548,6 +567,12 @@ impl Values {
         Some(self.text(id))
             .filter(|pid| !pid.is_empty())
             .map(|pid| format!("/api/media/{pid}/file"))
+    }
+
+    /// The style preset key.
+    #[must_use]
+    pub fn style(&self) -> String {
+        self.text("display.style")
     }
 
     /// The colour theme preset key.

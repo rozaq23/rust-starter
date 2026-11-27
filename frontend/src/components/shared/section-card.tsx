@@ -29,7 +29,7 @@ export function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className={cn("overflow-hidden supports-[overflow:clip]:overflow-clip rounded-lg border bg-card", className)}>
+    <section id={id} className={cn("overflow-hidden supports-[overflow:clip]:overflow-clip rounded-lg border bg-card shadow-(--shadow-card)", className)}>
       <div className="flex min-h-12 items-center gap-2 border-b px-4 py-2">
         <Icon className="size-4 shrink-0 text-primary" />
         <h3 className="min-w-0 truncate text-[0.9375rem] font-bold tracking-tight">{title}</h3>

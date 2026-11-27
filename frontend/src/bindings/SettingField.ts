@@ -10,7 +10,7 @@ export type SettingField = {
  */
 id: string, label: string, description: string, 
 /**
- * `text` | `secret` | `number` | `bool` | `select` | `color` | `media` | `theme`
+ * `text` | `secret` | `number` | `bool` | `select` | `color` | `media` | `theme` (a gallery: colour theme or style)
  */
 kind: string, options: Array<SettingOption>, min: number | null, max: number | null, maxLength: number | null, value: string | number | boolean, defaultValue: string | number | boolean, 
 /**

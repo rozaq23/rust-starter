@@ -49,6 +49,12 @@
   --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --radius: 0.5rem;
+  /* Style tokens (styles.css overrides them per Gaya). */
+  --radius-pill: 9999px;
+  --border-w: 1px;
+  --button-case: none;
+  --button-tracking: 0em;
+  --shadow-card: 0 0 #0000;
   --shadow-2xs: none;
   --shadow-xs: 0 1px 1px 0 rgb(20 24 40 / 0.05);
   --shadow-sm: 0 1px 2px 0 rgb(20 24 40 / 0.06);
@@ -136,8 +142,8 @@
     --font-mono: var(--font-mono);
     --font-serif: var(--font-serif);
 
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: max(0px, calc(var(--radius) - 4px));
+    --radius-md: max(0px, calc(var(--radius) - 2px));
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
 

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
 import { useThemeConfig } from "@/components/themes/active-theme";
+import { DEFAULT_STYLE, DEFAULT_THEME } from "@/components/themes/theme.config";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { cn, rangeKeys } from "@/lib/utils";
 import type { SettingField } from "@/bindings/SettingField";
 import { MediaPicker } from "./media-picker";
 import { ThemeGallery } from "./theme-gallery";
+import type { Look } from "./theme-gallery";
 
 type Value = string | number | boolean;
 
@@ -48,17 +50,14 @@ export function SettingsPage({ section }: { section: string }) {
   const [draft, setDraft] = useState<Record<string, Value>>({});
   useEffect(() => setDraft(saved), [saved]);
 
-  // A picked theme previews across the whole app at once; leaving without saving puts the saved one back.
-  const { setActiveTheme } = useThemeConfig();
-  const draftTheme = draft["display.theme"];
-  const savedTheme = saved["display.theme"];
-  useEffect(() => {
-    if (typeof draftTheme !== "string") return;
-    setActiveTheme(draftTheme);
-    return () => {
-      if (typeof savedTheme === "string") setActiveTheme(savedTheme);
-    };
-  }, [draftTheme, savedTheme, setActiveTheme]);
+  // A picked theme or style previews across the whole app at once; leaving without saving puts the saved one back.
+  const { setActiveTheme, setActiveStyle } = useThemeConfig();
+  usePreview(draft["display.theme"], saved["display.theme"], setActiveTheme);
+  usePreview(draft["display.style"], saved["display.style"], setActiveStyle);
+  const look: Look = {
+    theme: String(draft["display.theme"] ?? DEFAULT_THEME),
+    style: String(draft["display.style"] ?? DEFAULT_STYLE),
+  };
 
   const changed = Object.keys(draft).filter((id) => draft[id] !== saved[id]);
   const set = (id: string, value: Value) => setDraft((d) => ({ ...d, [id]: value }));
@@ -191,7 +190,7 @@ export function SettingsPage({ section }: { section: string }) {
 
         {group && (
           <div className="flex flex-col gap-3">
-            <div className="divide-y rounded-lg border bg-card">
+            <div className="divide-y rounded-lg border bg-card shadow-(--shadow-card)">
               {group.fields.map((field) => (
                 <FieldRow
                   key={field.id}
@@ -200,12 +199,13 @@ export function SettingsPage({ section }: { section: string }) {
                   changed={draft[field.id] !== undefined && draft[field.id] !== saved[field.id]}
                   disabled={!canUpdate || save.isPending}
                   onChange={(v) => set(field.id, v)}
+                  look={look}
                   note={
                     field.kind !== "theme"
                       ? undefined
-                      : draft["display.primary_color"]
+                      : field.id === "display.theme" && draft["display.primary_color"]
                         ? `Warna utama kustom ${String(draft["display.primary_color"])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
-                        : draftTheme !== savedTheme
+                        : draft[field.id] !== saved[field.id]
                           ? "Ini baru pratinjau di layar Anda. Klik Simpan untuk menerapkannya ke semua pengguna."
                           : undefined
                   }
@@ -225,6 +225,17 @@ export function SettingsPage({ section }: { section: string }) {
   );
 }
 
+/** Shows `draft` app-wide while it differs from `saved`; puts `saved` back on leave. */
+function usePreview(draft: Value | undefined, saved: Value | undefined, apply: (value: string) => void) {
+  useEffect(() => {
+    if (typeof draft !== "string") return;
+    apply(draft);
+    return () => {
+      if (typeof saved === "string") apply(saved);
+    };
+  }, [draft, saved, apply]);
+}
+
 function FieldRow({
   field,
   value,
@@ -232,6 +243,7 @@ function FieldRow({
   disabled,
   onChange,
   note,
+  look,
 }: {
   field: SettingField;
   value: Value;
@@ -240,6 +252,8 @@ function FieldRow({
   onChange: (value: Value) => void;
   /** A remark under the description, e.g. what overrides this setting. */
   note?: string;
+  /** The theme and style as drafted, so each gallery previews its options with the other. */
+  look: Look;
 }) {
   const inputId = `setting-${field.id}`;
   // A secret's value is never sent back, so it has no visible default to return to.
@@ -284,6 +298,8 @@ function FieldRow({
       <div className={cn(field.kind === "bool" && "md:justify-self-end")}>
         {field.kind === "theme" ? (
           <ThemeGallery
+            axis={field.id === "display.style" ? "style" : "theme"}
+            look={look}
             options={field.options}
             value={String(value)}
             disabled={disabled}

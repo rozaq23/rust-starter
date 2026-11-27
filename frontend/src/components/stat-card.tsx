@@ -41,7 +41,7 @@ export function StatCard({
       <span className={cn("shrink-0 text-lg font-semibold leading-none tabular-nums", tc.value)}>{value}</span>
     </>
   );
-  const shell = "flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2";
+  const shell = "flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 shadow-(--shadow-card) py-2";
 
   if (to) {
     return (

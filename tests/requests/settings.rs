@@ -18,6 +18,7 @@ async fn public_settings_need_no_login_and_start_at_defaults() {
         assert_eq!(public.app_name, "Starter Admin");
         assert_eq!(public.timezone, "Asia/Jakarta");
         assert_eq!(public.theme, "tinta");
+        assert_eq!(public.style, "standar");
     })
     .await;
 }

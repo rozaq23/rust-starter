@@ -21,7 +21,7 @@ pub struct SettingField {
     pub id: String,
     pub label: String,
     pub description: String,
-    /// `text` | `secret` | `number` | `bool` | `select` | `color` | `media` | `theme`
+    /// `text` | `secret` | `number` | `bool` | `select` | `color` | `media` | `theme` (a gallery: colour theme or style)
     pub kind: String,
     pub options: Vec<SettingOption>,
     #[ts(type = "number | null")]
@@ -130,6 +130,8 @@ pub struct PublicSettings {
     pub date_format: String,
     /// Colour theme preset key (`data-theme`).
     pub theme: String,
+    /// Style preset key (`data-style`).
+    pub style: String,
     pub logo_url: Option<String>,
     pub favicon_url: Option<String>,
     /// `#rrggbb`; `null` keeps the theme colour.
@@ -143,6 +145,7 @@ impl From<&Values> for PublicSettings {
             timezone: values.timezone(),
             date_format: values.date_format(),
             theme: values.theme(),
+            style: values.style(),
             logo_url: values.media_url("general.logo"),
             favicon_url: values.media_url("general.favicon"),
             primary_color: values.primary_color(),

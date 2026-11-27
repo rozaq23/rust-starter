@@ -7,7 +7,11 @@ export type PublicSettings = { appName: string, timezone: string, dateFormat: st
 /**
  * Colour theme preset key (`data-theme`).
  */
-theme: string, logoUrl: string | null, faviconUrl: string | null, 
+theme: string, 
+/**
+ * Style preset key (`data-style`).
+ */
+style: string, logoUrl: string | null, faviconUrl: string | null, 
 /**
  * `#rrggbb`; `null` keeps the theme colour.
  */

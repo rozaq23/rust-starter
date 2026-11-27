@@ -1,0 +1,93 @@
+/*
+ * Style presets (`data-style`, Pengaturan > Tampilan > Gaya): shape, lines, shadows and
+ * type, on top of any colour preset. Only tokens change, never colours of their own:
+ * borders and hard shadows reuse the palette's ink.
+ *
+ * Selectors are `[data-style][data-theme]` so they beat base.css and palettes.css
+ * (same specificity, later file); everything is a custom property, so a preview card
+ * with its own `data-style` inside the page inherits its own values, not the page's.
+ *
+ * Structure after designmd.ai/chef/rawblock (Brutal), /chef/terminalui-design-system
+ * (Terminal) and /chef/broadsheet (Editorial), all MIT.
+ */
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/source-serif-4';
+@import '@fontsource-variable/nunito';
+
+/* Thick-line styles widen every full border; one-sided rules (table rows) stay hairline. */
+.border {
+  border-width: var(--border-w, 1px);
+}
+
+/* Brutal: square, inked 2px outlines, hard offset shadows, uppercase buttons. */
+[data-style='brutal'][data-theme] {
+  --radius: 0rem;
+  --radius-pill: 0px;
+  --border-w: 2px;
+  --border: var(--foreground);
+  --input: var(--foreground);
+  --font-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --button-case: uppercase;
+  --button-tracking: 0.04em;
+  --shadow-card: 4px 4px 0 0 var(--foreground);
+  --shadow-2xs: 2px 2px 0 0 var(--foreground);
+  --shadow-xs: 3px 3px 0 0 var(--foreground);
+  --shadow-sm: 3px 3px 0 0 var(--foreground);
+  --shadow: 4px 4px 0 0 var(--foreground);
+  --shadow-md: 5px 5px 0 0 var(--foreground);
+  --shadow-lg: 6px 6px 0 0 var(--foreground);
+  --shadow-xl: 8px 8px 0 0 var(--foreground);
+  --shadow-2xl: 10px 10px 0 0 var(--foreground);
+}
+
+/* Lembut: big round corners, faint borders, sheets float on a soft shadow. */
+[data-style='lembut'][data-theme] {
+  --radius: 1rem;
+  --border: color-mix(in oklch, var(--foreground) 8%, var(--card));
+  --font-sans: 'Nunito Variable', ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px 0 rgb(20 24 40 / 0.04), 0 6px 20px -8px rgb(20 24 40 / 0.14);
+  --shadow-xs: 0 1px 3px 0 rgb(20 24 40 / 0.07);
+  --shadow-sm: 0 2px 6px -1px rgb(20 24 40 / 0.09);
+  --shadow: 0 6px 18px -6px rgb(20 24 40 / 0.16);
+  --shadow-md: 0 10px 28px -10px rgb(20 24 40 / 0.2);
+  --shadow-lg: 0 18px 40px -14px rgb(20 24 40 / 0.24);
+}
+[data-style='lembut'][data-theme].dark {
+  --border: color-mix(in oklch, var(--foreground) 10%, var(--card));
+  --shadow-card: 0 6px 20px -8px rgb(0 0 0 / 0.5);
+}
+
+/* Terminal: monospace throughout, square, flat; only overlays lift. */
+[data-style='terminal'][data-theme] {
+  --radius: 0rem;
+  --radius-pill: 0px;
+  --font-sans: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+}
+
+/* Editorial: serif body, nearly square, no resting shadows, darker rules. */
+[data-style='editorial'][data-theme] {
+  --radius: 0.125rem;
+  --radius-pill: 2px;
+  --border: color-mix(in oklch, var(--foreground) 22%, var(--card));
+  --font-sans: 'Source Serif 4 Variable', ui-serif, Georgia, Cambria, serif;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+}
+
+/* Ringkas: every spacing step shrinks, so more rows fit; corners follow. */
+[data-style='ringkas'][data-theme] {
+  --spacing: 0.2rem;
+  --radius: 0.375rem;
+}
+
+/* Action buttons follow the style's lettering; row-like buttons (`h-auto`) keep their text as written. */
+[data-slot='button']:not(.h-auto) {
+  text-transform: var(--button-case);
+  letter-spacing: var(--button-tracking);
+}

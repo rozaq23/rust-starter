@@ -101,7 +101,7 @@ export function ServerDataTable<T extends RowData>({
         <DataTableProvider value={{ isLoading, onRefresh, isRefreshing }}>
             <div className="space-y-3">
                 {children?.(table)}
-                <div className="relative hidden rounded-md border overflow-x-auto md:block">
+                <div className="relative hidden rounded-md border shadow-(--shadow-card) overflow-x-auto md:block">
                     {isLoading && (
                         <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px] animate-in fade-in duration-200 motion-reduce:animate-none">
                             <Loader2 className="h-6 w-6 animate-spin text-primary" />

@@ -2,6 +2,7 @@
 @import '@fontsource-variable/plus-jakarta-sans';
 @import './themes/base.css';
 @import './themes/palettes.css';
+@import './themes/styles.css';
 
 body {
   @apply overscroll-none;

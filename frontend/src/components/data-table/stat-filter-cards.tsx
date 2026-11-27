@@ -37,7 +37,7 @@ export function StatFilterCards({
     return (
         <div
             className={cn(
-                "mb-4 grid grid-cols-2 overflow-hidden rounded-lg border bg-card sm:flex sm:divide-x",
+                "mb-4 grid grid-cols-2 overflow-hidden rounded-lg border bg-card shadow-(--shadow-card) sm:flex sm:divide-x",
                 className,
             )}
         >

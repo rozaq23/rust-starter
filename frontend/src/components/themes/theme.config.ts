@@ -39,3 +39,18 @@ export const THEMES = [
     { value: 'jambu', name: 'Jambu', description: 'Merah muda jambu di atas hitam.' },
     { value: 'batu', name: 'Batu', description: 'Abu batu alam yang netral.' },
 ];
+
+export const DEFAULT_STYLE = 'standar';
+
+/**
+ * Style presets (styles/themes/styles.css): shape, lines, shadows and type, combined
+ * with any colour theme. Keys match STYLES in src/models/app_settings.rs.
+ */
+export const STYLES = [
+    { value: 'standar', name: 'Standar', description: 'Sudut sedang, garis tipis, tanpa bayangan diam.' },
+    { value: 'brutal', name: 'Brutal', description: 'Persegi, garis tebal bertinta, bayangan keras, tombol huruf kapital.' },
+    { value: 'lembut', name: 'Lembut', description: 'Sudut bulat besar, garis samar, lembaran melayang.' },
+    { value: 'terminal', name: 'Terminal', description: 'Huruf monospace, persegi dan datar seperti konsol.' },
+    { value: 'editorial', name: 'Editorial', description: 'Huruf serif ala majalah, sudut nyaris tajam.' },
+    { value: 'ringkas', name: 'Ringkas', description: 'Jarak dirapatkan agar lebih banyak baris muat.' },
+];
