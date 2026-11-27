@@ -53,7 +53,16 @@ export function ApiKeysPage() {
     >
       {list.isLoading && rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="mb-2 h-12 w-full" />)}
       {!list.isLoading && items.length === 0 && (
-        <EmptyState icon={KeyRound} title="Belum ada API key" description="Buat key untuk integrasi; key hanya ditampilkan sekali saat dibuat." />
+        <EmptyState
+          icon={KeyRound}
+          title="Belum ada API key"
+          description="Buat key untuk integrasi; key hanya ditampilkan sekali saat dibuat."
+          action={
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="mr-2 size-4" /> Buat key
+            </Button>
+          }
+        />
       )}
       {items.length > 0 && (
         <div className="rounded-lg border">

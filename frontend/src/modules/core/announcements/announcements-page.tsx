@@ -82,7 +82,18 @@ export function AnnouncementsPage() {
     >
       {list.isLoading && rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="mb-2 h-12 w-full" />)}
       {!list.isLoading && items.length === 0 && (
-        <EmptyState icon={Megaphone} title="Belum ada pengumuman" description="Pengumuman tampil sebagai banner di atas setiap halaman." />
+        <EmptyState
+          icon={Megaphone}
+          title="Belum ada pengumuman"
+          description="Pengumuman tampil sebagai banner di atas setiap halaman."
+          action={
+            canManage && (
+              <Button onClick={() => setEditing("new")}>
+                <Plus className="mr-2 size-4" /> Pengumuman baru
+              </Button>
+            )
+          }
+        />
       )}
       {items.length > 0 && (
         <div className="rounded-lg border">
