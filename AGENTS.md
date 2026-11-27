@@ -83,6 +83,10 @@ Every piece of UI in `frontend/` is built from the shadcn/ui components in
   shadcn `Calendar` in a `Popover`); build a date-only one the same way when needed. The
   only native pickers allowed are the time field inside `DateTimePicker` (its popup
   indicator hidden, as in shadcn's own date-time example) and `type="color"` below.
+- **Libraries render elements too.** The grep below only sees our own JSX. When a library
+  draws its own `<select>`, `<input>` or `<button>` (DayPicker's month/year dropdown did),
+  pass it shadcn replacements through its components prop, as `Calendar` does with
+  `Dropdown`, and open the UI in a browser to check.
 - **Allowed raw elements:** a hidden `<input type="file">` opened by a `Button`, and
   `<input type="color">` (shadcn has neither). Semantic tags (`ul`, `nav`, `fieldset`,
   `section`) are fine.
