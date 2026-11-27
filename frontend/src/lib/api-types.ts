@@ -131,7 +131,13 @@ export interface paths {
   }>;
   "/api/users/summary": Item<{ get: Op<UserSummary> }>;
   "/api/audit-logs": Item<{
-    get: Op<Page<AuditLogResponse>, never, never, { page?: number; pageSize?: number; search?: string; action?: string }>;
+    get: Op<
+      Page<AuditLogResponse>,
+      never,
+      never,
+      // `from`/`to`: RFC 3339 instants, `from` inclusive, `to` exclusive.
+      { page?: number; pageSize?: number; search?: string; action?: string; from?: string; to?: string }
+    >;
   }>;
   "/api/audit-logs/actions": Item<{ get: Op<AuditAction[]> }>;
   "/api/media": Item<{

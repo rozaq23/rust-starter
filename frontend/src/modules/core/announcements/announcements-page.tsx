@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import type { ColumnDef } from "@/components/data-table/column-def";
+import { DataTable } from "@/components/data-table/data-table";
 import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -13,14 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMe } from "@/hooks/use-me";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/clock";
 import { PERMISSIONS } from "@/lib/rbac";
-import { rangeKeys } from "@/lib/utils";
 
 import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
 
@@ -66,6 +65,62 @@ export function AnnouncementsPage() {
   const roleName = (id: string) => roles.data?.find((r) => r.id === id)?.name ?? "peran terhapus";
   const items = list.data ?? [];
 
+  const columns: ColumnDef<AnnouncementResponse>[] = [
+    {
+      id: "judul",
+      header: "Judul",
+      cell: ({ row: { original: a } }) => (
+        <>
+          <div className="font-medium">{a.title}</div>
+          <div className="text-xs text-muted-foreground">
+            {LEVELS.find((l) => l.value === a.level)?.label}
+            {a.createdBy ? `, oleh ${a.createdBy}` : ""}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "untuk",
+      header: "Untuk",
+      cell: ({ row: { original: a } }) => (a.roleIds.length === 0 ? "Semua pengguna" : a.roleIds.map(roleName).join(", ")),
+    },
+    {
+      id: "jadwal",
+      header: "Jadwal",
+      cell: ({ row: { original: a } }) => (
+        <span className="text-xs text-muted-foreground">
+          {a.startsAt ? formatDateTime(a.startsAt) : "Sekarang"} – {a.endsAt ? formatDateTime(a.endsAt) : "seterusnya"}
+        </span>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row: { original: a } }) => {
+        const s = status(a);
+        return <Badge variant={s.variant}>{s.label}</Badge>;
+      },
+    },
+    ...(canManage
+      ? [
+          {
+            id: "aksi",
+            header: "",
+            cell: ({ row: { original: a } }) => (
+              <div className="flex justify-end gap-1">
+                <Button variant="ghost" size="icon" className="size-8" title="Ubah" onClick={() => setEditing(a)}>
+                  <Pencil className="size-4" />
+                </Button>
+                <Button variant="ghost" size="icon" className="size-8 text-destructive" title="Hapus" onClick={() => setToDelete(a)}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ),
+          } satisfies ColumnDef<AnnouncementResponse>,
+        ]
+      : []),
+  ];
+
   return (
     <PageContainer
       pageTitle="Pengumuman"
@@ -78,7 +133,6 @@ export function AnnouncementsPage() {
         )
       }
     >
-      {list.isLoading && rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="mb-2 h-12 w-full" />)}
       {!list.isLoading && items.length === 0 && (
         <EmptyState
           icon={Megaphone}
@@ -93,56 +147,8 @@ export function AnnouncementsPage() {
           }
         />
       )}
-      {items.length > 0 && (
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Judul</TableHead>
-                <TableHead>Untuk</TableHead>
-                <TableHead>Jadwal</TableHead>
-                <TableHead>Status</TableHead>
-                {canManage && <TableHead className="w-24" />}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((a) => {
-                const s = status(a);
-                return (
-                  <TableRow key={a.id}>
-                    <TableCell>
-                      <div className="font-medium">{a.title}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {LEVELS.find((l) => l.value === a.level)?.label}{a.createdBy ? `, oleh ${a.createdBy}` : ""}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {a.roleIds.length === 0 ? "Semua pengguna" : a.roleIds.map(roleName).join(", ")}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {a.startsAt ? formatDateTime(a.startsAt) : "Sekarang"} – {a.endsAt ? formatDateTime(a.endsAt) : "seterusnya"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={s.variant}>{s.label}</Badge>
-                    </TableCell>
-                    {canManage && (
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" className="size-8" title="Ubah" onClick={() => setEditing(a)}>
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="size-8 text-destructive" title="Hapus" onClick={() => setToDelete(a)}>
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+      {(list.isLoading || items.length > 0) && (
+        <DataTable columns={columns} data={items} isLoading={list.isLoading} getRowId={(a) => a.id} disableDefaultRecencySort />
       )}
 
       {editing && (

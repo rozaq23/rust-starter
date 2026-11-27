@@ -109,6 +109,10 @@ pub struct ListParams {
     pub search: Option<String>,
     /// An exact action key, or an area such as `auth`.
     pub action: Option<String>,
+    /// Recorded at or after this instant (RFC 3339).
+    pub from: Option<DateTimeWithTimeZone>,
+    /// Recorded before this instant (RFC 3339); the page sends the start of the day after.
+    pub to: Option<DateTimeWithTimeZone>,
 }
 
 impl Model {
@@ -144,6 +148,12 @@ impl Model {
             } else {
                 audit_logs::Column::Action.starts_with(format!("{action}."))
             });
+        }
+        if let Some(from) = params.from {
+            condition = condition.add(audit_logs::Column::CreatedAt.gte(from));
+        }
+        if let Some(to) = params.to {
+            condition = condition.add(audit_logs::Column::CreatedAt.lt(to));
         }
         let pagination = PaginationQuery {
             page_size: params.page_size.unwrap_or(20).clamp(1, MAX_PAGE_SIZE),

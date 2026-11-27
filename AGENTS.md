@@ -120,6 +120,27 @@ Every form, whatever its size (login, a one-field dialog, a settings sheet), is 
   (a switch that saves immediately, a delete confirm). Those stay plain controlled inputs.
 - Reference: `modules/core/iam/user-password-dialog.tsx`.
 
+### Tables: TanStack Table, infinite scroll
+
+Every list of rows is a TanStack Table through `components/data-table/`, never a bare
+shadcn `Table` filled by hand.
+
+- `ServerDataTable` when the server filters and pages (users, audit log): the page keeps
+  `page` state, asks the API for `pageSize: INFINITE_PAGE_SIZE` (50), and resets to page 1
+  on any filter change. `DataTable` when the endpoint returns the whole list (roles,
+  announcements, API keys); it reveals 50 rows at a time.
+- **No pager.** Both load the next 50 rows as the reader scrolls to the end; rows that
+  shift across a page boundary show once (de-duplicated by `getRowId`, so always pass it).
+- **Dated lists** (logs, transactions, anything with a "when" users filter on) lead the
+  toolbar with `DateRangeFilter` via `DataTableToolbar`'s `leading` prop, start on
+  `lastDays(7)`, and send `rangeToQuery(range)` (`from` inclusive, `to` exclusive) to an
+  endpoint that filters `created_at` with them. Other filters work inside that range.
+- Columns are `ColumnDef<Row>` from `data-table/column-def`; row details open from
+  `onRowClick` (a `Sheet` or a page), not from rows expanded inside the table.
+- A list with no rows at all shows `EmptyState` instead of the table; a filter that
+  matches nothing keeps the table and its `emptyMessage`.
+- Reference: `modules/core/audit/audit-log-page.tsx`.
+
 ### Look and layout rules
 
 - **Use the theme tokens, never fixed values.** Corners are `rounded-sm/md/lg` (they

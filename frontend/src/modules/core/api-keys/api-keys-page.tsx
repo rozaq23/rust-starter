@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import type { ColumnDef } from "@/components/data-table/column-def";
+import { DataTable } from "@/components/data-table/data-table";
 import { RequiredMark } from "@/components/field-label";
 import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
@@ -15,11 +17,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/clock";
-import { rangeKeys } from "@/lib/utils";
 
 import type { ApiKeyResponse } from "@/bindings/ApiKeyResponse";
 
@@ -42,6 +42,54 @@ export function ApiKeysPage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/api-keys"] });
   const items = list.data ?? [];
 
+  const columns: ColumnDef<ApiKeyResponse>[] = [
+    {
+      id: "nama",
+      header: "Nama",
+      cell: ({ row: { original: k } }) => (
+        <>
+          <div className="font-medium">{k.name}</div>
+          <code className="text-xs text-muted-foreground">{k.hint}</code>
+        </>
+      ),
+    },
+    {
+      id: "izin",
+      header: "Izin",
+      cell: ({ row: { original: k } }) => (
+        <div className="flex max-w-xs flex-wrap gap-1">
+          {k.permissionKeys.map((p) => (
+            <Badge key={p} variant="outline" className="font-mono text-[10px]">
+              {p}
+            </Badge>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "kedaluwarsa",
+      header: "Kedaluwarsa",
+      cell: ({ row: { original: k } }) =>
+        k.expired ? <Badge variant="destructive">Kedaluwarsa</Badge> : k.expiresAt ? formatDateTime(k.expiresAt, false) : "Tidak pernah",
+    },
+    {
+      id: "dipakai",
+      header: "Terakhir dipakai",
+      cell: ({ row: { original: k } }) => (
+        <span className="text-muted-foreground">{k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "Belum pernah"}</span>
+      ),
+    },
+    {
+      id: "aksi",
+      header: "",
+      cell: ({ row: { original: k } }) => (
+        <Button variant="ghost" size="icon" className="size-8 text-destructive" title="Cabut" onClick={() => setToDelete(k)}>
+          <Trash2 className="size-4" />
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <PageContainer
       pageTitle="API keys"
@@ -52,7 +100,6 @@ export function ApiKeysPage() {
         </Button>
       }
     >
-      {list.isLoading && rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="mb-2 h-12 w-full" />)}
       {!list.isLoading && items.length === 0 && (
         <EmptyState
           icon={KeyRound}
@@ -65,56 +112,8 @@ export function ApiKeysPage() {
           }
         />
       )}
-      {items.length > 0 && (
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nama</TableHead>
-                <TableHead>Izin</TableHead>
-                <TableHead>Kedaluwarsa</TableHead>
-                <TableHead>Terakhir dipakai</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((k) => (
-                <TableRow key={k.id}>
-                  <TableCell>
-                    <div className="font-medium">{k.name}</div>
-                    <code className="text-xs text-muted-foreground">{k.hint}</code>
-                  </TableCell>
-                  <TableCell className="max-w-xs">
-                    <div className="flex flex-wrap gap-1">
-                      {k.permissionKeys.map((p) => (
-                        <Badge key={p} variant="outline" className="font-mono text-[10px]">
-                          {p}
-                        </Badge>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    {k.expired ? (
-                      <Badge variant="destructive">Kedaluwarsa</Badge>
-                    ) : k.expiresAt ? (
-                      formatDateTime(k.expiresAt, false)
-                    ) : (
-                      "Tidak pernah"
-                    )}
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "Belum pernah"}
-                  </TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="icon" className="size-8 text-destructive" title="Cabut" onClick={() => setToDelete(k)}>
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      {(list.isLoading || items.length > 0) && (
+        <DataTable columns={columns} data={items} isLoading={list.isLoading} getRowId={(k) => k.id} disableDefaultRecencySort />
       )}
 
       {creating && (

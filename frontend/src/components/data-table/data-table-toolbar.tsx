@@ -51,6 +51,8 @@ interface DataTableToolbarProps<TData extends RowData> {
     searchPlaceholder?: string;
     /** A page's own search box (server search, debounced input); always sits on row 1. */
     search?: React.ReactNode;
+    /** First thing on row 1, before the search: a dated list's `DateRangeFilter`. */
+    leading?: React.ReactNode;
     showTrashedToggle?: boolean;
     showTrashed?: boolean;
     onShowTrashedChange?: (show: boolean) => void;
@@ -71,6 +73,7 @@ export function DataTableToolbar<TData extends RowData>({
     searchKey,
     searchPlaceholder = "Cari...",
     search: customSearch,
+    leading,
     showTrashedToggle = false,
     showTrashed = false,
     onShowTrashedChange,
@@ -184,6 +187,7 @@ export function DataTableToolbar<TData extends RowData>({
     return (
         <div className="space-y-2 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
+                {leading}
                 {search}
                 <div className="ml-auto flex flex-wrap items-center gap-2">{tools}</div>
             </div>

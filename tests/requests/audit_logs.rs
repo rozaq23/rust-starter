@@ -59,3 +59,34 @@ async fn setting_changes_record_which_keys_but_not_the_values() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn the_list_narrows_to_a_date_range() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let count = |query: &'static str| {
+            let (k, v) = auth_header(&admin.token);
+            let request = &request;
+            async move {
+                let res = request
+                    .get(&format!("/api/audit-logs?action=auth.login{query}"))
+                    .add_header(k, v)
+                    .await;
+                assert_eq!(res.status_code(), 200, "{}", res.text());
+                serde_json::from_str::<Page<AuditLogResponse>>(&res.text())
+                    .unwrap()
+                    .total_items
+            }
+        };
+        assert_eq!(count("").await, 1);
+        assert_eq!(
+            count("&from=2000-01-01T00:00:00Z&to=2999-01-01T00:00:00Z").await,
+            1
+        );
+        // `to` is exclusive and `from` inclusive: a range wholly in the past or future is empty.
+        assert_eq!(count("&to=2000-01-01T00:00:00Z").await, 0);
+        assert_eq!(count("&from=2999-01-01T00:00:00Z").await, 0);
+    })
+    .await;
+}
