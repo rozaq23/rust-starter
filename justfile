@@ -21,14 +21,15 @@ _dev: dev-backend dev-frontend
 # Stop whatever listens on the dev ports (PORT from .env or 5150, and Vite's 5173)
 [windows]
 free-ports:
-    $port = (Select-String -Path .env -Pattern '^PORT=(\d+)' -ErrorAction SilentlyContinue | Select-Object -First 1).Matches.Groups[1].Value; \
+    @$port = (Select-String -Path .env -Pattern '^PORT=(\d+)' -ErrorAction SilentlyContinue | Select-Object -First 1).Matches.Groups[1].Value; \
     if (-not $port) { $port = 5150 }; \
     foreach ($p in @([int]$port, 5173)) { \
       Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { \
         Write-Host "Port $p dipakai $((Get-Process -Id $_).ProcessName) (PID $_), dihentikan."; \
-        Stop-Process -Id $_ -Force \
+        Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue \
       } \
-    }
+    }; \
+    exit 0
 
 # Stop whatever listens on the dev ports (PORT from .env or 5150, and Vite's 5173)
 [unix]
