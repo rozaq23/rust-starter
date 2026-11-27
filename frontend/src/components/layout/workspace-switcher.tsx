@@ -16,7 +16,7 @@ export function WorkspaceSwitcher() {
       )}
       <div className="grid min-w-0 flex-1 leading-tight">
         <span className="truncate text-sm font-semibold">{settings.app_name}</span>
-        <span className="truncate text-[10px] uppercase tracking-widest text-muted-foreground">Admin Panel</span>
+        <span className="truncate text-xs text-muted-foreground">Core System</span>
       </div>
     </div>
   );

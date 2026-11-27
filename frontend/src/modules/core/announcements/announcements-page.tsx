@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,8 +30,6 @@ const LEVELS = [
   { value: "warning", label: "Peringatan" },
   { value: "danger", label: "Penting" },
 ];
-const SELECT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
 
@@ -104,7 +103,7 @@ export function AnnouncementsPage() {
                     <TableCell>
                       <div className="font-medium">{a.title}</div>
                       <div className="text-xs text-muted-foreground">
-                        {LEVELS.find((l) => l.value === a.level)?.label} · {a.createdBy ?? "—"}
+                        {LEVELS.find((l) => l.value === a.level)?.label}{a.createdBy ? `, oleh ${a.createdBy}` : ""}
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">
@@ -232,25 +231,30 @@ function AnnouncementDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="ann-level">Jenis</Label>
-            <select id="ann-level" className={SELECT_CLASS} value={level} onChange={(e) => setLevel(e.target.value)}>
-              {LEVELS.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
+            <Select value={level} onValueChange={setLevel}>
+              <SelectTrigger id="ann-level" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LEVELS.map((l) => (
+                  <SelectItem key={l.value} value={l.value}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid gap-1.5">
             <Label>Untuk peran (kosong = semua pengguna)</Label>
             <div className="flex max-h-32 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto rounded-md border p-2.5">
               {roles.map((r) => (
-                <label key={r.id} className="flex items-center gap-2 text-sm">
+                <Label key={r.id} className="font-normal">
                   <Checkbox
                     checked={roleIds.includes(r.id)}
                     onCheckedChange={(c) => setRoleIds((ids) => (c ? [...ids, r.id] : ids.filter((i) => i !== r.id)))}
                   />
                   {r.name}
-                </label>
+                </Label>
               ))}
             </div>
           </div>

@@ -89,8 +89,7 @@ export function SiteHeader() {
             ⌘K
           </kbd>
         </Button>
-        {/* Icon buttons grow on hover; their popovers are portaled, so this never reaches menus. */}
-        <div className="flex items-center gap-2 [&_button]:duration-200 [&_button]:ease-out motion-safe:[&_button:active]:scale-95 motion-safe:[&_button:hover]:scale-110">
+        <div className="flex items-center gap-1.5">
           <div className="hidden md:block">
             <ThemeModeToggle />
           </div>

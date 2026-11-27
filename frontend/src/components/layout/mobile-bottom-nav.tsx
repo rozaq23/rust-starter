@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { House, Menu } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useMenu } from "@/hooks/use-menu";
 import { matchRoute } from "@/hooks/use-active-panel-section";
@@ -53,18 +54,22 @@ export function MobileBottomNav() {
         </div>
 
         {/* The right anchor opens the menu sheet rather than navigating. */}
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => setOpenMobile(true)}
-          className="flex w-[4.5rem] min-w-0 shrink-0 flex-col items-center justify-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+          className={cn(TAB, "w-[4.5rem] shrink-0 text-muted-foreground")}
         >
-          <Menu className="size-5 shrink-0" />
-          <span className="max-w-full truncate px-0.5 text-[10px] font-medium leading-none">Menu</span>
-        </button>
+          <Menu className="size-5" />
+          <span className="max-w-full truncate px-0.5 text-[10px] leading-none">Menu</span>
+        </Button>
       </div>
     </nav>
   );
 }
+
+/** One bottom-bar tab: icon over a short label, full bar height. */
+const TAB = "h-full min-w-0 flex-col gap-1 rounded-none px-0 motion-safe:hover:scale-100 motion-safe:active:scale-100";
 
 function NavTab({
   to,
@@ -80,17 +85,11 @@ function NavTab({
   className?: string;
 }) {
   return (
-    <Link
-      to={to}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex min-w-0 flex-col items-center justify-center gap-1 transition-colors",
-        active ? "text-primary" : "text-muted-foreground hover:text-foreground",
-        className,
-      )}
-    >
-      <Icon className="size-5 shrink-0" />
-      <span className="max-w-full truncate px-0.5 text-[10px] font-medium leading-none">{label}</span>
-    </Link>
+    <Button asChild variant="ghost" className={cn(TAB, active ? "text-primary hover:text-primary" : "text-muted-foreground", className)}>
+      <Link to={to} aria-current={active ? "page" : undefined}>
+        <Icon className="size-5" />
+        <span className="max-w-full truncate px-0.5 text-[10px] leading-none">{label}</span>
+      </Link>
+    </Button>
   );
 }

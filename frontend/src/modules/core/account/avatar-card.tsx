@@ -118,14 +118,14 @@ export function AvatarPanel() {
           )}
         </div>
         <p className="text-xs text-muted-foreground">
-          {PHOTO_RULE.typeLabel} · maksimal {formatBytes(PHOTO_RULE.maxBytes)}
+          {PHOTO_RULE.typeLabel}, maksimal {formatBytes(PHOTO_RULE.maxBytes)}
         </p>
         {error && (
           <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
             <CircleAlert className="mt-px size-3.5 shrink-0" /> {error}
           </p>
         )}
-        {/* Hidden file input triggered by a Button — the sanctioned exception in admin.md. */}
+        {/* Hidden file input triggered by a Button — allowed by AGENTS.md § Frontend UI. */}
         <input
           ref={fileRef}
           type="file"

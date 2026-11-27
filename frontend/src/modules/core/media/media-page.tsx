@@ -27,7 +27,7 @@ const sizeText = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
 
-/** Media library: files uploaded once and linked from anywhere (logo, announcements, â€¦). */
+/** Media library: files uploaded once and linked from anywhere (logo, announcements, …). */
 export function MediaPage() {
   const queryClient = useQueryClient();
   const { can } = useMe();
@@ -94,7 +94,7 @@ export function MediaPage() {
             />
             <Button onClick={() => fileInput.current?.click()} disabled={uploading > 0}>
               <Upload className="mr-2 size-4" />
-              {uploading > 0 ? `Mengunggah ${uploading} fileâ€¦` : "Unggah file"}
+              {uploading > 0 ? `Mengunggah ${uploading} file…` : "Unggah file"}
             </Button>
           </>
         )
@@ -103,7 +103,7 @@ export function MediaPage() {
       <div className="flex flex-col gap-4">
         <Input
           className="max-w-xs"
-          placeholder="Cari nama fileâ€¦"
+          placeholder="Cari nama file…"
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -144,7 +144,7 @@ export function MediaPage() {
                   {m.name}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {sizeText(m.sizeBytes)} Â· {formatDateTime(m.createdAt, false)}
+                  {sizeText(m.sizeBytes)}, {formatDateTime(m.createdAt, false)}
                 </p>
                 <div className="mt-1 flex gap-1">
                   <Button variant="ghost" size="icon" className="size-7" title="Salin tautan" onClick={() => copyLink(m)}>

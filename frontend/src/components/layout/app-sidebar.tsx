@@ -102,7 +102,7 @@ function DesktopSidebar({
       className="overflow-hidden *:data-[sidebar=sidebar]:flex-row"
     >
       {/* Rail: one icon per module */}
-      <Sidebar collapsible="none" className="w-(--sidebar-width-icon) shrink-0 border-r">
+      <Sidebar collapsible="none" className="w-(--sidebar-width-icon) shrink-0 bg-rail text-rail-foreground">
         <SidebarHeader className="items-center p-2">
           <HomeLogo isActive={matchRoute(pathname, '/dashboard')} />
         </SidebarHeader>
@@ -179,8 +179,9 @@ const railTooltip = (label: string) => ({ children: label, hidden: false })
 
 // The filled square is RailActiveMark underneath, so it can slide between icons.
 const RAIL_ACTIVE_CLASS =
-  'relative text-primary-foreground hover:bg-transparent hover:text-primary-foreground'
-const RAIL_INACTIVE_CLASS = 'relative text-sidebar-foreground/60 hover:text-sidebar-foreground'
+  'relative text-rail-active-foreground hover:bg-transparent hover:text-rail-active-foreground'
+const RAIL_INACTIVE_CLASS =
+  'relative text-rail-foreground/75 hover:bg-white/10 hover:text-white focus-visible:ring-rail-active'
 
 /** The active rail icon's filled square; one layoutId, so it glides to the next icon. */
 function RailActiveMark() {
@@ -188,7 +189,7 @@ function RailActiveMark() {
     <motion.span
       layoutId="rail-active"
       transition={SLIDE_TRANSITION}
-      className="absolute inset-0 rounded-lg bg-primary"
+      className="absolute inset-0 rounded-lg bg-rail-active"
     />
   )
 }
@@ -204,8 +205,8 @@ function HomeLogo({ isActive }: { isActive: boolean }) {
           tooltip={railTooltip('Beranda')}
           className={cn(
             RAIL_BUTTON_CLASS,
-            'bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground active:bg-primary active:text-primary-foreground',
-            isActive && 'ring-2 ring-primary/40 ring-offset-2 ring-offset-sidebar',
+            'bg-rail-active text-rail-active-foreground hover:bg-rail-active hover:text-rail-active-foreground active:bg-rail-active active:text-rail-active-foreground',
+            isActive && 'ring-2 ring-rail-active/60 ring-offset-2 ring-offset-rail',
           )}
         >
           <Link to="/dashboard" aria-label="Beranda" aria-current={isActive ? 'page' : undefined}>
@@ -344,11 +345,10 @@ function SectionGroups({ section, pathname }: { section: MenuSection; pathname: 
   )
 }
 
-const GROUP_LABEL_CLASS =
-  'text-[10px] font-bold uppercase tracking-widest text-sidebar-foreground/40'
+const GROUP_LABEL_CLASS = 'text-sm font-extrabold tracking-tight text-sidebar-foreground'
 
 const SUBGROUP_LABEL_CLASS =
-  'px-2 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/40 first:pt-1 group-data-[collapsible=icon]:hidden'
+  'px-2 pt-2.5 pb-0.5 text-xs font-semibold text-muted-foreground first:pt-1 group-data-[collapsible=icon]:hidden'
 
 /** A section's home screen — always its first link, never inside a sub-group. See `groupItems`. */
 const isDashboardRoute = (route: string) => route.endsWith('/dashboard')

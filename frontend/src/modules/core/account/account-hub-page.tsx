@@ -36,15 +36,11 @@ export function AccountHubPage() {
         </Card>
 
         <Card className="divide-y p-0">
-          <button
-            type="button"
-            onClick={openCommandPalette}
-            className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-accent"
-          >
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-sm">Cari</span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          </button>
+          <Button type="button" variant="ghost" onClick={openCommandPalette} className={HUB_ROW}>
+            <Search className="text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-left">Cari</span>
+            <ChevronRight className="text-muted-foreground" />
+          </Button>
           <HubLink to={APP_PATHS.SETTINGS_PROFILE} icon={UserCog} label="Profil" />
           <HubLink to={APP_PATHS.SETTINGS_SECURITY} icon={ShieldCheck} label="Keamanan" />
         </Card>
@@ -69,6 +65,9 @@ export function AccountHubPage() {
   );
 }
 
+/** A full-width menu row inside a card. */
+const HUB_ROW = "h-auto w-full justify-start gap-3 rounded-none px-3 py-3 font-normal motion-safe:hover:scale-100 motion-safe:active:scale-100";
+
 function HubLink({
   to,
   icon: Icon,
@@ -79,10 +78,12 @@ function HubLink({
   label: string;
 }) {
   return (
-    <Link to={to} className="flex items-center gap-3 px-3 py-3 hover:bg-accent">
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </Link>
+    <Button asChild variant="ghost" className={HUB_ROW}>
+      <Link to={to}>
+        <Icon className="text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <ChevronRight className="text-muted-foreground" />
+      </Link>
+    </Button>
   );
 }

@@ -62,7 +62,7 @@ export function PermissionsCatalogPage() {
           />
           {!loading && !catalogError && (
             <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {totals.railCount} rail · {totals.featureCount} fitur · {totals.permissionCount} izin
+              {totals.railCount} rail, {totals.featureCount} fitur, {totals.permissionCount} izin
             </p>
           )}
         </div>

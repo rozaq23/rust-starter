@@ -1,5 +1,6 @@
 import { DEFAULT_ROLE_KEY, groupRoles } from "./group-roles";
-import { FolderClosed, Search, ShieldCheck } from "lucide-react";
+import { CircleAlert, FolderClosed, Search, ShieldCheck } from "lucide-react";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -103,7 +104,12 @@ export function UserRolesDialog({
           {loading &&
             rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="h-6 w-full" />)}
 
-          {failed && <p role="alert">Gagal memuat peran pengguna.</p>}
+          {failed && (
+            <Alert variant="destructive">
+              <CircleAlert />
+              <AlertTitle>Gagal memuat peran pengguna.</AlertTitle>
+            </Alert>
+          )}
           {!loading && !failed && groups.length === 0 && (
             <p className="text-sm text-muted-foreground">{query ? "Tidak ada peran yang cocok." : "Belum ada peran."}</p>
           )}

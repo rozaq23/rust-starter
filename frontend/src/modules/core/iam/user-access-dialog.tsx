@@ -82,7 +82,7 @@ export function UserAccessDialog({
           <div className="space-y-5">
             {/* Roles */}
             <div>
-              <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="mb-1.5 text-sm font-bold text-foreground">
                 Peran manual
               </div>
               {roles.length === 0 ? (
@@ -117,7 +117,7 @@ export function UserAccessDialog({
               </p>
             ) : (
               <div>
-                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="mb-1.5 text-sm font-bold text-foreground">
                   Hak akses efektif ({access.data?.permissions.length ?? 0})
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

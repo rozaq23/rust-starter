@@ -1,22 +1,27 @@
 import { TONE } from "@/components/stat-card";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import type { LucideIcon } from "lucide-react";
 import type { StatTone } from "@/components/stat-card";
 
 export interface StatFilterCard {
-    /** "all" = kartu total (reset filter); lainnya = key filter cepat. */
+    /** "all" = the total (resets the filter); others are quick-filter keys. */
     key: string;
     label: string;
+    /** Kept for callers; the figure strip shows numbers, not icons. */
     icon: LucideIcon;
     count: number;
-    /** Default: all→brand, sisanya warning bila count>0 else good. */
+    /** Default: all→brand, others warning when count>0 else good. */
     tone?: StatTone;
-    /** Penjelasan singkat; muncul di tooltip, bukan sebagai baris kedua. */
+    /** Short explanation, in the tooltip rather than a second line. */
     hint?: string;
 }
 
-/** Metric cards that double as quick filters: click to filter, click again to reset. */
+/**
+ * The page's figures as one strip of numbers that double as quick filters: click one to
+ * filter the table below, click it again to reset. The active figure gets an ink rule.
+ */
 export function StatFilterCards({
     cards,
     active,
@@ -26,39 +31,44 @@ export function StatFilterCards({
     cards: StatFilterCard[];
     active: string;
     onSelect: (key: string) => void;
-      /** For a page that puts this row alongside other controls: bounds its own width. */
+    /** For a page that puts this row alongside other controls: bounds its own width. */
     className?: string;
 }) {
-    // Always a 4-up track below 5 cards: a 2-card row stretched each pill across half the screen.
-    const lg = cards.length >= 5 ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "grid-cols-2 sm:grid-cols-4";
     return (
-        <div className={cn("mb-3 grid gap-2", lg, className)}>
+        <div
+            className={cn(
+                "mb-4 grid grid-cols-2 overflow-hidden rounded-lg border bg-card sm:flex sm:divide-x",
+                className,
+            )}
+        >
             {cards.map((c) => {
                 const tone: StatTone = c.tone ?? (c.key === "all" ? "brand" : c.count > 0 ? "warning" : "good");
                 const isActive = active === c.key;
-                const tc = TONE[tone];
-                const Icon = c.icon;
                 return (
-                    <button
+                    <Button
                         key={c.key}
+                        variant="ghost"
                         type="button"
-                        title={c.hint ? `${c.label} — ${c.hint}` : c.label}
-                        aria-label={c.label}
+                        title={c.hint ? `${c.label}: ${c.hint}` : c.label}
                         aria-pressed={isActive}
                         onClick={() => onSelect(isActive ? "all" : c.key)}
                         className={cn(
-                            "flex items-center gap-2 rounded-lg border bg-card px-2.5 py-2 text-left transition-[background-color,scale] duration-200 ease-out hover:bg-accent/40 motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-w-0",
-                            isActive ? "border-primary ring-1 ring-primary" : "border-border",
+                            "relative h-auto min-w-0 flex-1 flex-col items-start gap-0.5 rounded-none px-4 py-3 text-left font-normal",
+                            "border-b sm:border-b-0 hover:bg-accent/60",
+                            "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary after:opacity-0 after:transition-opacity",
+                            isActive && "bg-accent/50 after:opacity-100",
                         )}
                     >
-                        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md", tc.chip)}>
-                            <Icon className="size-3.5" />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground leading-tight">{c.label}</span>
-                        <span className={cn("shrink-0 text-base font-bold leading-none tabular-nums", tc.value)}>
+                        <span
+                            className={cn(
+                                "text-2xl leading-none font-extrabold tracking-tight tabular-nums",
+                                isActive ? "text-primary" : TONE[tone].value,
+                            )}
+                        >
                             {c.count.toLocaleString("id-ID")}
                         </span>
-                    </button>
+                        <span className="w-full truncate text-xs text-muted-foreground">{c.label}</span>
+                    </Button>
                 );
             })}
         </div>

@@ -58,6 +58,31 @@ Keep layering zero-cost: plain functions and static dispatch (no `dyn` repositor
 objects, no extra queries per layer). Shared per-request checks live in
 `src/controllers/access.rs`.
 
+## Frontend UI: shadcn/ui only
+
+Every piece of UI in `frontend/` is built from the shadcn/ui components in
+`frontend/src/components/ui/`, so the whole app looks and behaves the same.
+
+- **Never hand-roll an element shadcn has.** No raw `<button>`, `<select>`, `<input>`,
+  `<textarea>`, `<label>`, checkbox/radio, `<table>`, dialog, tooltip, popover, or
+  alert box built from a styled `<div>`. Use `Button`, `Select`, `Input`, `Textarea`,
+  `Label`, `Checkbox`, `Switch`, `Table`, `Dialog`/`AlertDialog`, `Tooltip`, `Popover`,
+  `Alert`, `Badge`, `Card`, `Skeleton`, `Sheet`, `DropdownMenu`, `Command`.
+- **Clickable rows, tiles and links-as-buttons** are still `Button` (`variant="ghost"`,
+  `"outline"` or `"link"`, plus `asChild` around a router `Link`), with `h-auto` and layout
+  classes added. Do not copy shadcn's focus/hover classes onto a raw element.
+- **Missing component?** Add it with `bunx shadcn@latest add <name>` (from `frontend/`), then
+  check the new file imports `cn` from `@/lib/utils`. The CLI has written `from "cn"` and
+  installed a stray `cn` package; fix the import and `bun remove cn` if that happens.
+- **Customise through variants**, not one-off class strings: add a variant to the
+  component in `components/ui/` (as `Alert` has `warning`/`info`) instead of copying the
+  same long `className` into several pages.
+- **Allowed raw elements:** a hidden `<input type="file">` opened by a `Button`, and
+  `<input type="color">` (shadcn has neither). Semantic tags (`ul`, `nav`, `fieldset`,
+  `section`) are fine.
+- Check before finishing: from `frontend/`, this should list only the exceptions above:
+  `grep -rnE '<(button|input|select|textarea|label)(\s|$|>)' src --include=*.tsx | grep -v components/ui/`
+
 ## Before you call it done
 
 ```sh

@@ -8,12 +8,12 @@ export type StatTone = "brand" | "warning" | "good" | "neutral" | "info" | "dang
 
 /** One hue per tone, each with a `dark:` variant. */
 export const TONE: Record<StatTone, { chip: string; value: string }> = {
-  brand: { chip: "bg-primary/10 text-primary", value: "" },
-  warning: { chip: "bg-amber-500/15 text-amber-600 dark:text-amber-400", value: "text-amber-600 dark:text-amber-400" },
-  good: { chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", value: "" },
+  brand: { chip: "bg-accent text-primary", value: "" },
+  warning: { chip: "bg-warning/10 text-warning", value: "text-warning" },
+  good: { chip: "bg-success/10 text-success", value: "" },
   neutral: { chip: "bg-muted text-muted-foreground", value: "" },
-  info: { chip: "bg-blue-500/15 text-blue-600 dark:text-blue-400", value: "text-blue-600 dark:text-blue-400" },
-  danger: { chip: "bg-red-500/15 text-red-600 dark:text-red-400", value: "text-red-600 dark:text-red-400" },
+  info: { chip: "bg-chart-3/10 text-chart-3", value: "text-chart-3" },
+  danger: { chip: "bg-destructive/10 text-destructive", value: "text-destructive" },
 };
 
 /** A one-line informational metric card: `[icon chip] [label] [number]`, ±44px tall. */

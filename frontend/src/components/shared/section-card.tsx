@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** A titled section card: one header row, then the body — see admin.md § SectionCard. */
+/** A titled section card: one header row, then the body. */
 export function SectionCard({
   id,
   icon: Icon,
@@ -29,12 +29,10 @@ export function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className={cn("overflow-hidden supports-[overflow:clip]:overflow-clip rounded-xl border bg-card shadow-sm", className)}>
-      <div className="flex items-center gap-2.5 border-b px-4 py-2.5">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Icon className="size-3.5" />
-        </span>
-        <h3 className="min-w-0 truncate text-sm font-semibold tracking-tight">{title}</h3>
+    <section id={id} className={cn("overflow-hidden supports-[overflow:clip]:overflow-clip rounded-lg border bg-card", className)}>
+      <div className="flex min-h-12 items-center gap-2 border-b px-4 py-2">
+        <Icon className="size-4 shrink-0 text-primary" />
+        <h3 className="min-w-0 truncate text-[0.9375rem] font-bold tracking-tight">{title}</h3>
         {desc ? (
           <HintTip hint={desc} label={`Penjelasan ${title}`} />
         ) : null}

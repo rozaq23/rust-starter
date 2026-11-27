@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { $api } from "@/lib/api";
@@ -25,10 +26,8 @@ const EXPIRY = [
   { value: "30", label: "30 hari" },
   { value: "90", label: "90 hari" },
   { value: "365", label: "1 tahun" },
-  { value: "", label: "Tidak kedaluwarsa" },
+  { value: "never", label: "Tidak kedaluwarsa" },
 ];
-const SELECT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
 
 /** Sistem > API keys: the signed-in user's keys for scripts and integrations. */
@@ -177,7 +176,7 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
 
   const submit = () =>
     create.mutate(
-      { body: { name, permissionKeys: picked, expiresInDays: expiry ? Number(expiry) : null } },
+      { body: { name, permissionKeys: picked, expiresInDays: expiry === "never" ? null : Number(expiry) } },
       {
         onSuccess: (data) => onCreated(data.secret),
         onError: (e: unknown) => toast.error(errorText(e, "Gagal membuat key.")),
@@ -198,26 +197,31 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="key-expiry">Masa berlaku</Label>
-            <select id="key-expiry" className={SELECT_CLASS} value={expiry} onChange={(e) => setExpiry(e.target.value)}>
-              {EXPIRY.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <Select value={expiry} onValueChange={setExpiry}>
+              <SelectTrigger id="key-expiry" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {EXPIRY.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid gap-1.5">
-            <Label>Izin{picked.length > 0 ? ` · ${picked.length} dipilih` : ""}</Label>
+            <Label>Izin{picked.length > 0 ? ` (${picked.length} dipilih)` : ""}</Label>
             <div className="grid max-h-56 gap-1.5 overflow-y-auto rounded-md border p-2.5 sm:grid-cols-2">
               {mine.isLoading && <Skeleton className="h-5 w-full" />}
               {available.map((p) => (
-                <label key={p} className="flex items-center gap-2 font-mono text-xs">
+                <Label key={p} className="font-mono text-xs font-normal">
                   <Checkbox
                     checked={picked.includes(p)}
                     onCheckedChange={(c) => setPicked((s) => (c ? [...s, p] : s.filter((x) => x !== p)))}
                   />
                   {p}
-                </label>
+                </Label>
               ))}
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -128,17 +128,19 @@ export function LoginForm({ layout }: { layout: LoginFormLayout }) {
               disabled={isLoading}
               className="h-11 text-[15px] tracking-widest"
             />
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="xs"
               onClick={() => {
                 setMfaToken(null);
                 setCode("");
                 setErrorMessage("");
               }}
-              className="self-start text-xs font-semibold text-muted-foreground underline-offset-4 hover:underline"
+              className="h-auto self-start p-0 font-semibold text-muted-foreground"
             >
-              ← Kembali ke email & kata sandi
-            </button>
+              <ArrowLeft /> Kembali ke email & kata sandi
+            </Button>
           </Field>
         ) : (
           <>

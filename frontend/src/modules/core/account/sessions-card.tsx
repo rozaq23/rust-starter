@@ -72,7 +72,7 @@ export function SessionsCard() {
                     )}
                   </div>
                   <div className="truncate text-xs text-muted-foreground" title={s.userAgent ?? undefined}>
-                    {formatDateTime(s.lastSeenAt)} · {s.userAgent ?? "—"}
+                    Terakhir aktif {formatDateTime(s.lastSeenAt)}{s.userAgent ? `, ${s.userAgent}` : ""}
                   </div>
                 </div>
               </div>

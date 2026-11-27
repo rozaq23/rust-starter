@@ -68,10 +68,10 @@ export function PageContainer({
 
     if (scrollable) {
         return (
-            <div className="flex flex-1 flex-col p-4 md:px-6 min-w-0">
+            <div className="flex min-w-0 flex-1 flex-col p-4 md:px-8 md:pt-7">
                 {(pageTitle || pageHeaderAction || backTo || onBack) && (
                     // Stacked on phones: side by side, the action's width is taken out of the title's.
-                    <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                    <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                         <Heading
                             title={pageTitle ?? ""}
                             description={pageDescription ?? ""}
@@ -88,10 +88,10 @@ export function PageContainer({
     }
 
     return (
-        <div className="flex flex-1 flex-col p-4 md:px-6 min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col p-4 md:px-8 md:pt-7">
             {(pageTitle || pageHeaderAction || backTo || onBack) && (
                 // Stacked on phones: side by side, the action's width comes out of the title's.
-                <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                     <Heading
                         title={pageTitle ?? ""}
                         description={pageDescription ?? ""}

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 
 import { SearchInput } from '@/components/search-input'
+import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ownerRoute, useActivePanelSectionKey } from '@/hooks/use-active-panel-section'
@@ -53,14 +54,15 @@ export function MobileMenu({ onNavigate }: { onNavigate?: () => void }) {
   if (open) {
     return (
       <div className="flex h-full flex-col">
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => setChosenKey(null)}
-          className="flex items-center gap-2 border-b px-3 py-3 text-left text-sm font-semibold"
+          className="h-auto justify-start rounded-none border-b px-3 py-3 font-semibold motion-safe:hover:scale-100 motion-safe:active:scale-100"
         >
-          <ChevronLeft className="size-4 shrink-0" />
+          <ChevronLeft />
           <span className="truncate">{open.label}</span>
-        </button>
+        </Button>
         <ScrollArea className="min-h-0 flex-1">
           <div className="p-2">
             <SectionBody sectionKey={open.key} items={open.items} onNavigate={onNavigate} />
@@ -101,16 +103,17 @@ function MenuSearch({ value, onChange }: { value: string; onChange: (v: string) 
 function SectionRow({ section, onOpen }: { section: MenuSection; onOpen: () => void }) {
   const Icon = sectionIcon(section.key)
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-accent"
+      className="h-auto w-full justify-start gap-3 rounded-lg px-3 py-2.5 motion-safe:hover:scale-100 motion-safe:active:scale-100"
     >
-      <Icon className="size-5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate text-sm font-medium">{section.label}</span>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{section.items.length}</span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </button>
+      <Icon className="size-5 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate text-left">{section.label}</span>
+      <span className="text-xs font-normal text-muted-foreground tabular-nums">{section.items.length}</span>
+      <ChevronRight className="text-muted-foreground" />
+    </Button>
   )
 }
 
@@ -167,7 +170,7 @@ function SectionBody({
               {group.subgroups.map((sub) => (
                 <div key={sub.label ?? ''}>
                   {sub.label && (
-                    <p className="px-3 pt-2 pb-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+                    <p className="px-3 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground">
                       {sub.label}
                     </p>
                   )}

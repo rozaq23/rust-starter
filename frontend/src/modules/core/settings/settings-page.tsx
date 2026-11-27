@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, HardDrive, Mail, Palette, RotateCcw, Save, Send, Settings2, ShieldCheck } from "lucide-react";
+import { Bell, HardDrive, RotateCcw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
-import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useMe } from "@/hooks/use-me";
@@ -18,21 +18,8 @@ import { cn, rangeKeys } from "@/lib/utils";
 
 import type { SettingField } from "@/bindings/SettingField";
 import { MediaPicker } from "./media-picker";
-import type { LucideIcon } from "lucide-react";
 
 type Value = string | number | boolean;
-
-const GROUP_ICONS: Record<string, LucideIcon> = {
-  general: Settings2,
-  security: ShieldCheck,
-  display: Palette,
-  email: Mail,
-  storage: HardDrive,
-  notifications: Bell,
-};
-
-const SELECT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
 /** One settings group (`section` = group key, e.g. "general"); its fields are saved together. */
 export function SettingsPage({ section }: { section: string }) {
@@ -67,10 +54,16 @@ export function SettingsPage({ section }: { section: string }) {
       {
         onSuccess: () => {
           // Prefix match: also covers the page's own query, whatever its init key looks like.
-          void queryClient.invalidateQueries({ queryKey: ["get", "/api/settings"] });
+          void queryClient.invalidateQueries({
+            queryKey: ["get", "/api/settings"],
+          });
           // The app name, time zone and date format are read everywhere through this one.
-          void queryClient.invalidateQueries({ queryKey: ["get", "/api/settings/public"] });
-          void queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] });
+          void queryClient.invalidateQueries({
+            queryKey: ["get", "/api/settings/public"],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["get", "/api/me/profile"],
+          });
           toast.success("Pengaturan disimpan.");
         },
         onError: (e: unknown) =>
@@ -79,131 +72,128 @@ export function SettingsPage({ section }: { section: string }) {
     );
   };
 
+  const testAction =
+    group?.key === "email" && canUpdate ? (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={changed.length > 0 || testEmail.isPending}
+        title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : undefined}
+        onClick={() =>
+          testEmail.mutate(
+            {},
+            {
+              onSuccess: (data) => toast.success(`Email uji dikirim ke ${data.sentTo}.`),
+              onError: (e: unknown) =>
+                toast.error(e instanceof ApiClientError ? e.userMessage : "Email uji gagal dikirim."),
+            },
+          )
+        }
+      >
+        <Send className="mr-2 size-4" />
+        {testEmail.isPending ? "Mengirim…" : "Kirim email uji"}
+      </Button>
+    ) : group?.key === "storage" && canUpdate ? (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={changed.length > 0 || testStorage.isPending}
+        title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : undefined}
+        onClick={() =>
+          testStorage.mutate(
+            {},
+            {
+              onSuccess: (data) =>
+                toast.success(
+                  data.driver === "s3"
+                    ? "Bucket S3 bisa ditulis dan dibaca."
+                    : "Folder penyimpanan server bisa ditulis.",
+                ),
+              onError: (e: unknown) =>
+                toast.error(e instanceof ApiClientError ? e.userMessage : "Uji penyimpanan gagal."),
+            },
+          )
+        }
+      >
+        <HardDrive className="mr-2 size-4" />
+        {testStorage.isPending ? "Menguji…" : "Uji koneksi"}
+      </Button>
+    ) : group?.key === "notifications" && canUpdate ? (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={changed.length > 0 || testNotifications.isPending}
+        title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : "Kirim notifikasi uji ke akun Anda"}
+        onClick={() =>
+          testNotifications.mutate(
+            {},
+            {
+              onSuccess: (results) => {
+                void queryClient.invalidateQueries({
+                  queryKey: ["get", "/api/notifications"],
+                });
+                for (const r of results) {
+                  const show = r.ok ? toast.success : toast.error;
+                  show(`${r.channel}: ${r.message}`);
+                }
+              },
+              onError: (e: unknown) =>
+                toast.error(e instanceof ApiClientError ? e.userMessage : "Uji notifikasi gagal."),
+            },
+          )
+        }
+      >
+        <Bell className="mr-2 size-4" />
+        {testNotifications.isPending ? "Mengirim…" : "Kirim notifikasi uji"}
+      </Button>
+    ) : undefined;
+
   return (
     <PageContainer
       pageTitle={group?.label ?? "Pengaturan"}
       pageDescription={
-        canUpdate
-          ? "Berlaku untuk seluruh aplikasi dan semua pengguna."
-          : "Anda hanya dapat melihat pengaturan ini."
+        canUpdate ? "Berlaku untuk seluruh aplikasi dan semua pengguna." : "Anda hanya dapat melihat pengaturan ini."
       }
       pageHeaderAction={
         canUpdate && (
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setDraft(saved)}
-              disabled={changed.length === 0 || save.isPending}
-            >
+            <Button variant="outline" onClick={() => setDraft(saved)} disabled={changed.length === 0 || save.isPending}>
               <RotateCcw className="mr-2 size-4" /> Batalkan
             </Button>
             <Button onClick={handleSave} disabled={changed.length === 0 || save.isPending}>
               <Save className="mr-2 size-4" />
-              {save.isPending
-                ? "Menyimpan…"
-                : changed.length > 0
-                  ? `Simpan (${changed.length})`
-                  : "Simpan"}
+              {save.isPending ? "Menyimpan…" : changed.length > 0 ? `Simpan (${changed.length})` : "Simpan"}
             </Button>
           </div>
         )
       }
     >
       <div className="flex flex-col gap-4">
-        {page.isLoading &&
-          rangeKeys(2, "sk").map((k) => <Skeleton key={k} className="h-48 w-full" />)}
+        {page.isLoading && rangeKeys(2, "sk").map((k) => <Skeleton key={k} className="h-48 w-full" />)}
 
-        {page.data && !group && (
-          <p className="text-sm text-muted-foreground">Bagian pengaturan tidak ditemukan.</p>
-        )}
+        {page.data && !group && <p className="text-sm text-muted-foreground">Bagian pengaturan tidak ditemukan.</p>}
 
         {group && (
-          <SectionCard
-            icon={GROUP_ICONS[group.key] ?? Settings2}
-            title={group.label}
-            bodyClassName="divide-y p-0"
-            action={
-              group.key === "email" && canUpdate ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={changed.length > 0 || testEmail.isPending}
-                  title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : undefined}
-                  onClick={() =>
-                    testEmail.mutate(
-                      {},
-                      {
-                        onSuccess: (data) => toast.success(`Email uji dikirim ke ${data.sentTo}.`),
-                        onError: (e: unknown) =>
-                          toast.error(e instanceof ApiClientError ? e.userMessage : "Email uji gagal dikirim."),
-                      },
-                    )
-                  }
-                >
-                  <Send className="mr-2 size-4" />
-                  {testEmail.isPending ? "Mengirim…" : "Kirim email uji"}
-                </Button>
-              ) : group.key === "storage" && canUpdate ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={changed.length > 0 || testStorage.isPending}
-                  title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : undefined}
-                  onClick={() =>
-                    testStorage.mutate(
-                      {},
-                      {
-                        onSuccess: (data) =>
-                          toast.success(data.driver === "s3" ? "Bucket S3 bisa ditulis dan dibaca." : "Folder penyimpanan server bisa ditulis."),
-                        onError: (e: unknown) =>
-                          toast.error(e instanceof ApiClientError ? e.userMessage : "Uji penyimpanan gagal."),
-                      },
-                    )
-                  }
-                >
-                  <HardDrive className="mr-2 size-4" />
-                  {testStorage.isPending ? "Menguji…" : "Uji koneksi"}
-                </Button>
-              ) : group.key === "notifications" && canUpdate ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={changed.length > 0 || testNotifications.isPending}
-                  title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : "Kirim notifikasi uji ke akun Anda"}
-                  onClick={() =>
-                    testNotifications.mutate(
-                      {},
-                      {
-                        onSuccess: (results) => {
-                          void queryClient.invalidateQueries({ queryKey: ["get", "/api/notifications"] });
-                          for (const r of results) {
-                            const show = r.ok ? toast.success : toast.error;
-                            show(`${r.channel}: ${r.message}`);
-                          }
-                        },
-                        onError: (e: unknown) =>
-                          toast.error(e instanceof ApiClientError ? e.userMessage : "Uji notifikasi gagal."),
-                      },
-                    )
-                  }
-                >
-                  <Bell className="mr-2 size-4" />
-                  {testNotifications.isPending ? "Mengirim…" : "Kirim notifikasi uji"}
-                </Button>
-              ) : undefined
-            }
-          >
-            {group.fields.map((field) => (
-              <FieldRow
-                key={field.id}
-                field={field}
-                value={draft[field.id] ?? field.value}
-                changed={draft[field.id] !== undefined && draft[field.id] !== saved[field.id]}
-                disabled={!canUpdate || save.isPending}
-                onChange={(v) => set(field.id, v)}
-              />
-            ))}
-          </SectionCard>
+          <div className="flex flex-col gap-3">
+            <div className="divide-y rounded-lg border bg-card">
+              {group.fields.map((field) => (
+                <FieldRow
+                  key={field.id}
+                  field={field}
+                  value={draft[field.id] ?? field.value}
+                  changed={draft[field.id] !== undefined && draft[field.id] !== saved[field.id]}
+                  disabled={!canUpdate || save.isPending}
+                  onChange={(v) => set(field.id, v)}
+                />
+              ))}
+            </div>
+            {testAction && (
+              <div className="flex flex-wrap items-center gap-3">
+                {testAction}
+                <span className="text-sm text-muted-foreground">Memakai nilai yang sudah disimpan.</span>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </PageContainer>
@@ -240,13 +230,16 @@ function FieldRow({
         </Label>
         <p className="text-xs text-muted-foreground">{field.description}</p>
         {!isDefault && !disabled && (
-          <button
+          <Button
             type="button"
+            variant="link"
+            size="xs"
             onClick={() => onChange(field.defaultValue)}
-            className="justify-self-start text-xs text-muted-foreground underline-offset-4 hover:underline"
+            className="h-auto justify-self-start p-0 text-muted-foreground"
           >
-            Kembalikan ke bawaan{field.defaultValue === "" ? "" : ` (${String(defaultLabel(field))})`}
-          </button>
+            Kembalikan ke bawaan
+            {field.defaultValue === "" ? "" : ` (${String(defaultLabel(field))})`}
+          </Button>
         )}
       </div>
 
@@ -259,19 +252,18 @@ function FieldRow({
             disabled={disabled}
           />
         ) : field.kind === "select" ? (
-          <select
-            id={inputId}
-            className={SELECT_CLASS}
-            value={String(value)}
-            onChange={(e) => onChange(e.target.value)}
-            disabled={disabled}
-          >
-            {field.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Select value={String(value)} onValueChange={onChange} disabled={disabled}>
+            <SelectTrigger id={inputId} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {field.options.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         ) : field.kind === "media" ? (
           <MediaPicker id={inputId} value={String(value)} disabled={disabled} onChange={onChange} />
         ) : field.kind === "color" ? (

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { AlertTriangle, Info, Megaphone, X } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { $api } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
 
@@ -11,10 +12,10 @@ const DISMISSED_KEY = "dismissed-announcements";
 /** `id:updatedAt`, so an edited announcement shows again. */
 const dismissKey = (a: AnnouncementResponse) => `${a.id}:${a.updatedAt}`;
 
-const STYLE: Record<string, { box: string; icon: typeof Info }> = {
-  info: { box: "border-sky-500/30 bg-sky-500/10 text-sky-900 dark:text-sky-100", icon: Info },
-  warning: { box: "border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-100", icon: Megaphone },
-  danger: { box: "border-destructive/30 bg-destructive/10 text-destructive", icon: AlertTriangle },
+const STYLE: Record<string, { variant: "info" | "warning" | "destructive"; icon: typeof Info }> = {
+  info: { variant: "info", icon: Info },
+  warning: { variant: "warning", icon: Megaphone },
+  danger: { variant: "destructive", icon: AlertTriangle },
 };
 
 function readDismissed(): string[] {
@@ -46,21 +47,20 @@ export function AnnouncementBanner() {
         const style = STYLE[a.level] ?? STYLE.info;
         const Icon = style.icon;
         return (
-          <div key={a.id} role="status" className={cn("flex items-start gap-3 border-b px-4 py-2.5 lg:px-6", style.box)}>
-            <Icon className="mt-0.5 size-4 shrink-0" />
-            <div className="min-w-0 flex-1 text-sm">
-              <span className="font-semibold">{a.title}</span>
-              {a.body && <p className="whitespace-pre-line opacity-90">{a.body}</p>}
-            </div>
-            <button
-              type="button"
+          <Alert key={a.id} role="status" variant={style.variant} className="rounded-none border-x-0 border-t-0 pr-12 lg:px-6 lg:pr-12">
+            <Icon />
+            <AlertTitle className="line-clamp-none">{a.title}</AlertTitle>
+            {a.body && <AlertDescription className="whitespace-pre-line text-current/90">{a.body}</AlertDescription>}
+            <Button
+              variant="ghost"
+              size="icon-xs"
               aria-label="Tutup pengumuman"
               onClick={() => dismiss(a)}
-              className="rounded p-0.5 opacity-70 hover:opacity-100"
+              className="absolute top-2.5 right-3 lg:right-5"
             >
-              <X className="size-4" />
-            </button>
-          </div>
+              <X />
+            </Button>
+          </Alert>
         );
       })}
     </div>

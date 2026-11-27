@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import type { RefObject } from "react";
 
-/** The list table head: primary, opaque and above the rows it slides over when stuck. */
+/** The list table head: quiet paper grey, opaque and above the rows it slides over when stuck. */
 export const TABLE_HEAD_CLASS = [
-  "relative z-[5] bg-[color-mix(in_oklab,var(--primary)_14%,var(--background))]",
-  "[&_tr]:border-b-2 [&_tr]:border-primary/40 [&_tr]:hover:bg-transparent",
-  "[&_th]:h-11 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-primary",
-  "[&_button:hover]:bg-primary/15 [&_button:hover]:text-primary [&_[role=checkbox]]:border-primary/60",
-  "transition-shadow duration-200 data-[stuck=true]:shadow-[0_8px_16px_-8px_rgb(0_0_0/0.45)]",
+  "relative z-[5] bg-muted",
+  "[&_tr]:border-b [&_tr]:hover:bg-transparent",
+  "[&_th]:h-10 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted-foreground",
+  "[&_button:hover]:bg-accent [&_button:hover]:text-accent-foreground",
+  "transition-shadow duration-200 data-[stuck=true]:shadow-md",
 ].join(" ");
 
 /** How far the head must slide down to sit under the app header, kept inside its own table. */

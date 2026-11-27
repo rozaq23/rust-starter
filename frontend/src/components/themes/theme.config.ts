@@ -1,4 +1,4 @@
-export const DEFAULT_THEME = 'claude';
+export const DEFAULT_THEME = 'tinta';
 
-/** The application has exactly ONE colour theme: "Amber" (Claude). */
-export const THEMES = [{ name: 'Amber', value: 'claude' }];
+/** The application has exactly ONE colour theme: "Tinta" (styles/themes/tinta.css). */
+export const THEMES = [{ name: 'Tinta', value: 'tinta' }];

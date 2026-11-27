@@ -197,7 +197,7 @@ export function UserCreateDialog({
                 <div className="grid gap-1.5">
                   {/* SetUserRolesDto.roleIds is required, but that PUT fires only with a non-empty set. */}
                   <Label>
-                    Peran{selectedRoles.size > 0 ? ` · ${selectedRoles.size} dipilih` : ""}{" "}
+                    Peran{selectedRoles.size > 0 ? ` (${selectedRoles.size} dipilih)` : ""}{" "}
                     {/* opsional */}
                   </Label>
                   <ScrollArea className="h-36 rounded-md border p-3">
@@ -219,7 +219,7 @@ export function UserCreateDialog({
                             {/* selalu terisi */}
                             {role.name}
                             {role.isSystem && (
-                              <span className="ml-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+                              <span className="ml-2 text-xs text-muted-foreground">
                                 sistem
                               </span>
                             )}

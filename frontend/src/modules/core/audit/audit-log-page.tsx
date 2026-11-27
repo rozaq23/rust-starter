@@ -5,6 +5,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { $api } from "@/lib/api";
@@ -20,13 +21,11 @@ const AREAS = [
   { value: "role", label: "Semua: Peran" },
   { value: "setting", label: "Semua: Pengaturan" },
 ];
-const SELECT_CLASS =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 /** Who did what, when, from where. Read-only, newest first. */
 export function AuditLogPage() {
   const [search, setSearch] = useState("");
-  const [action, setAction] = useState("");
+  const [action, setAction] = useState("all");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const deferredSearch = useDeferredValue(search.trim());
@@ -37,7 +36,7 @@ export function AuditLogPage() {
     "/api/audit-logs",
     {
       params: {
-        query: { page, pageSize: PAGE_SIZE, search: deferredSearch || undefined, action: action || undefined },
+        query: { page, pageSize: PAGE_SIZE, search: deferredSearch || undefined, action: action === "all" ? undefined : action },
       },
     },
     { placeholderData: (prev) => prev },
@@ -58,26 +57,30 @@ export function AuditLogPage() {
               setPage(1);
             }}
           />
-          <select
-            className={SELECT_CLASS}
+          <Select
             value={action}
-            onChange={(e) => {
-              setAction(e.target.value);
+            onValueChange={(v) => {
+              setAction(v);
               setPage(1);
             }}
           >
-            <option value="">Semua aksi</option>
-            {AREAS.map((a) => (
-              <option key={a.value} value={a.value}>
-                {a.label}
-              </option>
-            ))}
-            {(actions.data ?? []).map((a) => (
-              <option key={a.key} value={a.key}>
-                {a.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Filter aksi" className="w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua aksi</SelectItem>
+              {AREAS.map((a) => (
+                <SelectItem key={a.value} value={a.value}>
+                  {a.label}
+                </SelectItem>
+              ))}
+              {(actions.data ?? []).map((a) => (
+                <SelectItem key={a.key} value={a.key}>
+                  {a.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <Table>

@@ -1,5 +1,6 @@
-/* Tema tunggal aplikasi: Claude / Amber (light + dark). */
-@import './themes/claude.css';
+/* Tema tunggal aplikasi: Tinta (light + dark). */
+@import '@fontsource-variable/plus-jakarta-sans';
+@import './themes/tinta.css';
 
 body {
   @apply overscroll-none;
@@ -10,8 +11,11 @@ body {
 }
 
 [data-theme] body {
-  --font-sans: initial;
-  --font-mono: initial;
-  --font-serif: initial;
   font-family: var(--font-sans);
+}
+
+/* Angka di tabel dan ringkasan selalu sejajar kolom. */
+[data-theme] table,
+[data-theme] .tabular {
+  font-variant-numeric: tabular-nums;
 }

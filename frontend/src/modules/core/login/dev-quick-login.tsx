@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, Zap } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { devLogin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -53,18 +54,19 @@ export function DevQuickLogin({
 
   return (
     <div className={cn("login-rise flex flex-col gap-2 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 p-2.5", className)}>
-      <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">
+      <div className="flex items-center gap-1.5 text-xs font-bold text-warning">
         <Zap className="size-3" />
-        Login cepat · khusus development
+        Login cepat, khusus development
       </div>
       <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
         {users.data.map((user) => (
-          <button
+          <Button
             key={user.id}
             type="button"
+            variant="ghost"
             disabled={disabled || pending !== null}
             onClick={(e) => void pick(user.id, e.currentTarget)}
-            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-amber-500/10 disabled:opacity-60"
+            className="h-auto justify-start gap-2.5 rounded-lg px-2 py-1.5 text-left font-normal hover:bg-amber-500/10 motion-safe:hover:scale-100 motion-safe:active:scale-100"
           >
             <Avatar className="size-7">
               <AvatarFallback className="text-[10px] font-bold">
@@ -84,7 +86,7 @@ export function DevQuickLogin({
                 </span>
               )
             )}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

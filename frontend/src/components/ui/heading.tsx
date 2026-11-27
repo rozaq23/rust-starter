@@ -53,15 +53,12 @@ export function Heading({ title, description, backTo, backTitle, onBack, classNa
                     <span className="sr-only">{backLabel}</span>
                 </Button>
             ) : null}
-            <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="h-7 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-primary to-primary/30" />
-                    {/* `text-xl` on phones: at `text-3xl` a document number wraps to three lines. */}
-                    <h2 className="min-w-0 break-words text-xl font-bold tracking-tight md:text-3xl">{title}</h2>
-                </div>
-                {description && (
-                    <p className="min-w-0 pl-4 text-sm text-muted-foreground">{description}</p>
-                )}
+            <div className="flex min-w-0 flex-col gap-1.5">
+                {/* `text-2xl` on phones: at the desktop size a document number wraps to three lines. */}
+                <h2 className="min-w-0 break-words text-2xl leading-tight font-extrabold tracking-[-0.025em] md:text-[2rem]">
+                    {title}
+                </h2>
+                {description && <p className="max-w-[68ch] min-w-0 text-sm text-muted-foreground">{description}</p>}
             </div>
         </div>
     );

@@ -138,7 +138,7 @@ export function RolesTable() {
           <div>
             <div className="flex items-center gap-2 font-medium">
               {row.original.role.name}
-              {row.original.role.isSystem && <Badge variant="secondary" className="text-[10px] uppercase">sistem</Badge>}
+              {row.original.role.isSystem && <Badge variant="muted">Sistem</Badge>}
             </div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <KeyRound className="h-3 w-3" />

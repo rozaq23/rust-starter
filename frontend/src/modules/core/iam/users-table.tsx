@@ -1,4 +1,4 @@
-import { DEFAULT_ROLE_KEY, groupRoles } from "./group-roles";
+import { DEFAULT_ROLE_KEY } from "./group-roles";
 import { INFINITE_PAGE_SIZE } from "@/components/data-table/infinite-pages";
 import { useMemo, useState } from "react";
 import {
@@ -25,7 +25,6 @@ import { ShowForPermission } from "@/components/show-for-permission";
 import { ServerDataTable } from "@/components/data-table/server-data-table";
 import { selectColumn } from "@/components/data-table/data-table-select-column";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { RefreshButton } from "@/components/data-table/refresh-button";
 import { StatFilterCards } from "@/components/data-table/stat-filter-cards";
 import type { StatFilterCard } from "@/components/data-table/stat-filter-cards";
 import { Badge } from "@/components/ui/badge";
@@ -216,29 +215,16 @@ export function UsersTable() {
           row.original.roles.length === 0 ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
-            <div className="flex flex-wrap items-start gap-x-4 gap-y-2 whitespace-normal">
-              {groupRoles(row.original.roles.filter((role) => role.key !== DEFAULT_ROLE_KEY)).map(([group, members]) => (
-                <div key={group} className="min-w-0 space-y-1 border-l-2 border-primary/40 pl-2.5">
-                  <div className="break-words text-[11px] font-semibold text-muted-foreground">{group || "Tanpa grup"}</div>
-                  {members.map((role) => (
-                    <div key={role.id} className="grid">
-                      <span className="break-words font-medium">{role.name}</span>
-                      <code className="break-all text-xs text-muted-foreground">{role.key}</code>
-                    </div>
-                  ))}
-                </div>
+            // One line per role: its name, the group as context; keys live on the Roles page.
+            <ul className="grid gap-1 whitespace-normal">
+              {row.original.roles.map((role) => (
+                <li key={role.id} className="flex flex-wrap items-baseline gap-x-1.5 leading-snug">
+                  <span className="font-medium">{role.name}</span>
+                  {role.groupName && <span className="text-xs text-muted-foreground">{role.groupName}</span>}
+                  {role.key === DEFAULT_ROLE_KEY && <Badge variant="muted">Bawaan</Badge>}
+                </li>
               ))}
-              {row.original.roles.filter((role) => role.key === DEFAULT_ROLE_KEY).map((role) => (
-                <div key={role.id} className="grid min-w-0 gap-0.5 rounded-lg border border-dashed bg-muted/30 px-2.5 py-1">
-                  {role.groupName && <span className="text-xs font-semibold text-muted-foreground">{role.groupName}</span>}
-                  <span className="flex flex-wrap items-center gap-1.5 font-medium">
-                    {role.name}
-                    <span className="rounded-full bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">Bawaan</span>
-                  </span>
-                  <code className="break-all text-xs text-muted-foreground">{role.key}</code>
-                </div>
-              ))}
-            </div>
+            </ul>
           ),
       },
       {
@@ -248,8 +234,8 @@ export function UsersTable() {
           const s = statusOf(row.original);
           return (
             <span className="flex items-center gap-2">
-              {s === "Diarsipkan" ? <Badge variant="outline">Diarsipkan</Badge> : <ActiveBadge active={s === "Aktif"} />}
-              {row.original.invitePending && !row.original.archivedAt && <Badge variant="secondary">Menunggu undangan</Badge>}
+              {s === "Diarsipkan" ? <Badge variant="muted">Diarsipkan</Badge> : <ActiveBadge active={s === "Aktif"} />}
+              {row.original.invitePending && !row.original.archivedAt && <Badge variant="warning">Menunggu undangan</Badge>}
             </span>
           );
         },
@@ -394,12 +380,6 @@ export function UsersTable() {
                 { columnId: "status", title: "Status", options: [{ label: "Aktif", value: "Aktif" }, { label: "Nonaktif", value: "Nonaktif" }, { label: "Diarsipkan", value: "Diarsipkan" }] },
                 ...(roleOptions.length > 0 ? [{ columnId: "role", title: "Peran", options: roleOptions }] : []),
               ]}
-              rightActions={
-                <RefreshButton
-                  onRefresh={() => void list.refetch()}
-                  isRefreshing={list.isFetching}
-                />
-              }
               bulkActions={[
                 ...(canUpdate
                   ? [

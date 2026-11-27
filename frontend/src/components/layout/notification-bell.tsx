@@ -53,12 +53,13 @@ export function NotificationBell() {
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p>
           )}
           {(feed.data?.items ?? []).map((n) => (
-            <button
+            <Button
               key={n.id}
               type="button"
+              variant="ghost"
               onClick={() => open(n)}
               className={cn(
-                "grid w-full gap-0.5 border-b px-3 py-2.5 text-left last:border-0 hover:bg-muted/60",
+                "grid h-auto w-full justify-items-start gap-0.5 rounded-none border-b px-3 py-2.5 text-left font-normal whitespace-normal last:border-0 motion-safe:hover:scale-100 motion-safe:active:scale-100",
                 !n.read && "bg-primary/5",
               )}
             >
@@ -68,7 +69,7 @@ export function NotificationBell() {
               </span>
               {n.body && <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span>}
               <span className="text-[11px] text-muted-foreground">{formatDateTime(n.createdAt)}</span>
-            </button>
+            </Button>
           ))}
         </ScrollArea>
       </PopoverContent>

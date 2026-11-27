@@ -33,7 +33,7 @@ function PasswordCard({
     <div className="flex min-h-svh items-center justify-center bg-muted/40 p-6">
       <Card className="w-full max-w-sm gap-5 p-6">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <span className="text-sm font-semibold text-muted-foreground">
             {settings.app_name}
           </span>
           <div className="flex items-center gap-2">

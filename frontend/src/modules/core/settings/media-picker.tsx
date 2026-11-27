@@ -101,18 +101,16 @@ function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: s
         <div className="grid max-h-96 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
           {list.isLoading && rangeKeys(10, "sk").map((k) => <Skeleton key={k} className="aspect-square" />)}
           {images.map((m) => (
-            <button
+            <Button
               key={m.id}
               type="button"
+              variant="outline"
               title={m.name}
               onClick={() => onPick(m.id)}
-              className={cn(
-                "aspect-square overflow-hidden rounded-md border bg-muted/40 outline-none",
-                "hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary",
-              )}
+              className="aspect-square h-auto overflow-hidden bg-muted/40 p-0 hover:ring-2 hover:ring-primary"
             >
               <img src={m.url} alt={m.name} loading="lazy" className="size-full object-contain" />
-            </button>
+            </Button>
           ))}
         </div>
         {!list.isLoading && !list.isError && images.length === 0 && (

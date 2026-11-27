@@ -1,5 +1,6 @@
 import { ArrowLeftRight, UserCog } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { stopImpersonation } from "@/lib/auth";
 import { getImpersonation } from "@/lib/token";
@@ -10,32 +11,17 @@ export function ImpersonationBanner() {
   if (!imp) return null;
 
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 lg:px-6"
-    >
-      <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
-        <UserCog className="size-4" />
-        <span className="absolute top-0 right-0 size-2 animate-pulse rounded-full bg-amber-500 ring-2 ring-background" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="text-[11px] font-medium tracking-wide text-amber-700 uppercase dark:text-amber-300">
-          Mode masuk sebagai
+    <Alert variant="warning" className="rounded-none border-x-0 border-t-0 lg:px-6">
+      <UserCog />
+      <AlertTitle className="truncate">Masuk sebagai {imp.target.email}</AlertTitle>
+      <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-2 text-current/80">
+        <span className="min-w-0">
+          Tindakan dicatat atas nama <span className="font-medium text-current">{imp.original.email}</span>.
         </span>
-        <span className="truncate text-sm font-semibold">{imp.target.email}</span>
-      </div>
-      <span className="hidden min-w-0 truncate text-xs text-muted-foreground md:block">
-        Tindakan dicatat atas nama{" "}
-        <span className="font-medium text-foreground">{imp.original.email}</span>
-      </span>
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-8 shrink-0 border-amber-500/40 bg-background/60 hover:bg-amber-500/10"
-        onClick={() => void stopImpersonation()}
-      >
-        <ArrowLeftRight className="size-3.5" /> Kembali ke akun asli
-      </Button>
-    </div>
+        <Button size="sm" variant="outline" className="bg-background/60" onClick={() => void stopImpersonation()}>
+          <ArrowLeftRight /> Kembali ke akun asli
+        </Button>
+      </AlertDescription>
+    </Alert>
   );
 }

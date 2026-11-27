@@ -1,6 +1,7 @@
 import { HelpCircle } from "lucide-react";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** A "?" explanation that also opens on tap, since a touch screen has no hover. */
@@ -17,9 +18,9 @@ export function HintTip({ hint, label = "Penjelasan" }: { hint: string; label?: 
           setOpen(true);
         }}
       >
-        <button type="button" className="shrink-0 rounded-sm text-muted-foreground transition-[color,scale] duration-200 ease-out motion-safe:hover:scale-110 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" aria-label={label}>
+        <Button type="button" variant="ghost" size="icon-xs" className="size-5 text-muted-foreground" aria-label={label}>
           <HelpCircle className="size-3.5" />
-        </button>
+        </Button>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs text-xs">{hint}</TooltipContent>
     </Tooltip>
