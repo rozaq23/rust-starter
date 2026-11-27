@@ -80,9 +80,8 @@ Every piece of UI in `frontend/` is built from the shadcn/ui components in
 - **No browser-native pickers either.** Wrapping one in `Input` does not make it shadcn:
   `type="date"`, `"datetime-local"`, `"month"`, `"week"` open the browser's own popup, which
   ignores the theme. Dates go through `DateTimePicker` (`components/date-time-picker.tsx`,
-  shadcn `Calendar` in a `Popover`); build a date-only one the same way when needed. The
-  only native pickers allowed are the time field inside `DateTimePicker` (its popup
-  indicator hidden, as in shadcn's own date-time example) and `type="color"` below.
+  shadcn `Calendar` in a `Popover`, time in a `Popover` of hour and minute columns); build a date-only one
+  the same way when needed. `type="time"` is native too: reuse that time Popover.
 - **Libraries render elements too.** The grep below only sees our own JSX. When a library
   draws its own `<select>`, `<input>` or `<button>` (DayPicker's month/year dropdown did),
   pass it shadcn replacements through its components prop, as `Calendar` does with
