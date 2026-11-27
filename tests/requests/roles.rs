@@ -62,7 +62,7 @@ async fn a_custom_role_grants_its_permissions() {
         let res = request
             .post("/api/roles")
             .add_header(k, v)
-            .json(&serde_json::json!({ "key": "viewer", "name": "Viewer", "permissionKeys": ["iam.user.read"] }))
+            .json(&serde_json::json!({ "key": "viewer", "name": "Viewer", "permissionKeys": ["core.iam.users.read"] }))
             .await;
         assert_eq!(res.status_code(), 200, "{}", res.text());
         let role: RoleResponse = serde_json::from_str(&res.text()).unwrap();

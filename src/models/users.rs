@@ -83,7 +83,7 @@ impl Permissions {
         if self.super_admin {
             roles::PERMISSIONS
                 .iter()
-                .map(|(k, _, _)| (*k).to_string())
+                .map(|(k, _)| (*k).to_string())
                 .collect()
         } else {
             self.keys.iter().cloned().collect()

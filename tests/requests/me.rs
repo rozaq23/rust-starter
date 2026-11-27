@@ -60,7 +60,9 @@ async fn menu_and_permissions_follow_roles() {
         )
         .unwrap();
         assert!(perms.is_super_admin);
-        assert!(perms.permissions.contains(&"iam.user.read".to_string()));
+        assert!(perms
+            .permissions
+            .contains(&"core.iam.users.read".to_string()));
     })
     .await;
 }

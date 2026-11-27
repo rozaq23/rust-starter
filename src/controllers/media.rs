@@ -18,7 +18,7 @@ async fn list(
     State(ctx): State<AppContext>,
     Query(params): Query<ListParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.media.read").await?;
+    access::authorize(&ctx, &auth, "core.content.media.read").await?;
     let page = medias::Model::list(&ctx.db, &params).await?;
     format::json(Page::<MediaResponse>::from_query(page))
 }
@@ -31,7 +31,7 @@ async fn upload(
     client: access::Client,
     mut multipart: Multipart,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "core.media.create").await?;
+    let actor = access::authorize(&ctx, &auth, "core.content.media.create").await?;
     while let Some(field) = multipart
         .next_field()
         .await
@@ -115,7 +115,7 @@ async fn remove(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "core.media.delete").await?;
+    let actor = access::authorize(&ctx, &auth, "core.content.media.delete").await?;
     let media = medias::Model::find_by_pid(&ctx.db, &id).await?;
     let name = media.name.clone();
     media.remove(&ctx).await?;

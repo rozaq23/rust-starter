@@ -16,7 +16,7 @@ async fn manager(ctx: &AppContext, auth: &auth::JWT) -> Result<crate::models::us
     if access::api_key_pid(&auth.claims).is_some() {
         return access::forbidden("API keys cannot manage API keys.");
     }
-    access::authorize(ctx, auth, "core.apikey.manage").await
+    access::authorize(ctx, auth, "core.settings.api_keys.manage").await
 }
 
 #[debug_handler]

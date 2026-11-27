@@ -56,8 +56,9 @@ pub struct SettingsPage {
 }
 
 impl SettingsPage {
+    /// The settings groups `readable` lets through (one permission per settings page).
     #[must_use]
-    pub fn new(values: &Values) -> Self {
+    pub fn new(values: &Values, readable: impl Fn(&str) -> bool) -> Self {
         let field = |d: &crate::models::app_settings::Definition| {
             let is_secret = matches!(d.kind, Kind::Secret { .. });
             let (kind, options, min, max, max_length) = match d.kind {
@@ -106,6 +107,7 @@ impl SettingsPage {
         Self {
             groups: GROUPS
                 .iter()
+                .filter(|(key, _)| readable(key))
                 .map(|(key, label)| SettingGroup {
                     key: (*key).to_string(),
                     label: (*label).to_string(),

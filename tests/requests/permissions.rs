@@ -52,19 +52,19 @@ async fn catalog_needs_a_permission() {
 
         let place = |key: &str| keys.iter().find(|k| k.3 == key).map(|k| (k.0, k.1, k.2));
         assert_eq!(
-            place("iam.user.read"),
+            place("core.iam.users.read"),
             Some(("Core System", "Identity & Access", "Users"))
         );
         assert_eq!(
-            place("core.media.read"),
+            place("core.content.media.read"),
             Some(("Core System", "Konten", "Media"))
         );
         assert_eq!(
-            place("core.setting.update"),
-            Some(("Core System", "Pengaturan", "Semua halaman pengaturan"))
+            place("core.settings.email.update"),
+            Some(("Core System", "Pengaturan", "Email"))
         );
         assert_eq!(
-            place("core.audit.read"),
+            place("core.settings.audit_log.read"),
             Some(("Core System", "Pengaturan", "Audit log"))
         );
     })

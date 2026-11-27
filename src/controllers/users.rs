@@ -41,7 +41,7 @@ async fn list(
     State(ctx): State<AppContext>,
     Query(params): Query<users::ListParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.user.read").await?;
+    access::authorize(&ctx, &auth, "core.iam.users.read").await?;
     let (rows, total) = users::Model::list(&ctx.db, &params).await?;
     format::json(UserList {
         data: rows.iter().map(|(u, r)| UserResponse::new(u, r)).collect(),
@@ -51,7 +51,7 @@ async fn list(
 
 #[debug_handler]
 async fn summary(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.user.read").await?;
+    access::authorize(&ctx, &auth, "core.iam.users.read").await?;
     let (total, active, archived) = users::Model::counts(&ctx.db).await?;
     format::json(UserSummary {
         total,
@@ -67,7 +67,7 @@ async fn create(
     client: access::Client,
     Json(params): Json<users::CreateParams>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.create").await?;
     if params.password.chars().count() < MIN_PASSWORD_LENGTH {
         return bad_request("The password must be at least 8 characters.");
     }
@@ -92,7 +92,7 @@ async fn get_roles(
     State(ctx): State<AppContext>,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.user.read").await?;
+    access::authorize(&ctx, &auth, "core.iam.users.read").await?;
     let user = users::Model::find_by_pid(&ctx.db, &id).await?;
     let roles = user.roles(&ctx.db).await?;
     format::json(UserRoleIds {
@@ -108,7 +108,7 @@ async fn set_roles(
     Path(id): Path<String>,
     Json(params): Json<UserRoleIds>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.role.assign").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.roles.assign").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     let role_ids = roles::Model::ids_for_pids(&ctx.db, &params.role_ids).await?;
     user.set_roles(&ctx.db, &role_ids).await?;
@@ -153,7 +153,7 @@ async fn permissions(
     State(ctx): State<AppContext>,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "iam.user.read").await?;
+    access::authorize(&ctx, &auth, "core.iam.users.read").await?;
     let user = users::Model::find_by_pid(&ctx.db, &id).await?;
     let roles = user.roles(&ctx.db).await?;
     let permissions = user.permissions(&ctx.db).await?;
@@ -167,7 +167,7 @@ async fn activate(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.update").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     let user = user.into_active_model().set_active(&ctx.db, true).await?;
     client
@@ -190,7 +190,7 @@ async fn deactivate(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.update").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     let user = user.into_active_model().set_active(&ctx.db, false).await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
@@ -214,7 +214,7 @@ async fn reset_password(
     Path(id): Path<String>,
     Json(params): Json<ResetPasswordParams>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.update").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     if params.new_password.chars().count() < MIN_PASSWORD_LENGTH {
         return bad_request("The password must be at least 8 characters.");
     }
@@ -255,7 +255,7 @@ async fn remove(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.delete").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     if user.is_archived() {
         return bad_request("Pengguna ini sudah diarsipkan.");
@@ -281,7 +281,7 @@ async fn restore(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.delete").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     if !user.is_archived() {
         return bad_request("Pengguna ini tidak diarsipkan.");
@@ -307,7 +307,7 @@ async fn purge(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.delete").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.delete").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     if !user.is_archived() {
         return bad_request("Arsipkan pengguna terlebih dahulu sebelum menghapus permanen.");
@@ -348,11 +348,15 @@ async fn invite(
     client: access::Client,
     Json(params): Json<InviteParams>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.create").await?;
     let role_ids = if params.role_ids.is_empty() {
         vec![]
     } else {
-        if !actor.permissions(&ctx.db).await?.can("iam.role.assign") {
+        if !actor
+            .permissions(&ctx.db)
+            .await?
+            .can("core.iam.roles.assign")
+        {
             return access::forbidden("You do not have permission to assign roles.");
         }
         roles::Model::ids_for_pids(&ctx.db, &params.role_ids).await?
@@ -385,7 +389,7 @@ async fn resend_invite(
     client: access::Client,
     Path(id): Path<String>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "iam.user.create").await?;
+    let actor = access::authorize(&ctx, &auth, "core.iam.users.create").await?;
     let user = load_other(&ctx, &actor, &id).await?;
     if !user.invite_pending() {
         return bad_request("Pengguna ini sudah menerima undangan.");

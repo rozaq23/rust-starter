@@ -15,6 +15,7 @@ mod m20261126_072113_add_contacts_to_users;
 mod m20261126_072137_notifications;
 mod m20261126_080253_announcements;
 mod m20261126_082247_api_keys;
+mod m20261128_010000_structured_permission_keys;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -34,6 +35,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261126_072137_notifications::Migration),
             Box::new(m20261126_080253_announcements::Migration),
             Box::new(m20261126_082247_api_keys::Migration),
+            Box::new(m20261128_010000_structured_permission_keys::Migration),
             // inject-above (do not remove this comment)
         ]
     }

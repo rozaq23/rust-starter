@@ -3,32 +3,34 @@
 /** Key of the user's first role, kept for display only (`UserInfo.role`). */
 export type RoleType = string
 
-/** A permission key, e.g. `iam.user.read`. */
+/** A permission key, `module.group.menu.action`, e.g. `core.iam.users.read`. */
 export type Permission = string
 
 /** Known permission keys — mirror of `PERMISSIONS` in `src/models/roles.rs` (the source of truth). */
 export const PERMISSIONS = {
-  IAM_USER_READ: 'iam.user.read',
-  IAM_USER_CREATE: 'iam.user.create',
-  IAM_USER_UPDATE: 'iam.user.update',
-  IAM_USER_DELETE: 'iam.user.delete',
-  IAM_USER_IMPERSONATE: 'iam.user.impersonate',
-  IAM_ROLE_READ: 'iam.role.read',
-  IAM_ROLE_CREATE: 'iam.role.create',
-  IAM_ROLE_UPDATE: 'iam.role.update',
-  IAM_ROLE_DELETE: 'iam.role.delete',
-  IAM_ROLE_ASSIGN: 'iam.role.assign',
-  IAM_PERMISSION_READ: 'iam.permission.read',
-  CORE_SETTING_READ: 'core.setting.read',
-  CORE_SETTING_UPDATE: 'core.setting.update',
-  CORE_AUDIT_READ: 'core.audit.read',
-  CORE_MEDIA_READ: 'core.media.read',
-  CORE_MEDIA_CREATE: 'core.media.create',
-  CORE_MEDIA_DELETE: 'core.media.delete',
-  CORE_ANNOUNCEMENT_READ: 'core.announcement.read',
-  CORE_ANNOUNCEMENT_MANAGE: 'core.announcement.manage',
-  CORE_APIKEY_MANAGE: 'core.apikey.manage',
+  IAM_USER_READ: 'core.iam.users.read',
+  IAM_USER_CREATE: 'core.iam.users.create',
+  IAM_USER_UPDATE: 'core.iam.users.update',
+  IAM_USER_DELETE: 'core.iam.users.delete',
+  IAM_USER_IMPERSONATE: 'core.iam.users.impersonate',
+  IAM_ROLE_READ: 'core.iam.roles.read',
+  IAM_ROLE_CREATE: 'core.iam.roles.create',
+  IAM_ROLE_UPDATE: 'core.iam.roles.update',
+  IAM_ROLE_DELETE: 'core.iam.roles.delete',
+  IAM_ROLE_ASSIGN: 'core.iam.roles.assign',
+  IAM_PERMISSION_READ: 'core.iam.permissions.read',
+  CORE_MEDIA_READ: 'core.content.media.read',
+  CORE_MEDIA_CREATE: 'core.content.media.create',
+  CORE_MEDIA_DELETE: 'core.content.media.delete',
+  CORE_ANNOUNCEMENT_READ: 'core.content.announcements.read',
+  CORE_ANNOUNCEMENT_MANAGE: 'core.content.announcements.manage',
+  CORE_APIKEY_MANAGE: 'core.settings.api_keys.manage',
+  CORE_AUDIT_READ: 'core.settings.audit_log.read',
 } as const
+
+/** A settings page's own permission: `core.settings.<section>.<action>` (section = settings group key). */
+export const settingsPermission = (section: string, action: 'read' | 'update'): Permission =>
+  `core.settings.${section}.${action}`
 
 /** True when `held` contains `required`. */
 export function hasPermission(held: ReadonlySet<Permission>, required: Permission): boolean {

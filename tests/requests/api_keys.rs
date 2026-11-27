@@ -16,7 +16,7 @@ async fn a_key_acts_as_its_owner_within_its_permissions() {
         let res = request
             .post("/api/api-keys")
             .add_header(k, v)
-            .json(&json!({ "name": "Sinkron HR", "permissionKeys": ["iam.user.read"], "expiresInDays": 30 }))
+            .json(&json!({ "name": "Sinkron HR", "permissionKeys": ["core.iam.users.read"], "expiresInDays": 30 }))
             .await;
         assert_eq!(res.status_code(), 200, "{}", res.text());
         let created: CreatedApiKey = serde_json::from_str(&res.text()).unwrap();
@@ -66,7 +66,7 @@ async fn keys_only_carry_permissions_the_owner_holds() {
             request.post("/api/api-keys").add_header(k, v).json(&body)
         };
         let bad = [
-            json!({ "name": "x", "permissionKeys": ["iam.user.read"] }),
+            json!({ "name": "x", "permissionKeys": ["core.iam.users.read"] }),
             json!({ "name": "Kosong", "permissionKeys": [] }),
             json!({ "name": "Asal", "permissionKeys": ["*"] }),
             json!({ "name": "Asal", "permissionKeys": ["made.up"] }),

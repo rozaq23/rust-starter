@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { useMe } from "@/hooks/use-me";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
-import { PERMISSIONS } from "@/lib/rbac";
+import { settingsPermission } from "@/lib/rbac";
 import { cn, rangeKeys } from "@/lib/utils";
 
 import type { SettingField } from "@/bindings/SettingField";
@@ -33,7 +33,7 @@ type Value = string | number | boolean;
 export function SettingsPage({ section }: { section: string }) {
   const queryClient = useQueryClient();
   const { can } = useMe();
-  const canUpdate = can(PERMISSIONS.CORE_SETTING_UPDATE);
+  const canUpdate = can(settingsPermission(section, "update"));
   const page = $api.useQuery("get", "/api/settings");
   const save = $api.useMutation("put", "/api/settings");
   const testEmail = $api.useMutation("post", "/api/settings/email/test");

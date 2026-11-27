@@ -15,14 +15,14 @@ async fn list(
     State(ctx): State<AppContext>,
     Query(params): Query<ListParams>,
 ) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.audit.read").await?;
+    access::authorize(&ctx, &auth, "core.settings.audit_log.read").await?;
     let page = audit_logs::Model::list(&ctx.db, &params).await?;
     format::json(Page::<AuditLogResponse>::from_query(page))
 }
 
 #[debug_handler]
 async fn actions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.audit.read").await?;
+    access::authorize(&ctx, &auth, "core.settings.audit_log.read").await?;
     format::json(AuditAction::all())
 }
 

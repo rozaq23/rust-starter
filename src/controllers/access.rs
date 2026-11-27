@@ -92,25 +92,66 @@ pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::M
     Ok(user)
 }
 
+/// What a request may do: the user's permissions, narrowed to an API key's own when it was made
+/// with one (a key still needs its user to hold what it carries).
+pub struct Grants {
+    permissions: users::Permissions,
+    api_key: Option<Vec<String>>,
+}
+
+impl Grants {
+    #[must_use]
+    pub fn can(&self, permission: &str) -> bool {
+        self.permissions.can(permission)
+            && self
+                .api_key
+                .as_ref()
+                .is_none_or(|keys| keys.iter().any(|k| k == permission))
+    }
+
+    /// 403 unless the request may use `permission`.
+    pub fn require(&self, permission: &str) -> Result<()> {
+        if !self.permissions.can(permission) {
+            return forbidden("You do not have permission to do this.");
+        }
+        if !self.can(permission) {
+            return forbidden("This API key does not have this permission.");
+        }
+        Ok(())
+    }
+}
+
+/// The signed-in user and what the request may do, for an endpoint whose permission depends on
+/// its input (settings: one permission per settings page). Otherwise use `authorize`.
+pub async fn grants(ctx: &AppContext, auth: &auth::JWT) -> Result<(users::Model, Grants)> {
+    let user = current_user(ctx, auth).await?;
+    let permissions = user.permissions(&ctx.db).await?;
+    ensure_2fa(ctx, auth, &user, &permissions).await?;
+    let api_key = match api_key_pid(&auth.claims) {
+        Some(pid) => Some(
+            api_keys::Model::find_by_pid(&ctx.db, &pid)
+                .await?
+                .permissions(),
+        ),
+        None => None,
+    };
+    Ok((
+        user,
+        Grants {
+            permissions,
+            api_key,
+        },
+    ))
+}
+
 /// The signed-in user, provided they hold `permission`; 403 otherwise.
 pub async fn authorize(
     ctx: &AppContext,
     auth: &auth::JWT,
     permission: &str,
 ) -> Result<users::Model> {
-    let user = current_user(ctx, auth).await?;
-    let permissions = user.permissions(&ctx.db).await?;
-    ensure_2fa(ctx, auth, &user, &permissions).await?;
-    if !permissions.can(permission) {
-        return forbidden("You do not have permission to do this.");
-    }
-    // A key only carries the permissions it was given (and still needs the user to hold them).
-    if let Some(pid) = api_key_pid(&auth.claims) {
-        let key = api_keys::Model::find_by_pid(&ctx.db, &pid).await?;
-        if !key.permissions().iter().any(|k| k == permission) {
-            return forbidden("This API key does not have this permission.");
-        }
-    }
+    let (user, grants) = grants(ctx, auth).await?;
+    grants.require(permission)?;
     Ok(user)
 }
 

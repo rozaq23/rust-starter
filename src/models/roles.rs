@@ -14,72 +14,71 @@ pub const DEFAULT_ROLE: &str = "employee";
 /// Permission key meaning "everything" (only on `super_admin`).
 pub const WILDCARD: &str = "*";
 
-/// The permission catalog: `(key, place, description)`. Keys are `domain.resource.action`;
-/// `place` is the sidebar entry the permission guards (a key in `views::me::MENU`) or a shared
-/// place there (`core.settings`: every settings page). The catalog page and the role editor file
-/// each permission under module → menu group → menu by it, so add a row here, with its place,
-/// when a new endpoint needs its own permission.
-pub const PERMISSIONS: &[(&str, &str, &str)] = &[
-    ("iam.user.read", "core.users", "Melihat daftar pengguna"),
-    ("iam.user.create", "core.users", "Menambah pengguna"),
+/// The permission catalog: `(key, description)`. Keys are `module.group.menu.action`: the part
+/// before the action is the key of the sidebar entry the permission belongs to (`MENU` in
+/// `views/me.rs`), which is where the permission page and the role editor file it. Add a row
+/// here when a new endpoint needs its own permission.
+pub const PERMISSIONS: &[(&str, &str)] = &[
+    ("core.iam.users.read", "Melihat daftar pengguna"),
+    ("core.iam.users.create", "Menambah pengguna"),
     (
-        "iam.user.update",
-        "core.users",
+        "core.iam.users.update",
         "Mengubah, mengaktifkan/menonaktifkan pengguna, dan mengatur ulang kata sandi",
     ),
-    ("iam.user.delete", "core.users", "Menghapus pengguna"),
+    ("core.iam.users.delete", "Menghapus pengguna"),
+    ("core.iam.users.impersonate", "Masuk sebagai pengguna lain"),
+    ("core.iam.roles.read", "Melihat daftar peran"),
+    ("core.iam.roles.create", "Membuat peran"),
+    ("core.iam.roles.update", "Mengubah peran"),
+    ("core.iam.roles.delete", "Menghapus peran"),
+    ("core.iam.roles.assign", "Memberikan peran ke pengguna"),
+    ("core.iam.permissions.read", "Melihat daftar permission"),
+    ("core.content.media.read", "Melihat pustaka media"),
     (
-        "iam.user.impersonate",
-        "core.users",
-        "Masuk sebagai pengguna lain",
-    ),
-    ("iam.role.read", "core.roles", "Melihat daftar peran"),
-    ("iam.role.create", "core.roles", "Membuat peran"),
-    ("iam.role.update", "core.roles", "Mengubah peran"),
-    ("iam.role.delete", "core.roles", "Menghapus peran"),
-    (
-        "iam.role.assign",
-        "core.roles",
-        "Memberikan peran ke pengguna",
-    ),
-    (
-        "iam.permission.read",
-        "core.permissions",
-        "Melihat daftar permission",
-    ),
-    ("core.media.read", "core.media", "Melihat pustaka media"),
-    (
-        "core.media.create",
-        "core.media",
+        "core.content.media.create",
         "Mengunggah dan menata media (folder, ganti nama, pindah, salin)",
     ),
-    ("core.media.delete", "core.media", "Menghapus media"),
+    ("core.content.media.delete", "Menghapus media"),
+    ("core.content.announcements.read", "Melihat pengumuman"),
     (
-        "core.announcement.read",
-        "core.announcements",
-        "Melihat pengumuman",
-    ),
-    (
-        "core.announcement.manage",
-        "core.announcements",
+        "core.content.announcements.manage",
         "Membuat, mengubah, dan menghapus pengumuman",
     ),
+    ("core.settings.general.read", "Melihat pengaturan Umum"),
+    ("core.settings.general.update", "Mengubah pengaturan Umum"),
+    ("core.settings.security.read", "Melihat pengaturan Keamanan"),
     (
-        "core.setting.read",
-        "core.settings",
-        "Melihat pengaturan aplikasi",
+        "core.settings.security.update",
+        "Mengubah pengaturan Keamanan",
+    ),
+    ("core.settings.display.read", "Melihat pengaturan Tampilan"),
+    (
+        "core.settings.display.update",
+        "Mengubah pengaturan Tampilan",
+    ),
+    ("core.settings.email.read", "Melihat pengaturan Email"),
+    ("core.settings.email.update", "Mengubah pengaturan Email"),
+    (
+        "core.settings.storage.read",
+        "Melihat pengaturan Penyimpanan",
     ),
     (
-        "core.setting.update",
-        "core.settings",
-        "Mengubah pengaturan aplikasi",
+        "core.settings.storage.update",
+        "Mengubah pengaturan Penyimpanan",
     ),
     (
-        "core.apikey.manage",
-        "core.api_keys",
+        "core.settings.notifications.read",
+        "Melihat pengaturan Notifikasi",
+    ),
+    (
+        "core.settings.notifications.update",
+        "Mengubah pengaturan Notifikasi",
+    ),
+    (
+        "core.settings.api_keys.manage",
         "Membuat dan menghapus API key milik sendiri",
     ),
-    ("core.audit.read", "core.audit_log", "Melihat audit log"),
+    ("core.settings.audit_log.read", "Melihat audit log"),
 ];
 
 fn key_re() -> &'static Regex {
@@ -99,7 +98,7 @@ fn validate_key(key: &str) -> Result<(), ValidationError> {
 
 #[allow(clippy::ptr_arg)] // `validator` passes the field as `&Vec<String>`.
 fn validate_permission_keys(keys: &Vec<String>) -> Result<(), ValidationError> {
-    let known = |k: &str| k == WILDCARD || PERMISSIONS.iter().any(|(p, _, _)| *p == k);
+    let known = |k: &str| k == WILDCARD || PERMISSIONS.iter().any(|(p, _)| *p == k);
     match keys.iter().find(|k| !known(k)) {
         None => Ok(()),
         Some(bad) => Err(ValidationError::new("permission_keys")

@@ -61,6 +61,51 @@ async fn only_permitted_users_see_and_change_settings() {
 
 #[tokio::test]
 #[serial]
+async fn each_settings_page_has_its_own_permission() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let (k, v) = auth_header(&admin.token);
+        let res = request
+            .post("/api/roles")
+            .add_header(k, v)
+            .json(&json!({
+                "key": "mailer",
+                "name": "Mailer",
+                "permissionKeys": ["core.settings.email.read", "core.settings.email.update"]
+            }))
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+        let mailer =
+            prepare_data::init_user_login(&request, &ctx, "mailer@example.com", "mailer").await;
+
+        let (k, v) = auth_header(&mailer.token);
+        let page: SettingsPage =
+            serde_json::from_str(&request.get("/api/settings").add_header(k, v).await.text())
+                .unwrap();
+        let groups: Vec<_> = page.groups.iter().map(|g| g.key.as_str()).collect();
+        assert_eq!(groups, ["email"]);
+
+        let (k, v) = auth_header(&mailer.token);
+        let res = request
+            .put("/api/settings")
+            .add_header(k, v)
+            .json(&json!({ "values": { "email.from_name": "Kantor" } }))
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+
+        let (k, v) = auth_header(&mailer.token);
+        let res = request
+            .put("/api/settings")
+            .add_header(k, v)
+            .json(&json!({ "values": { "general.app_name": "Lain" } }))
+            .await;
+        assert_eq!(res.status_code(), 403);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn updates_are_validated_saved_and_visible_at_once() {
     request::<App, _, _>(|request, ctx| async move {
         let admin = prepare_data::init_admin(&request, &ctx).await;

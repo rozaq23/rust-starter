@@ -492,7 +492,7 @@ async fn impersonate(
     client: access::Client,
     Json(params): Json<ImpersonateParams>,
 ) -> Result<Response> {
-    let admin = access::authorize(&ctx, &auth, "iam.user.impersonate").await?;
+    let admin = access::authorize(&ctx, &auth, "core.iam.users.impersonate").await?;
     if access::is_impersonating(&auth.claims) {
         return bad_request("Stop the current impersonation first.");
     }

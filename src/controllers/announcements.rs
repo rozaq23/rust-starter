@@ -32,7 +32,7 @@ async fn active(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respon
 
 #[debug_handler]
 async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.announcement.read").await?;
+    access::authorize(&ctx, &auth, "core.content.announcements.read").await?;
     render(&announcements::Model::list_all(&ctx.db).await?)
 }
 
@@ -43,7 +43,7 @@ async fn create(
     client: access::Client,
     Json(params): Json<Params>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "core.announcement.manage").await?;
+    let actor = access::authorize(&ctx, &auth, "core.content.announcements.manage").await?;
     let item = announcements::Model::create(&ctx.db, &params, &actor.email).await?;
     client
         .audit(
@@ -65,7 +65,7 @@ async fn update(
     Path(id): Path<Uuid>,
     Json(params): Json<Params>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "core.announcement.manage").await?;
+    let actor = access::authorize(&ctx, &auth, "core.content.announcements.manage").await?;
     let item = announcements::Model::find_by_pid(&ctx.db, &id).await?;
     let item = item.update_with(&ctx.db, &params).await?;
     client
@@ -87,7 +87,7 @@ async fn remove(
     client: access::Client,
     Path(id): Path<Uuid>,
 ) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "core.announcement.manage").await?;
+    let actor = access::authorize(&ctx, &auth, "core.content.announcements.manage").await?;
     let item = announcements::Model::find_by_pid(&ctx.db, &id).await?;
     let title = item.title.clone();
     item.delete(&ctx.db).await?;

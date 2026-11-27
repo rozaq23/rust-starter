@@ -64,7 +64,7 @@ impl Model {
         }
         let held = owner.permissions(db).await?;
         for key in &params.permission_keys {
-            let known = roles::PERMISSIONS.iter().any(|(k, _, _)| k == key);
+            let known = roles::PERMISSIONS.iter().any(|(k, _)| k == key);
             if !known || !held.can(key) {
                 return Err(Error::BadRequest(format!(
                     "Izin `{key}` tidak dikenal atau tidak Anda miliki."

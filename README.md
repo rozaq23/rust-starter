@@ -128,13 +128,13 @@ Migrasi database berjalan otomatis saat app start (`DB_AUTO_MIGRATE`, default `t
 - **Login** → access token JWT (15 menit, di memori) + refresh token di cookie httpOnly `/api/auth` (30 hari, sekali pakai, dirotasi). Reload halaman memulihkan sesi lewat `POST /api/auth/refresh-token`.
 - **Sesi** tercatat di tabel `sessions`; mencabut sesi, ganti password, atau menonaktifkan user langsung mematikan access token-nya.
 - **2FA** (TOTP + 10 recovery code) diatur user sendiri di Akun → Keamanan.
-- **RBAC**: permission `domain.resource.action` didaftarkan di `PERMISSIONS` (`src/models/roles.rs`), dicek di controller lewat `access::authorize`. Role `super_admin` (`*`) dan `employee` dibuat oleh migrasi.
+- **RBAC**: permission `module.group.menu.action` (mis. `core.iam.users.read`; bagian sebelum aksi = key menu di sidebar) didaftarkan di `PERMISSIONS` (`src/models/roles.rs`), dicek di controller lewat `access::authorize`. Role `super_admin` (`*`) dan `employee` dibuat oleh migrasi.
 - **Menu sidebar** didefinisikan di `MENU` (`src/views/me.rs`) dan difilter sesuai permission.
-- **Impersonation** (`iam.user.impersonate`): token 30 menit tanpa refresh; super admin tidak bisa di-impersonate.
+- **Impersonation** (`core.iam.users.impersonate`): token 30 menit tanpa refresh; super admin tidak bisa di-impersonate.
 
 ## Pengaturan Sistem
 
-Halaman **Pengaturan Sistem** (`/core/settings`, izin `core.setting.read`/`update`) menyimpan nilai di tabel `app_settings` (`group`, `key`, `value`). Daftar pengaturan — grup, tipe, default, validasi — ada di `CATALOG` (`src/models/app_settings.rs`); tabel hanya berisi nilai yang diubah admin. Dibaca lewat `app_settings::Model::current(&ctx)` (di-cache: memori saat dev, Redis di production).
+Halaman **Pengaturan Sistem** (`/core/settings`, izin per halaman `core.settings.<grup>.read`/`update`, mis. `core.settings.email.update`) menyimpan nilai di tabel `app_settings` (`group`, `key`, `value`). Daftar pengaturan — grup, tipe, default, validasi — ada di `CATALOG` (`src/models/app_settings.rs`); tabel hanya berisi nilai yang diubah admin. Dibaca lewat `app_settings::Model::current(&ctx)` (di-cache: memori saat dev, Redis di production).
 
 | Pengaturan | Dipakai untuk |
 |---|---|

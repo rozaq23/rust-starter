@@ -38,52 +38,53 @@ const CONTENT: Option<&str> = Some("Konten");
 /// always puts this group last in a section.
 const SETTINGS: Option<&str> = Some("Pengaturan");
 
-/// The sidebar: `(section key, label, entries)`. Add an entry here when you add a page;
-/// icons are keys of `ITEM_ICONS` in frontend/src/lib/menu-icons.ts. Beranda (`/dashboard`)
-/// is not an entry: the rail's logo links there.
+/// The sidebar: `(module key, label, entries)`. Add an entry here when you add a page; icons are
+/// keys of `ITEM_ICONS` in frontend/src/lib/menu-icons.ts. Entry keys are `module.group.menu`,
+/// the prefix of the permissions that belong to the page (`roles::PERMISSIONS`). Beranda
+/// (`/dashboard`) is not an entry: the rail's logo links there.
 const MENU: &[(&str, &str, &[MenuEntry])] = &[(
     "core",
     "Core System",
     &[
         entry(
-            "core.users",
+            "core.iam.users",
             "Users",
             "/core/users",
             "users",
             IAM,
-            Some("iam.user.read"),
+            Some("core.iam.users.read"),
         ),
         entry(
-            "core.roles",
+            "core.iam.roles",
             "Roles",
             "/core/roles",
             "shield",
             IAM,
-            Some("iam.role.read"),
+            Some("core.iam.roles.read"),
         ),
         entry(
-            "core.permissions",
+            "core.iam.permissions",
             "Permission",
             "/core/permissions",
             "key",
             IAM,
-            Some("iam.permission.read"),
+            Some("core.iam.permissions.read"),
         ),
         entry(
-            "core.media",
+            "core.content.media",
             "Media",
             "/core/media",
             "images",
             CONTENT,
-            Some("core.media.read"),
+            Some("core.content.media.read"),
         ),
         entry(
-            "core.announcements",
+            "core.content.announcements",
             "Pengumuman",
             "/core/announcements",
             "megaphone",
             CONTENT,
-            Some("core.announcement.read"),
+            Some("core.content.announcements.read"),
         ),
         entry(
             "core.settings.general",
@@ -91,7 +92,7 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "/core/settings/general",
             "sliders-horizontal",
             SETTINGS,
-            Some("core.setting.read"),
+            Some("core.settings.general.read"),
         ),
         entry(
             "core.settings.security",
@@ -99,7 +100,7 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "/core/settings/security",
             "shield-check",
             SETTINGS,
-            Some("core.setting.read"),
+            Some("core.settings.security.read"),
         ),
         entry(
             "core.settings.display",
@@ -107,7 +108,7 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "/core/settings/display",
             "swatch-book",
             SETTINGS,
-            Some("core.setting.read"),
+            Some("core.settings.display.read"),
         ),
         entry(
             "core.settings.email",
@@ -115,7 +116,7 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "/core/settings/email",
             "mail",
             SETTINGS,
-            Some("core.setting.read"),
+            Some("core.settings.email.read"),
         ),
         entry(
             "core.settings.storage",
@@ -123,7 +124,7 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "/core/settings/storage",
             "hard-drive",
             SETTINGS,
-            Some("core.setting.read"),
+            Some("core.settings.storage.read"),
         ),
         entry(
             "core.settings.notifications",
@@ -131,23 +132,23 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "/core/settings/notifications",
             "bell",
             SETTINGS,
-            Some("core.setting.read"),
+            Some("core.settings.notifications.read"),
         ),
         entry(
-            "core.api_keys",
+            "core.settings.api_keys",
             "API keys",
             "/core/api-keys",
             "key",
             SETTINGS,
-            Some("core.apikey.manage"),
+            Some("core.settings.api_keys.manage"),
         ),
         entry(
-            "core.audit_log",
+            "core.settings.audit_log",
             "Audit log",
             "/core/audit-log",
             "history",
             SETTINGS,
-            Some("core.audit.read"),
+            Some("core.settings.audit_log.read"),
         ),
     ],
 )];
@@ -246,25 +247,6 @@ impl Profile {
     }
 }
 
-/// Places in the permission catalog that stand for several sidebar entries: `(key, label, icon)`.
-/// An entry whose key starts with `key.` files its permissions here (see `roles::PERMISSIONS`).
-const SHARED_PLACES: &[(&str, &str, &str)] =
-    &[("core.settings", "Semua halaman pengaturan", "settings")];
-
-/// The catalog place of a sidebar entry: `(key, label, icon)`.
-fn place_of(entry: &MenuEntry) -> (&'static str, &'static str, &'static str) {
-    SHARED_PLACES
-        .iter()
-        .find(|(key, _, _)| {
-            entry
-                .key
-                .strip_prefix(key)
-                .is_some_and(|rest| rest.starts_with('.'))
-        })
-        .copied()
-        .unwrap_or((entry.key, entry.label, entry.icon))
-}
-
 /// `GET /api/permissions`: the catalog as module → menu group → menu → permission, in sidebar
 /// order. A module is a sidebar section; an entry with no group is a group of its own.
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -309,39 +291,35 @@ impl PermissionModule {
             .map(|(key, label, entries)| {
                 let mut groups: Vec<PermissionGroup> = Vec::new();
                 for entry in *entries {
-                    let (place, place_label, icon) = place_of(entry);
-                    let group_label = entry.group.unwrap_or(entry.label);
-                    let group = match groups.iter().position(|g| g.label == group_label) {
-                        Some(i) => &mut groups[i],
-                        None => {
-                            groups.push(PermissionGroup {
-                                label: group_label.to_string(),
-                                menus: Vec::new(),
-                            });
-                            groups.last_mut().expect("just pushed")
-                        }
-                    };
-                    if group.menus.iter().any(|m| m.key == place) {
-                        continue;
-                    }
                     let permissions: Vec<_> = roles::PERMISSIONS
                         .iter()
-                        .filter(|(_, at, _)| *at == place)
-                        .map(|(key, _, description)| PermissionItem {
-                            key: (*key).to_string(),
+                        .filter(|(k, _)| {
+                            k.rsplit_once('.')
+                                .is_some_and(|(menu, _)| menu == entry.key)
+                        })
+                        .map(|(k, description)| PermissionItem {
+                            key: (*k).to_string(),
                             description: (*description).to_string(),
                         })
                         .collect();
-                    if !permissions.is_empty() {
-                        group.menus.push(PermissionMenu {
-                            key: place.to_string(),
-                            label: place_label.to_string(),
-                            icon: icon.to_string(),
-                            permissions,
-                        });
+                    if permissions.is_empty() {
+                        continue;
+                    }
+                    let group_label = entry.group.unwrap_or(entry.label);
+                    let menu = PermissionMenu {
+                        key: entry.key.to_string(),
+                        label: entry.label.to_string(),
+                        icon: entry.icon.to_string(),
+                        permissions,
+                    };
+                    match groups.iter_mut().find(|g| g.label == group_label) {
+                        Some(group) => group.menus.push(menu),
+                        None => groups.push(PermissionGroup {
+                            label: group_label.to_string(),
+                            menus: vec![menu],
+                        }),
                     }
                 }
-                groups.retain(|g| !g.menus.is_empty());
                 Self {
                     key: (*key).to_string(),
                     label: (*label).to_string(),

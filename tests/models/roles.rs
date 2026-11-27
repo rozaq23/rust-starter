@@ -22,14 +22,14 @@ async fn demo_seed_grants_the_expected_permissions() {
 
     let admin = perms("administrator@example.com").await;
     assert!(!admin.super_admin);
-    assert!(admin.can("iam.role.delete"));
+    assert!(admin.can("core.iam.roles.delete"));
 
     let manager = perms("manager@example.com").await;
-    assert!(manager.can("iam.user.create") && manager.can("iam.role.assign"));
-    assert!(!manager.can("iam.user.delete") && !manager.can("iam.role.create"));
+    assert!(manager.can("core.iam.users.create") && manager.can("core.iam.roles.assign"));
+    assert!(!manager.can("core.iam.users.delete") && !manager.can("core.iam.roles.create"));
 
     let viewer = perms("viewer@example.com").await;
-    assert!(viewer.can("iam.user.read") && !viewer.can("iam.user.update"));
+    assert!(viewer.can("core.iam.users.read") && !viewer.can("core.iam.users.update"));
 
     assert!(perms("employee@example.com").await.keys().is_empty());
 
@@ -50,7 +50,7 @@ async fn demo_roles_only_use_known_permissions() {
     for role in roles::Model::list_all(&boot.app_context.db).await.unwrap() {
         for key in role.permission_keys() {
             assert!(
-                key == roles::WILDCARD || roles::PERMISSIONS.iter().any(|(k, _, _)| *k == key),
+                key == roles::WILDCARD || roles::PERMISSIONS.iter().any(|(k, _)| *k == key),
                 "role `{}` has unknown permission `{key}`",
                 role.key
             );
