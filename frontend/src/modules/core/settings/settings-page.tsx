@@ -4,6 +4,7 @@ import { Bell, HardDrive, Info, RotateCcw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { useThemeConfig } from "@/components/themes/active-theme";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,18 @@ export function SettingsPage({ section }: { section: string }) {
 
   const [draft, setDraft] = useState<Record<string, Value>>({});
   useEffect(() => setDraft(saved), [saved]);
+
+  // A picked theme previews across the whole app at once; leaving without saving puts the saved one back.
+  const { setActiveTheme } = useThemeConfig();
+  const draftTheme = draft["display.theme"];
+  const savedTheme = saved["display.theme"];
+  useEffect(() => {
+    if (typeof draftTheme !== "string") return;
+    setActiveTheme(draftTheme);
+    return () => {
+      if (typeof savedTheme === "string") setActiveTheme(savedTheme);
+    };
+  }, [draftTheme, savedTheme, setActiveTheme]);
 
   const changed = Object.keys(draft).filter((id) => draft[id] !== saved[id]);
   const set = (id: string, value: Value) => setDraft((d) => ({ ...d, [id]: value }));
@@ -188,9 +201,13 @@ export function SettingsPage({ section }: { section: string }) {
                   disabled={!canUpdate || save.isPending}
                   onChange={(v) => set(field.id, v)}
                   note={
-                    field.kind === "theme" && draft["display.primary_color"]
-                      ? `Warna utama kustom ${String(draft["display.primary_color"])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
-                      : undefined
+                    field.kind !== "theme"
+                      ? undefined
+                      : draft["display.primary_color"]
+                        ? `Warna utama kustom ${String(draft["display.primary_color"])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
+                        : draftTheme !== savedTheme
+                          ? "Ini baru pratinjau di layar Anda. Klik Simpan untuk menerapkannya ke semua pengguna."
+                          : undefined
                   }
                 />
               ))}
