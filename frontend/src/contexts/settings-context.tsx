@@ -9,6 +9,8 @@ interface Settings {
     app_name: string;
     timezone: string;
     date_format: string;
+    /** Colour theme preset chosen in Pengaturan > Tampilan. */
+    theme: string;
     /** Media image chosen in Pengaturan > Umum; `null` = the built-in logo. */
     logo_url: string | null;
     favicon_url: string | null;
@@ -21,6 +23,7 @@ const DEFAULTS: Settings = {
     app_name: 'Starter Admin',
     timezone: 'Asia/Jakarta',
     date_format: 'dd/MM/yyyy',
+    theme: 'tinta',
     logo_url: null,
     favicon_url: null,
     primary_color: null,
@@ -78,6 +81,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
                       app_name: query.data.appName,
                       timezone: query.data.timezone,
                       date_format: query.data.dateFormat,
+                      theme: query.data.theme,
                       logo_url: query.data.logoUrl,
                       favicon_url: query.data.faviconUrl,
                       primary_color: query.data.primaryColor,

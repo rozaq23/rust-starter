@@ -21,7 +21,7 @@ pub struct SettingField {
     pub id: String,
     pub label: String,
     pub description: String,
-    /// `text` | `secret` | `number` | `bool` | `select` | `color` | `media`
+    /// `text` | `secret` | `number` | `bool` | `select` | `color` | `media` | `theme`
     pub kind: String,
     pub options: Vec<SettingOption>,
     #[ts(type = "number | null")]
@@ -67,8 +67,12 @@ impl SettingsPage {
                 Kind::Bool => ("bool", vec![], None, None, None),
                 Kind::Color => ("color", vec![], None, None, None),
                 Kind::Media => ("media", vec![], None, None, None),
-                Kind::Select(opts) => (
-                    "select",
+                Kind::Select(opts) | Kind::Theme(opts) => (
+                    if matches!(d.kind, Kind::Theme(_)) {
+                        "theme"
+                    } else {
+                        "select"
+                    },
                     opts.iter()
                         .map(|(value, label)| SettingOption {
                             value: (*value).to_string(),
@@ -124,6 +128,8 @@ pub struct PublicSettings {
     pub app_name: String,
     pub timezone: String,
     pub date_format: String,
+    /// Colour theme preset key (`data-theme`).
+    pub theme: String,
     pub logo_url: Option<String>,
     pub favicon_url: Option<String>,
     /// `#rrggbb`; `null` keeps the theme colour.
@@ -136,6 +142,7 @@ impl From<&Values> for PublicSettings {
             app_name: values.app_name(),
             timezone: values.timezone(),
             date_format: values.date_format(),
+            theme: values.theme(),
             logo_url: values.media_url("general.logo"),
             favicon_url: values.media_url("general.favicon"),
             primary_color: values.primary_color(),

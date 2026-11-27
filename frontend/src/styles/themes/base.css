@@ -1,50 +1,47 @@
 /*
- * Tema "Tinta": kertas HVS, tinta stempel ungu, cap hijau dan merah.
+ * Structure shared by every theme preset (palettes.css holds only colours).
  *
- * - Satu bidang berani saja: rail navigasi berwarna tinta ungu pekat (--rail).
- *   Sisanya tenang: halaman kertas, lembar putih bergaris tipis, tanpa bayangan.
- * - Ungu stempel (--primary) hanya untuk aksi dan sorotan, bukan dekorasi.
- * - --success / --warning / --destructive dipakai untuk "cap" status (Badge variant).
- * - Semua pasangan teks/latar diperiksa minimal WCAG AA.
+ * - Sheets are white-ish with hairline borders and no resting shadow; only floating
+ *   layers (menus, dialogs) rise.
+ * - The navigation rail is the brand colour sunk into ink, so it follows the preset
+ *   and the optional brand colour from Pengaturan > Tampilan.
+ * - Derived tokens (sidebar, ring, *-foreground) point at the palette, so a preset
+ *   only has to name its core colours.
  */
-[data-theme='tinta'] {
-  --background: #f6f7fa;
-  --foreground: #1e2340;
-  --card: #ffffff;
-  --card-foreground: #1e2340;
-  --popover: #ffffff;
-  --popover-foreground: #1e2340;
-  --primary: #5b3fa0;
-  --primary-foreground: #ffffff;
-  --secondary: #eceef4;
-  --secondary-foreground: #2a3050;
-  --muted: #eef0f5;
-  --muted-foreground: #585e78;
-  --accent: #efeaf8;
-  --accent-foreground: #3b2a72;
+[data-theme] {
+  /* Derived from the seeds (background, foreground, card, primary); a hand-tuned
+     preset overrides any of them. */
+  --secondary: color-mix(in oklch, var(--foreground) 7%, var(--card));
+  --muted: color-mix(in oklch, var(--foreground) 5%, var(--background));
+  --muted-foreground: color-mix(in oklch, var(--foreground) 72%, var(--card));
+  --accent: color-mix(in oklch, var(--primary) 10%, var(--card));
+  --accent-foreground: color-mix(in oklch, var(--primary) 70%, var(--foreground));
+  --border: color-mix(in oklch, var(--foreground) 13%, var(--card));
+  --input: color-mix(in oklch, var(--foreground) 21%, var(--card));
   --destructive: #b83a2e;
-  --destructive-foreground: #ffffff;
   --success: #2e7d52;
   --warning: #9a5d08;
-  --border: #dcdfe8;
-  --input: #c9cddb;
-  --ring: #5b3fa0;
-  --chart-1: #5b3fa0;
+  --chart-1: var(--primary);
   --chart-2: #2e7d52;
   --chart-3: #2f5ea8;
   --chart-4: #c07a12;
   --chart-5: #b83a2e;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #1e2340;
-  --sidebar-primary: #5b3fa0;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1eef9;
-  --sidebar-accent-foreground: #3b2a72;
-  --sidebar-border: #dcdfe8;
-  --sidebar-ring: #5b3fa0;
-  /* The rail is the brand colour sunk into ink, so a custom brand colour carries over. */
-  --rail: color-mix(in oklch, var(--primary) 62%, #0d0a24);
-  --rail-foreground: color-mix(in oklch, var(--primary) 18%, #ffffff);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --destructive-foreground: #ffffff;
+  --ring: var(--primary);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--primary);
+  --rail: color-mix(in oklch, var(--primary) 62%, #0b0c16);
+  --rail-foreground: color-mix(in oklch, var(--primary) 16%, #ffffff);
   --rail-active: #ffffff;
   --rail-active-foreground: var(--rail);
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
@@ -52,58 +49,39 @@
   --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --radius: 0.5rem;
-  /* Lembar halaman tidak berbayang; hanya lapisan mengambang (menu, dialog) yang naik. */
   --shadow-2xs: none;
-  --shadow-xs: 0 1px 1px 0 rgb(30 35 64 / 0.05);
-  --shadow-sm: 0 1px 2px 0 rgb(30 35 64 / 0.06);
-  --shadow: 0 2px 6px -2px rgb(30 35 64 / 0.12);
-  --shadow-md: 0 6px 16px -6px rgb(30 35 64 / 0.16);
-  --shadow-lg: 0 12px 28px -10px rgb(30 35 64 / 0.2);
-  --shadow-xl: 0 18px 40px -14px rgb(30 35 64 / 0.24);
-  --shadow-2xl: 0 28px 60px -18px rgb(30 35 64 / 0.3);
+  --shadow-xs: 0 1px 1px 0 rgb(20 24 40 / 0.05);
+  --shadow-sm: 0 1px 2px 0 rgb(20 24 40 / 0.06);
+  --shadow: 0 2px 6px -2px rgb(20 24 40 / 0.12);
+  --shadow-md: 0 6px 16px -6px rgb(20 24 40 / 0.16);
+  --shadow-lg: 0 12px 28px -10px rgb(20 24 40 / 0.2);
+  --shadow-xl: 0 18px 40px -14px rgb(20 24 40 / 0.24);
+  --shadow-2xl: 0 28px 60px -18px rgb(20 24 40 / 0.3);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 }
 
-[data-theme='tinta'].dark {
-  --background: #14172a;
-  --foreground: #e4e6f2;
-  --card: #1b1f36;
-  --card-foreground: #e4e6f2;
-  --popover: #20253f;
-  --popover-foreground: #e4e6f2;
-  --primary: #a08bea;
-  --primary-foreground: #1a1238;
-  --secondary: #262b47;
-  --secondary-foreground: #d9dcec;
-  --muted: #232842;
-  --muted-foreground: #a0a5c0;
-  --accent: #2c2650;
-  --accent-foreground: #dcd3fa;
-  --destructive: #e5655a;
-  --destructive-foreground: #1a0d0b;
+[data-theme].dark {
+  --foreground: #e7e8ee;
+  --secondary: color-mix(in oklch, var(--foreground) 9%, var(--card));
+  --muted: color-mix(in oklch, var(--foreground) 6%, var(--background));
+  --muted-foreground: color-mix(in oklch, var(--foreground) 64%, var(--card));
+  --accent: color-mix(in oklch, var(--primary) 16%, var(--card));
+  --accent-foreground: color-mix(in oklch, var(--primary) 35%, #ffffff);
+  --border: color-mix(in oklch, var(--foreground) 14%, var(--card));
+  --input: color-mix(in oklch, var(--foreground) 22%, var(--card));
+  --destructive: #ee7267;
   --success: #5cbf86;
   --warning: #e3a548;
-  --border: #2e3452;
-  --input: #3a4064;
-  --ring: #a08bea;
-  --chart-1: #a08bea;
   --chart-2: #5cbf86;
   --chart-3: #6f9be0;
   --chart-4: #e3a548;
   --chart-5: #e5655a;
-  --sidebar: #171a2f;
-  --sidebar-foreground: #e4e6f2;
-  --sidebar-primary: #a08bea;
-  --sidebar-primary-foreground: #1a1238;
-  --sidebar-accent: #262b47;
-  --sidebar-accent-foreground: #e4e6f2;
-  --sidebar-border: #2e3452;
-  --sidebar-ring: #a08bea;
-  --rail: color-mix(in oklch, var(--primary) 18%, #0c0e1f);
+  --rail: color-mix(in oklch, var(--primary) 18%, #0b0c16);
   --rail-foreground: color-mix(in oklch, var(--primary) 45%, #ffffff);
   --rail-active: var(--primary);
   --rail-active-foreground: var(--primary-foreground);
+  --destructive-foreground: #1a0d0b;
   --shadow-xs: 0 1px 1px 0 rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
   --shadow: 0 2px 6px -2px rgb(0 0 0 / 0.45);
@@ -113,7 +91,7 @@
   --shadow-2xl: 0 28px 60px -18px rgb(0 0 0 / 0.65);
 }
 
-[data-theme='tinta'] {
+[data-theme] {
   @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);

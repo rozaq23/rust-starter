@@ -43,6 +43,8 @@ pub enum Kind {
     Media,
     /// `(value, label)` pairs.
     Select(&'static [(&'static str, &'static str)]),
+    /// A colour theme preset: chosen like `Select`, shown as a gallery of previews.
+    Theme(&'static [(&'static str, &'static str)]),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -104,7 +106,7 @@ impl Definition {
             Kind::Media => value
                 .as_str()
                 .is_some_and(|s| s.is_empty() || Uuid::parse_str(s).is_ok()),
-            Kind::Select(options) => value
+            Kind::Select(options) | Kind::Theme(options) => value
                 .as_str()
                 .is_some_and(|s| options.iter().any(|(v, _)| *v == s)),
         };
@@ -125,7 +127,7 @@ impl Definition {
             Kind::Bool => format!("{}: harus ya/tidak.", self.label),
             Kind::Color => format!("{}: warna harus berformat #rrggbb.", self.label),
             Kind::Media => format!("{}: pilih gambar dari Media.", self.label),
-            Kind::Select(_) => format!("{}: pilihan tidak dikenal.", self.label),
+            Kind::Select(_) | Kind::Theme(_) => format!("{}: pilihan tidak dikenal.", self.label),
         })
     }
 }
@@ -142,6 +144,43 @@ pub const GROUPS: &[(&str, &str)] = &[
 
 /// SMTP transport security: `(value, label)`.
 /// Where new uploads go: `(value, label)`.
+/// Colour theme presets: `(key, name)`. Keys match frontend/src/styles/themes/palettes.css.
+pub const THEMES: &[(&str, &str)] = &[
+    ("tinta", "Tinta"),
+    ("samudra", "Samudra"),
+    ("hutan", "Hutan"),
+    ("marun", "Marun"),
+    ("grafit", "Grafit"),
+    ("kunyit", "Kunyit"),
+    ("nila", "Nila"),
+    ("toska", "Toska"),
+    ("lentera", "Lentera"),
+    ("anggrek", "Anggrek"),
+    ("saga", "Saga"),
+    ("bara", "Bara"),
+    ("langit", "Langit"),
+    ("pasir", "Pasir"),
+    ("daun-malam", "Daun Malam"),
+    ("kode", "Kode"),
+    ("kobalt", "Kobalt"),
+    ("senyap", "Senyap"),
+    ("korporat", "Korporat"),
+    ("emas", "Emas"),
+    ("kecubung", "Kecubung"),
+    ("klinik", "Klinik"),
+    ("violet", "Violet"),
+    ("arang", "Arang"),
+    ("pucuk", "Pucuk"),
+    ("pinus", "Pinus"),
+    ("neon", "Neon"),
+    ("lavender", "Lavender"),
+    ("sinyal", "Sinyal"),
+    ("bata", "Bata"),
+    ("limau", "Limau"),
+    ("jambu", "Jambu"),
+    ("batu", "Batu"),
+];
+
 /// WhatsApp gateway: `(value, label)`.
 pub const WHATSAPP_PROVIDERS: &[(&str, &str)] = &[
     ("off", "Tidak dipakai"),
@@ -266,9 +305,17 @@ pub const CATALOG: &[Definition] = &[
     },
     Definition {
         group: "display",
+        key: "theme",
+        label: "Tema",
+        description: "Palet warna seluruh aplikasi untuk semua pengguna. Mode terang atau gelap tetap pilihan masing-masing pengguna.",
+        kind: Kind::Theme(THEMES),
+        default: DefaultValue::Text("tinta"),
+    },
+    Definition {
+        group: "display",
         key: "primary_color",
         label: "Warna utama",
-        description: "Warna tombol, tautan, dan sorotan. Kosongkan untuk warna tema bawaan.",
+        description: "Menimpa warna utama tema (tombol, tautan, sorotan). Kosongkan untuk memakai warna tema.",
         kind: Kind::Color,
         default: DefaultValue::Text(""),
     },
@@ -501,6 +548,12 @@ impl Values {
         Some(self.text(id))
             .filter(|pid| !pid.is_empty())
             .map(|pid| format!("/api/media/{pid}/file"))
+    }
+
+    /// The colour theme preset key.
+    #[must_use]
+    pub fn theme(&self) -> String {
+        self.text("display.theme")
     }
 
     /// `#rrggbb`, or `None` for the theme default.

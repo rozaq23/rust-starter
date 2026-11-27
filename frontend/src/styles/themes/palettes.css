@@ -1,0 +1,726 @@
+/*
+ * Theme presets: colours only (structure lives in base.css).
+ * The six hand-tuned presets name every colour; the presets after them (from
+ * designmd.ai, MIT) give only seeds and base.css derives the rest. Each imported
+ * primary was nudged darker (light) or lighter (dark) until it reached WCAG AA.
+ * The admin picks one in Pengaturan > Tampilan; every user then chooses light or
+ * dark for themselves.
+ * Keys must match THEMES in src/models/app_settings.rs.
+ * Text/background pairs are checked for WCAG AA.
+ */
+
+/* Tinta: kertas HVS dan tinta stempel ungu. */
+[data-theme='tinta'] {
+  --background: #f6f7fa;
+  --foreground: #1e2340;
+  --card: #ffffff;
+  --primary: #5b3fa0;
+  --primary-foreground: #ffffff;
+  --secondary: #eceef4;
+  --muted: #eef0f5;
+  --muted-foreground: #585e78;
+  --accent: #efeaf8;
+  --accent-foreground: #3b2a72;
+  --destructive: #b83a2e;
+  --success: #2e7d52;
+  --warning: #9a5d08;
+  --border: #dcdfe8;
+  --input: #c9cddb;
+  --chart-1: #5b3fa0;
+  --chart-2: #2e7d52;
+  --chart-3: #2f5ea8;
+  --chart-4: #c07a12;
+  --chart-5: #b83a2e;
+}
+[data-theme='tinta'].dark {
+  --background: #14172a;
+  --foreground: #e4e6f2;
+  --card: #1b1f36;
+  --popover: #20253f;
+  --primary: #a08bea;
+  --primary-foreground: #1a1238;
+  --secondary: #262b47;
+  --muted: #232842;
+  --muted-foreground: #a0a5c0;
+  --accent: #2c2650;
+  --accent-foreground: #dcd3fa;
+  --destructive: #e5655a;
+  --success: #5cbf86;
+  --warning: #e3a548;
+  --border: #2e3452;
+  --input: #3a4064;
+  --chart-1: #a08bea;
+  --chart-2: #5cbf86;
+  --chart-3: #6f9be0;
+  --chart-4: #e3a548;
+  --chart-5: #e5655a;
+}
+
+/* Samudra: biru laut dalam di atas kertas sejuk. */
+[data-theme='samudra'] {
+  --background: #f3f6fa;
+  --foreground: #14233a;
+  --card: #ffffff;
+  --primary: #1d4f91;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eef6;
+  --muted: #eaf0f6;
+  --muted-foreground: #4f5f75;
+  --accent: #e3edf9;
+  --accent-foreground: #173c6e;
+  --destructive: #b4362c;
+  --success: #23775a;
+  --warning: #94600a;
+  --border: #d6dfea;
+  --input: #c3cfdd;
+  --chart-1: #1d4f91;
+  --chart-2: #23775a;
+  --chart-3: #0f8a9b;
+  --chart-4: #c07a12;
+  --chart-5: #b4362c;
+}
+[data-theme='samudra'].dark {
+  --background: #0f1726;
+  --foreground: #e3e9f2;
+  --card: #152036;
+  --popover: #1a273f;
+  --primary: #6ea3f0;
+  --primary-foreground: #0b1830;
+  --secondary: #1d2a42;
+  --muted: #1a263b;
+  --muted-foreground: #9aabc2;
+  --accent: #1d3354;
+  --accent-foreground: #d3e3fb;
+  --destructive: #ec6a5e;
+  --success: #4fc497;
+  --warning: #e2a84e;
+  --border: #26354f;
+  --input: #33466a;
+  --chart-1: #6ea3f0;
+  --chart-2: #4fc497;
+  --chart-3: #4cc3d1;
+  --chart-4: #e2a84e;
+  --chart-5: #ec6a5e;
+}
+
+/* Hutan: hijau daun di atas kertas sage. */
+[data-theme='hutan'] {
+  --background: #f4f6f2;
+  --foreground: #1c2a21;
+  --card: #ffffff;
+  --primary: #2f6b47;
+  --primary-foreground: #ffffff;
+  --secondary: #e9eee6;
+  --muted: #ecf0e9;
+  --muted-foreground: #55635a;
+  --accent: #e5efe3;
+  --accent-foreground: #224d33;
+  --destructive: #b23a2e;
+  --success: #2e7d52;
+  --warning: #946008;
+  --border: #d8dfd4;
+  --input: #c5cec0;
+  --chart-1: #2f6b47;
+  --chart-2: #8a6d1f;
+  --chart-3: #2f5ea8;
+  --chart-4: #b5562d;
+  --chart-5: #6b4fa0;
+}
+[data-theme='hutan'].dark {
+  --background: #111a14;
+  --foreground: #e2eae3;
+  --card: #17231b;
+  --popover: #1c2a20;
+  --primary: #7cc49a;
+  --primary-foreground: #0d1f14;
+  --secondary: #1f2e24;
+  --muted: #1c2a21;
+  --muted-foreground: #9db0a3;
+  --accent: #213a2a;
+  --accent-foreground: #d2ecd9;
+  --destructive: #e5675c;
+  --success: #6fcf97;
+  --warning: #e0a64c;
+  --border: #2a3a2f;
+  --input: #36493b;
+  --chart-1: #7cc49a;
+  --chart-2: #d6b85c;
+  --chart-3: #6f9be0;
+  --chart-4: #e08a5f;
+  --chart-5: #a08bea;
+}
+
+/* Marun: merah anggur yang tegas dan resmi. */
+[data-theme='marun'] {
+  --background: #f8f6f6;
+  --foreground: #2a1d20;
+  --card: #ffffff;
+  --primary: #8a2b3b;
+  --primary-foreground: #ffffff;
+  --secondary: #f0eaeb;
+  --muted: #f1ecec;
+  --muted-foreground: #64575a;
+  --accent: #f6e8ea;
+  --accent-foreground: #6b1f2d;
+  --destructive: #b3261e;
+  --success: #2e7d52;
+  --warning: #8f5d0a;
+  --border: #e3dadb;
+  --input: #d2c6c8;
+  --chart-1: #8a2b3b;
+  --chart-2: #2e7d52;
+  --chart-3: #2f5ea8;
+  --chart-4: #c07a12;
+  --chart-5: #6b4fa0;
+}
+[data-theme='marun'].dark {
+  --background: #1a1214;
+  --foreground: #efe5e6;
+  --card: #22181b;
+  --popover: #291d21;
+  --primary: #e88a9a;
+  --primary-foreground: #2a0c13;
+  --secondary: #2e2226;
+  --muted: #2a1f22;
+  --muted-foreground: #b8a5a9;
+  --accent: #3a2228;
+  --accent-foreground: #f6d6dc;
+  --destructive: #f0766a;
+  --success: #66c48f;
+  --warning: #e3a548;
+  --border: #3a2b2f;
+  --input: #4a383d;
+  --chart-1: #e88a9a;
+  --chart-2: #66c48f;
+  --chart-3: #6f9be0;
+  --chart-4: #e3a548;
+  --chart-5: #a08bea;
+}
+
+/* Grafit: monokrom, warna hanya untuk status. */
+[data-theme='grafit'] {
+  --background: #f5f5f6;
+  --foreground: #1b1d21;
+  --card: #ffffff;
+  --primary: #2b3038;
+  --primary-foreground: #ffffff;
+  --secondary: #ebecee;
+  --muted: #eeeff1;
+  --muted-foreground: #5b6069;
+  --accent: #e8e9ec;
+  --accent-foreground: #1b1d21;
+  --destructive: #b3362c;
+  --success: #2e7d52;
+  --warning: #8f5d0a;
+  --border: #dcdee2;
+  --input: #c9ccd2;
+  --chart-1: #2b3038;
+  --chart-2: #2e7d52;
+  --chart-3: #2f5ea8;
+  --chart-4: #c07a12;
+  --chart-5: #b3362c;
+}
+[data-theme='grafit'].dark {
+  --background: #121315;
+  --foreground: #e6e7ea;
+  --card: #1a1c1f;
+  --popover: #202226;
+  --primary: #e6e7ea;
+  --primary-foreground: #16181b;
+  --secondary: #26282c;
+  --muted: #222428;
+  --muted-foreground: #a2a6ae;
+  --accent: #2a2d32;
+  --accent-foreground: #e6e7ea;
+  --destructive: #ec6a5e;
+  --success: #5cbf86;
+  --warning: #e3a548;
+  --border: #2e3136;
+  --input: #3b3f45;
+  --chart-1: #e6e7ea;
+  --chart-2: #5cbf86;
+  --chart-3: #6f9be0;
+  --chart-4: #e3a548;
+  --chart-5: #ec6a5e;
+}
+
+/* Kunyit: amber rempah di atas abu hangat. */
+[data-theme='kunyit'] {
+  --background: #f7f7f4;
+  --foreground: #2a2418;
+  --card: #ffffff;
+  --primary: #9a5b00;
+  --primary-foreground: #ffffff;
+  --secondary: #efece4;
+  --muted: #f0eee8;
+  --muted-foreground: #645c4c;
+  --accent: #f7ecd6;
+  --accent-foreground: #6e4100;
+  --destructive: #b3362c;
+  --success: #2e7d52;
+  --warning: #8f5d0a;
+  --border: #e2ddd2;
+  --input: #d1cabd;
+  --chart-1: #9a5b00;
+  --chart-2: #2e7d52;
+  --chart-3: #2f5ea8;
+  --chart-4: #8a2b3b;
+  --chart-5: #5b3fa0;
+}
+[data-theme='kunyit'].dark {
+  --background: #17140e;
+  --foreground: #ede7da;
+  --card: #1f1b13;
+  --popover: #262117;
+  --primary: #f0b44c;
+  --primary-foreground: #2a1a00;
+  --secondary: #2b2519;
+  --muted: #262116;
+  --muted-foreground: #b3a88f;
+  --accent: #3a2e15;
+  --accent-foreground: #f7e2b5;
+  --destructive: #ef7064;
+  --success: #66c48f;
+  --warning: #f0b44c;
+  --border: #352e21;
+  --input: #463d2c;
+  --chart-1: #f0b44c;
+  --chart-2: #66c48f;
+  --chart-3: #6f9be0;
+  --chart-4: #e88a9a;
+  --chart-5: #a08bea;
+}
+
+/* ─── Presets from designmd.ai (seed colours; see base.css for the derived ones) ─── */
+
+/* Nila: after designmd.ai/chef/genesis (MIT). */
+[data-theme='nila'] {
+  --background: #FAFAFA;
+  --foreground: #0A0A0A;
+  --card: #FFFFFF;
+  --primary: #6164ec;
+  --primary-foreground: #ffffff;
+}
+[data-theme='nila'].dark {
+  --background: #151729;
+  --card: #212334;
+  --popover: #282a3a;
+  --primary: #7c7ef3;
+  --primary-foreground: #14161c;
+}
+
+/* Toska: after designmd.ai/yiujc/flip7-card-game (MIT). */
+[data-theme='toska'] {
+  --background: #f0f5f6;
+  --foreground: #1d2e33;
+  --card: #ffffff;
+  --primary: #22837e;
+  --primary-foreground: #ffffff;
+}
+[data-theme='toska'].dark {
+  --background: #101c23;
+  --card: #1c272e;
+  --popover: #232d34;
+  --primary: #2BA8A2;
+  --primary-foreground: #14161c;
+}
+
+/* Lentera: after designmd.ai/chef/questui (MIT). */
+[data-theme='lentera'] {
+  --background: #f5f4f2;
+  --foreground: #302a20;
+  --card: #ffffff;
+  --primary: #9e6c03;
+  --primary-foreground: #ffffff;
+}
+[data-theme='lentera'].dark {
+  --background: #1A0F0A;
+  --card: #2C1A10;
+  --popover: #322117;
+  --primary: #CA8A04;
+  --primary-foreground: #14161c;
+}
+
+/* Anggrek: after designmd.ai/chef/shopvibe (MIT). */
+[data-theme='anggrek'] {
+  --background: #FAFAFA;
+  --foreground: #32223c;
+  --card: #FFFFFF;
+  --primary: #bb3cce;
+  --primary-foreground: #ffffff;
+}
+[data-theme='anggrek'].dark {
+  --background: #1e1429;
+  --card: #292034;
+  --popover: #2f273a;
+  --primary: #da4aef;
+  --primary-foreground: #14161c;
+}
+
+/* Saga: after designmd.ai/chef/red-broadcast (MIT). */
+[data-theme='saga'] {
+  --background: #FFFFFF;
+  --foreground: #0F0F0F;
+  --card: #FFFFFF;
+  --primary: #eb0000;
+  --primary-foreground: #ffffff;
+}
+[data-theme='saga'].dark {
+  --background: #210f16;
+  --card: #2c1b22;
+  --popover: #322229;
+  --primary: #ff3838;
+  --primary-foreground: #14161c;
+}
+
+/* Bara: after designmd.ai/chef/ember-studio (MIT). */
+[data-theme='bara'] {
+  --background: #FAFAF9;
+  --foreground: #1C1917;
+  --card: #FFFFFF;
+  --primary: #C2410C;
+  --primary-foreground: #ffffff;
+}
+[data-theme='bara'].dark {
+  --background: #1c1417;
+  --card: #272023;
+  --popover: #2d272a;
+  --primary: #d16f46;
+  --primary-foreground: #14161c;
+}
+
+/* Langit: after designmd.ai/duanhdan/skylearn (MIT). */
+[data-theme='langit'] {
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --primary: #3472d8;
+  --primary-foreground: #ffffff;
+}
+[data-theme='langit'].dark {
+  --background: #12192a;
+  --card: #1e2535;
+  --popover: #252c3b;
+  --primary: #478af7;
+  --primary-foreground: #14161c;
+}
+
+/* Pasir: after designmd.ai/chef/nomadkit (MIT). */
+[data-theme='pasir'] {
+  --background: #FFFDF7;
+  --foreground: #312d2d;
+  --card: #FFFFFF;
+  --primary: #906f4e;
+  --primary-foreground: #ffffff;
+}
+[data-theme='pasir'].dark {
+  --background: #1e1c1f;
+  --card: #29272a;
+  --popover: #2f2d30;
+  --primary: #D4A373;
+  --primary-foreground: #14161c;
+}
+
+/* Daun Malam: after designmd.ai/chef/green-deck (MIT). */
+[data-theme='daun-malam'] {
+  --background: #eff5f4;
+  --foreground: #1b302a;
+  --card: #ffffff;
+  --primary: #15853c;
+  --primary-foreground: #ffffff;
+}
+[data-theme='daun-malam'].dark {
+  --background: #121212;
+  --card: #181818;
+  --popover: #1f1f1f;
+  --primary: #1DB954;
+  --primary-foreground: #14161c;
+}
+
+/* Kode: after designmd.ai/chef/octo-code (MIT). */
+[data-theme='kode'] {
+  --background: #f0f3f9;
+  --foreground: #1d293d;
+  --card: #ffffff;
+  --primary: #2a74de;
+  --primary-foreground: #ffffff;
+}
+[data-theme='kode'].dark {
+  --background: #0D1117;
+  --card: #161B22;
+  --popover: #1d2229;
+  --primary: #2F81F7;
+  --primary-foreground: #14161c;
+}
+
+/* Kobalt: after designmd.ai/chef/crypto-blue (MIT). */
+[data-theme='kobalt'] {
+  --background: #F9FAFB;
+  --foreground: #18233e;
+  --card: #FFFFFF;
+  --primary: #0052FF;
+  --primary-foreground: #ffffff;
+}
+[data-theme='kobalt'].dark {
+  --background: #0d152a;
+  --card: #192135;
+  --popover: #20283b;
+  --primary: #4782ff;
+  --primary-foreground: #14161c;
+}
+
+/* Senyap: after designmd.ai/chef/violet-issue (MIT). */
+[data-theme='senyap'] {
+  --background: #f1f3f8;
+  --foreground: #232639;
+  --card: #ffffff;
+  --primary: #5E6AD2;
+  --primary-foreground: #ffffff;
+}
+[data-theme='senyap'].dark {
+  --background: #101014;
+  --card: #1F1F2E;
+  --popover: #262634;
+  --primary: #7882d9;
+  --primary-foreground: #14161c;
+}
+
+/* Korporat: after designmd.ai/chef/corpscale (MIT). */
+[data-theme='korporat'] {
+  --background: #F8FAFC;
+  --foreground: #1b202b;
+  --card: #FFFFFF;
+  --primary: #1E3A5F;
+  --primary-foreground: #ffffff;
+}
+[data-theme='korporat'].dark {
+  --background: #0f131e;
+  --card: #1b1f29;
+  --popover: #22262f;
+  --primary: #78899f;
+  --primary-foreground: #14161c;
+}
+
+/* Emas: after designmd.ai/chef/resortlux (MIT). */
+[data-theme='emas'] {
+  --background: #FFFFF0;
+  --foreground: #2e2a21;
+  --card: #FFFFFF;
+  --primary: #976e09;
+  --primary-foreground: #ffffff;
+}
+[data-theme='emas'].dark {
+  --background: #1c1917;
+  --card: #272523;
+  --popover: #2d2c2a;
+  --primary: #B8860B;
+  --primary-foreground: #14161c;
+}
+
+/* Kecubung: after designmd.ai/chef/purple-stream (MIT). */
+[data-theme='kecubung'] {
+  --background: #f3f2f9;
+  --foreground: #29223e;
+  --card: #ffffff;
+  --primary: #9146FF;
+  --primary-foreground: #ffffff;
+}
+[data-theme='kecubung'].dark {
+  --background: #0E0E10;
+  --card: #18181B;
+  --popover: #1f1f22;
+  --primary: #9e5cff;
+  --primary-foreground: #14161c;
+}
+
+/* Klinik: after designmd.ai/chef/medicare (MIT). */
+[data-theme='klinik'] {
+  --background: #FAFCFF;
+  --foreground: #182836;
+  --card: #FFFFFF;
+  --primary: #0077B6;
+  --primary-foreground: #ffffff;
+}
+[data-theme='klinik'].dark {
+  --background: #0d1825;
+  --card: #192430;
+  --popover: #202b36;
+  --primary: #3392c5;
+  --primary-foreground: #14161c;
+}
+
+/* Violet: after designmd.ai/mangisaus/softro-saas (MIT). */
+[data-theme='violet'] {
+  --background: #F8FAFC;
+  --foreground: #27203c;
+  --card: #FFFFFF;
+  --primary: #7C3AED;
+  --primary-foreground: #ffffff;
+}
+[data-theme='violet'].dark {
+  --background: #171329;
+  --card: #231f34;
+  --popover: #2a263a;
+  --primary: #a171f2;
+  --primary-foreground: #14161c;
+}
+
+/* Arang: after designmd.ai/chef/luxcart (MIT). */
+[data-theme='arang'] {
+  --background: #FFFBEB;
+  --foreground: #1C1917;
+  --card: #FFFFFF;
+  --primary: #1C1917;
+  --primary-foreground: #ffffff;
+}
+[data-theme='arang'].dark {
+  --background: #0f1118;
+  --card: #1b1d24;
+  --popover: #22242b;
+  --primary: #898786;
+  --primary-foreground: #14161c;
+}
+
+/* Pucuk: after designmd.ai/chef/green-chat (MIT). */
+[data-theme='pucuk'] {
+  --background: #F5F2EE;
+  --foreground: #1c332c;
+  --card: #FFFFFF;
+  --primary: #188741;
+  --primary-foreground: #ffffff;
+}
+[data-theme='pucuk'].dark {
+  --background: #10201e;
+  --card: #1c2b29;
+  --popover: #23312f;
+  --primary: #25D366;
+  --primary-foreground: #14161c;
+}
+
+/* Pinus: after designmd.ai/chef/magspread (MIT). */
+[data-theme='pinus'] {
+  --background: #eff2f4;
+  --foreground: #1a2329;
+  --card: #FFFFFF;
+  --primary: #134E4A;
+  --primary-foreground: #ffffff;
+}
+[data-theme='pinus'].dark {
+  --background: #0e151c;
+  --card: #1a2127;
+  --popover: #21282d;
+  --primary: #688e8b;
+  --primary-foreground: #14161c;
+}
+
+/* Neon: after designmd.ai/chef/retrowave (MIT). */
+[data-theme='neon'] {
+  --background: #f6f0f5;
+  --foreground: #361a2d;
+  --card: #ffffff;
+  --primary: #e60063;
+  --primary-foreground: #ffffff;
+}
+[data-theme='neon'].dark {
+  --background: #0A0A2E;
+  --card: #14143F;
+  --popover: #1b1b45;
+  --primary: #FF006E;
+  --primary-foreground: #14161c;
+}
+
+/* Lavender: after designmd.ai/chef/prestige-purple (MIT). */
+[data-theme='lavender'] {
+  --background: #f4f5f9;
+  --foreground: #2d2f3d;
+  --card: #ffffff;
+  --primary: #73709b;
+  --primary-foreground: #ffffff;
+}
+[data-theme='lavender'].dark {
+  --background: #0A0A12;
+  --card: #141420;
+  --popover: #1b1b27;
+  --primary: #B4AFF2;
+  --primary-foreground: #14161c;
+}
+
+/* Sinyal: after designmd.ai/chef/debugdeck (MIT). */
+[data-theme='sinyal'] {
+  --background: #f6f4f2;
+  --foreground: #352c21;
+  --card: #ffffff;
+  --primary: #a26807;
+  --primary-foreground: #ffffff;
+}
+[data-theme='sinyal'].dark {
+  --background: #111111;
+  --card: #1A1A1A;
+  --popover: #212121;
+  --primary: #F59E0B;
+  --primary-foreground: #14161c;
+}
+
+/* Bata: after designmd.ai/chef/campuskit (MIT). */
+[data-theme='bata'] {
+  --background: #F8FAFC;
+  --foreground: #271d23;
+  --card: #FFFFFF;
+  --primary: #7F1D1D;
+  --primary-foreground: #ffffff;
+}
+[data-theme='bata'].dark {
+  --background: #171118;
+  --card: #231d24;
+  --popover: #2a242b;
+  --primary: #b27777;
+  --primary-foreground: #14161c;
+}
+
+/* Limau: after designmd.ai/chef/recipebook (MIT). */
+[data-theme='limau'] {
+  --background: #FFFBF5;
+  --foreground: #242d21;
+  --card: #FFFFFF;
+  --primary: #51820a;
+  --primary-foreground: #ffffff;
+}
+[data-theme='limau'].dark {
+  --background: #151c17;
+  --card: #212723;
+  --popover: #282d2a;
+  --primary: #65A30D;
+  --primary-foreground: #14161c;
+}
+
+/* Jambu: after designmd.ai/chef/storysnap (MIT). */
+[data-theme='jambu'] {
+  --background: #f6f2f6;
+  --foreground: #342232;
+  --card: #ffffff;
+  --primary: #cb3e84;
+  --primary-foreground: #ffffff;
+}
+[data-theme='jambu'].dark {
+  --background: #0A0A0A;
+  --card: #161616;
+  --popover: #1d1d1d;
+  --primary: #EC4899;
+  --primary-foreground: #14161c;
+}
+
+/* Batu: after designmd.ai/chef/zengrid (MIT). */
+[data-theme='batu'] {
+  --background: #FAF9F6;
+  --foreground: #26272d;
+  --card: #FFFFFF;
+  --primary: #78716C;
+  --primary-foreground: #ffffff;
+}
+[data-theme='batu'].dark {
+  --background: #16181f;
+  --card: #22242a;
+  --popover: #292b30;
+  --primary: #908b86;
+  --primary-foreground: #14161c;
+}

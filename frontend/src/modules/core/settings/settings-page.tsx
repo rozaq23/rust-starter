@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, HardDrive, RotateCcw, Save, Send } from "lucide-react";
+import { Bell, HardDrive, Info, RotateCcw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageContainer } from "@/components/layout/page-container";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +20,7 @@ import { cn, rangeKeys } from "@/lib/utils";
 
 import type { SettingField } from "@/bindings/SettingField";
 import { MediaPicker } from "./media-picker";
+import { ThemeGallery } from "./theme-gallery";
 
 type Value = string | number | boolean;
 
@@ -184,6 +187,11 @@ export function SettingsPage({ section }: { section: string }) {
                   changed={draft[field.id] !== undefined && draft[field.id] !== saved[field.id]}
                   disabled={!canUpdate || save.isPending}
                   onChange={(v) => set(field.id, v)}
+                  note={
+                    field.kind === "theme" && draft["display.primary_color"]
+                      ? `Warna utama kustom ${String(draft["display.primary_color"])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
+                      : undefined
+                  }
                 />
               ))}
             </div>
@@ -206,29 +214,42 @@ function FieldRow({
   changed,
   disabled,
   onChange,
+  note,
 }: {
   field: SettingField;
   value: Value;
   changed: boolean;
   disabled: boolean;
   onChange: (value: Value) => void;
+  /** A remark under the description, e.g. what overrides this setting. */
+  note?: string;
 }) {
   const inputId = `setting-${field.id}`;
   // A secret's value is never sent back, so it has no visible default to return to.
   const isDefault = field.kind === "secret" || value === field.defaultValue;
 
   return (
-    <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:gap-6">
+    <div
+      className={cn(
+        "grid gap-3 p-4",
+        // A gallery needs the full width; every other control sits beside its label.
+        field.kind !== "theme" && "md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:gap-6",
+      )}
+    >
       <div className="grid gap-1">
         <Label htmlFor={inputId} className="flex items-center gap-2 font-medium">
           {field.label}
           {changed && (
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-              belum disimpan
-            </span>
+            <Badge variant="warning">Belum disimpan</Badge>
           )}
         </Label>
         <p className="text-xs text-muted-foreground">{field.description}</p>
+        {note && (
+          <Alert variant="info" className="mt-1">
+            <Info />
+            <AlertDescription className="text-current">{note}</AlertDescription>
+          </Alert>
+        )}
         {!isDefault && !disabled && (
           <Button
             type="button"
@@ -244,7 +265,14 @@ function FieldRow({
       </div>
 
       <div className={cn(field.kind === "bool" && "md:justify-self-end")}>
-        {field.kind === "bool" ? (
+        {field.kind === "theme" ? (
+          <ThemeGallery
+            options={field.options}
+            value={String(value)}
+            disabled={disabled}
+            onChange={(v) => onChange(v)}
+          />
+        ) : field.kind === "bool" ? (
           <Switch
             id={inputId}
             checked={value === true}

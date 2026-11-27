@@ -8,6 +8,8 @@ import {
     useState
 } from 'react';
 
+import { useSettings } from '@/contexts/settings-context';
+
 import { DEFAULT_THEME, THEMES } from './theme.config';
 
 const COOKIE_NAME = 'active_theme';
@@ -53,6 +55,12 @@ export function ActiveThemeProvider({
             }
         }
     }, [activeTheme]);
+
+    // The preset is an app-wide setting; the cookie only paints the last one before it loads.
+    const { settings, isLoading } = useSettings();
+    useEffect(() => {
+        if (!isLoading && VALID_THEMES.has(settings.theme)) setActiveTheme(settings.theme);
+    }, [settings.theme, isLoading]);
 
     const value = useMemo(() => ({ activeTheme, setActiveTheme }), [activeTheme]);
 

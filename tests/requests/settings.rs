@@ -17,6 +17,7 @@ async fn public_settings_need_no_login_and_start_at_defaults() {
         let public: PublicSettings = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(public.app_name, "Starter Admin");
         assert_eq!(public.timezone, "Asia/Jakarta");
+        assert_eq!(public.theme, "tinta");
     })
     .await;
 }
@@ -165,6 +166,27 @@ async fn responses_carry_security_headers() {
         assert_eq!(res.header("x-content-type-options"), "nosniff");
         // Plain http outside production: no HSTS.
         assert!(res.maybe_header("strict-transport-security").is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn the_theme_is_one_of_the_presets() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let put = |theme: &str| {
+            let (k, v) = auth_header(&admin.token);
+            request
+                .put("/api/settings")
+                .add_header(k, v)
+                .json(&serde_json::json!({ "values": { "display.theme": theme } }))
+        };
+        assert_eq!(put("bukan-tema").await.status_code(), 400);
+        assert_eq!(put("samudra").await.status_code(), 200);
+        let public: PublicSettings =
+            serde_json::from_str(&request.get("/api/settings/public").await.text()).unwrap();
+        assert_eq!(public.theme, "samudra");
     })
     .await;
 }

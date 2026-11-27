@@ -1,6 +1,7 @@
-/* Tema tunggal aplikasi: Tinta (light + dark). */
+/* Tema aplikasi: preset warna dipilih admin di Pengaturan > Tampilan (palettes.css). */
 @import '@fontsource-variable/plus-jakarta-sans';
-@import './themes/tinta.css';
+@import './themes/base.css';
+@import './themes/palettes.css';
 
 body {
   @apply overscroll-none;
