@@ -6,24 +6,16 @@ import { Button } from "@/components/ui/button";
 /** Past this many pixels of scroll the way back up is worth a button. */
 const SHOW_AFTER_PX = 600;
 
-/** This close to the bottom the button would sit on the page's last action. */
-const HIDE_NEAR_BOTTOM_PX = 160;
-
 /** The page scrolls inside the sidebar inset, not the window. */
 const scrollRoot = () => document.querySelector<HTMLElement>('[data-slot="sidebar-inset"]') ?? document.documentElement;
-
-/** Shown past the first screens, hidden again near the bottom of the page. */
-export function backToTopShown(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
-  return scrollTop > SHOW_AFTER_PX && scrollHeight - clientHeight - scrollTop > HIDE_NEAR_BOTTOM_PX;
-}
 
 /** A round button, bottom right, that scrolls the page back to the top. */
 export function BackToTop() {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const onScroll = () => {
-      const root = scrollRoot();
-      setShown(backToTopShown(root.scrollTop, root.scrollHeight, root.clientHeight));
+      // Stays down to the very bottom: there the corner sits over the footer, not a page action.
+      setShown(scrollRoot().scrollTop > SHOW_AFTER_PX);
     };
     onScroll();
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
