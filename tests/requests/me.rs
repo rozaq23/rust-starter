@@ -53,7 +53,8 @@ async fn menu_and_permissions_follow_roles() {
         let settings = items
             .iter()
             .filter(|i| i.group_label.as_deref() == Some("Pengaturan"));
-        assert_eq!(settings.count(), 6);
+        // The six settings pages plus API keys and the audit log.
+        assert_eq!(settings.count(), 8);
         let (k, v) = auth_header(&admin.token);
         let perms: PermissionSet = serde_json::from_str(
             &request

@@ -33,9 +33,9 @@ const fn entry(
 }
 
 const IAM: Option<&str> = Some("Identity & Access");
-/// The frontend always puts this group last in a section.
 const CONTENT: Option<&str> = Some("Konten");
-const SYSTEM: Option<&str> = Some("Sistem");
+/// System configuration and the tools that watch over it (API keys, audit log). The frontend
+/// always puts this group last in a section.
 const SETTINGS: Option<&str> = Some("Pengaturan");
 
 /// The sidebar: `(section key, label, entries)`. Add an entry here when you add a page;
@@ -93,22 +93,6 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             Some("core.announcement.read"),
         ),
         entry(
-            "core.api_keys",
-            "API keys",
-            "/core/api-keys",
-            "key",
-            SYSTEM,
-            Some("core.apikey.manage"),
-        ),
-        entry(
-            "core.audit_log",
-            "Audit log",
-            "/core/audit-log",
-            "history",
-            SYSTEM,
-            Some("core.audit.read"),
-        ),
-        entry(
             "core.settings.general",
             "Umum",
             "/core/settings/general",
@@ -155,6 +139,22 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "bell",
             SETTINGS,
             Some("core.setting.read"),
+        ),
+        entry(
+            "core.api_keys",
+            "API keys",
+            "/core/api-keys",
+            "key",
+            SETTINGS,
+            Some("core.apikey.manage"),
+        ),
+        entry(
+            "core.audit_log",
+            "Audit log",
+            "/core/audit-log",
+            "history",
+            SETTINGS,
+            Some("core.audit.read"),
         ),
     ],
 )];
