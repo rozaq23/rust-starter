@@ -81,7 +81,7 @@ async fn permissions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<R
 async fn menu(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
     let permissions = user.permissions(&ctx.db).await?;
-    format::json(Menu::new(Some(&permissions)))
+    format::json(Menu::new(&permissions))
 }
 
 #[debug_handler]

@@ -14,47 +14,72 @@ pub const DEFAULT_ROLE: &str = "employee";
 /// Permission key meaning "everything" (only on `super_admin`).
 pub const WILDCARD: &str = "*";
 
-/// The permission catalog: `(key, feature, description)`, keys are `domain.resource.action`.
-/// Add a row here when a new endpoint needs its own permission.
+/// The permission catalog: `(key, place, description)`. Keys are `domain.resource.action`;
+/// `place` is the sidebar entry the permission guards (a key in `views::me::MENU`) or a shared
+/// place there (`core.settings`: every settings page). The catalog page and the role editor file
+/// each permission under module → menu group → menu by it, so add a row here, with its place,
+/// when a new endpoint needs its own permission.
 pub const PERMISSIONS: &[(&str, &str, &str)] = &[
-    ("iam.user.read", "iam", "View users"),
-    ("iam.user.create", "iam", "Create users"),
+    ("iam.user.read", "core.users", "Melihat daftar pengguna"),
+    ("iam.user.create", "core.users", "Menambah pengguna"),
     (
         "iam.user.update",
-        "iam",
-        "Edit, activate/deactivate users and reset passwords",
+        "core.users",
+        "Mengubah, mengaktifkan/menonaktifkan pengguna, dan mengatur ulang kata sandi",
     ),
-    ("iam.user.delete", "iam", "Delete users"),
-    ("iam.user.impersonate", "iam", "Sign in as another user"),
-    ("iam.role.read", "iam", "View roles"),
-    ("iam.role.create", "iam", "Create roles"),
-    ("iam.role.update", "iam", "Edit roles"),
-    ("iam.role.delete", "iam", "Delete roles"),
-    ("iam.role.assign", "iam", "Assign roles to users"),
-    ("iam.permission.read", "iam", "View the permission catalog"),
-    ("core.setting.read", "core", "View application settings"),
-    ("core.setting.update", "core", "Change application settings"),
-    ("core.audit.read", "core", "View the audit log"),
-    ("core.media.read", "core", "View the media library"),
-    ("core.media.create", "core", "Upload media"),
-    ("core.media.delete", "core", "Delete media"),
-    ("core.announcement.read", "core", "View announcements"),
+    ("iam.user.delete", "core.users", "Menghapus pengguna"),
+    (
+        "iam.user.impersonate",
+        "core.users",
+        "Masuk sebagai pengguna lain",
+    ),
+    ("iam.role.read", "core.roles", "Melihat daftar peran"),
+    ("iam.role.create", "core.roles", "Membuat peran"),
+    ("iam.role.update", "core.roles", "Mengubah peran"),
+    ("iam.role.delete", "core.roles", "Menghapus peran"),
+    (
+        "iam.role.assign",
+        "core.roles",
+        "Memberikan peran ke pengguna",
+    ),
+    (
+        "iam.permission.read",
+        "core.permissions",
+        "Melihat daftar permission",
+    ),
+    ("core.media.read", "core.media", "Melihat pustaka media"),
+    (
+        "core.media.create",
+        "core.media",
+        "Mengunggah dan menata media (folder, ganti nama, pindah, salin)",
+    ),
+    ("core.media.delete", "core.media", "Menghapus media"),
+    (
+        "core.announcement.read",
+        "core.announcements",
+        "Melihat pengumuman",
+    ),
     (
         "core.announcement.manage",
-        "core",
-        "Create, change and delete announcements",
+        "core.announcements",
+        "Membuat, mengubah, dan menghapus pengumuman",
+    ),
+    (
+        "core.setting.read",
+        "core.settings",
+        "Melihat pengaturan aplikasi",
+    ),
+    (
+        "core.setting.update",
+        "core.settings",
+        "Mengubah pengaturan aplikasi",
     ),
     (
         "core.apikey.manage",
-        "core",
-        "Create and delete your own API keys",
+        "core.api_keys",
+        "Membuat dan menghapus API key milik sendiri",
     ),
-];
-
-/// Features (permission groups): `(key, label, category)`.
-pub const FEATURES: &[(&str, &str, &str)] = &[
-    ("iam", "Identity & Access", "core"),
-    ("core", "Pengaturan Sistem", "core"),
+    ("core.audit.read", "core.audit_log", "Melihat audit log"),
 ];
 
 fn key_re() -> &'static Regex {

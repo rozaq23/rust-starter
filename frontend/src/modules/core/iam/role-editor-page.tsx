@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { FieldLabel } from '@/components/field-label'
 import { FieldErrors, submitHandler, useAppForm } from '@/components/form'
 import { PageContainer } from '@/components/layout/page-container'
-import { PermissionPicker } from '@/components/permission-picker'
+import { PermissionCatalog } from '@/components/permission-catalog'
 import { EmptyState } from '@/components/shared/empty-state'
 import { SectionCard } from '@/components/shared/section-card'
 import { Button } from '@/components/ui/button'
@@ -289,11 +289,13 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
         <form.AppField name="permissionKeys">
           {(field) => (
             <div className="grid min-w-0 gap-1.5">
-              <PermissionPicker
-                selected={new Set(field.state.value)}
-                onChange={(next) => field.handleChange([...next])}
-                isLocked={isLocked}
-                lockedReason="Anda tidak memegang izin ini, jadi tidak dapat memberikannya."
+              <PermissionCatalog
+                selection={{
+                  selected: new Set(field.state.value),
+                  onChange: (next) => field.handleChange([...next]),
+                  isLocked,
+                  lockedReason: 'Anda tidak memegang izin ini, jadi tidak dapat memberikannya.',
+                }}
               />
               <FieldErrors />
             </div>

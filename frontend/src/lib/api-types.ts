@@ -6,7 +6,6 @@
  */
 
 import type { Created } from "@/bindings/Created";
-import type { Feature } from "@/bindings/Feature";
 import type { ImpersonationResponse } from "@/bindings/ImpersonationResponse";
 import type { LoginResponse } from "@/bindings/LoginResponse";
 import type { Menu } from "@/bindings/Menu";
@@ -21,7 +20,7 @@ import type { ChannelResult } from "@/bindings/ChannelResult";
 import type { MfaStatus } from "@/bindings/MfaStatus";
 import type { NotificationFeed } from "@/bindings/NotificationFeed";
 import type { Page } from "@/bindings/Page";
-import type { PermissionItem } from "@/bindings/PermissionItem";
+import type { PermissionModule } from "@/bindings/PermissionModule";
 import type { PermissionSet } from "@/bindings/PermissionSet";
 import type { PublicSettings } from "@/bindings/PublicSettings";
 import type { Profile } from "@/bindings/Profile";
@@ -206,9 +205,7 @@ export interface paths {
   "/api/dev/login": Item<{ post: Op<LoginResponse, { userId: string }> }>;
 
   // ── catalogs (src/controllers/permissions.rs) ──
-  "/api/permissions": Item<{ get: Op<PermissionItem[]> }>;
-  "/api/features": Item<{ get: Op<Feature[]> }>;
-  "/api/menu-catalog": Item<{ get: Op<Menu> }>;
+  "/api/permissions": Item<{ get: Op<PermissionModule[]> }>;
 }
 
 /** Named shapes, for components that type a row or a form. */
@@ -217,6 +214,5 @@ export interface components {
     UserInfo: UserInfo;
     UserResponseDto: UserResponse;
     RoleResponseDto: RoleResponse;
-    PermissionResponseDto: PermissionItem;
   };
 }

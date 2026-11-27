@@ -2,6 +2,6 @@
 import type { MenuSection } from "./MenuSection";
 
 /**
- * `GET /api/me/menu` (filtered) and `GET /api/menu-catalog` (everything).
+ * `GET /api/me/menu`.
  */
 export type Menu = { sections: Array<MenuSection>, };

@@ -1,13 +1,10 @@
-//! Read-only catalogs used by the role editor: permissions, features, menu.
+//! The permission catalog, read by the permission page and the role editor.
 
 use loco_rs::prelude::*;
 
-use crate::{
-    controllers::access,
-    views::me::{Feature, Menu, PermissionItem},
-};
+use crate::{controllers::access, views::me::PermissionModule};
 
-/// The catalogs are needed both to browse permissions and to edit roles.
+/// The catalog is needed both to browse permissions and to edit roles.
 async fn allow(ctx: &AppContext, auth: &auth::JWT) -> Result<()> {
     let user = access::current_user(ctx, auth).await?;
     let permissions = user.permissions(&ctx.db).await?;
@@ -22,25 +19,11 @@ async fn allow(ctx: &AppContext, auth: &auth::JWT) -> Result<()> {
 #[debug_handler]
 async fn permissions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     allow(&ctx, &auth).await?;
-    format::json(PermissionItem::catalog())
-}
-
-#[debug_handler]
-async fn features(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    allow(&ctx, &auth).await?;
-    format::json(Feature::catalog())
-}
-
-#[debug_handler]
-async fn menu_catalog(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    allow(&ctx, &auth).await?;
-    format::json(Menu::new(None))
+    format::json(PermissionModule::catalog())
 }
 
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/")
         .add("/permissions", get(permissions))
-        .add("/features", get(features))
-        .add("/menu-catalog", get(menu_catalog))
 }

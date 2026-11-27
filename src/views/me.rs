@@ -161,8 +161,6 @@ pub struct MenuItem {
     pub route: String,
     pub icon: String,
     pub group_label: Option<String>,
-    /// Permission required to see the item (only filled in the catalog).
-    pub required_permission: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -174,7 +172,7 @@ pub struct MenuSection {
     pub items: Vec<MenuItem>,
 }
 
-/// `GET /api/me/menu` (filtered) and `GET /api/menu-catalog` (everything).
+/// `GET /api/me/menu`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -183,9 +181,9 @@ pub struct Menu {
 }
 
 impl Menu {
-    /// The menu a user may see; `None` builds the full catalog.
+    /// The menu a user may see.
     #[must_use]
-    pub fn new(permissions: Option<&users::Permissions>) -> Self {
+    pub fn new(permissions: &users::Permissions) -> Self {
         let sections = MENU
             .iter()
             .map(|(key, label, entries)| MenuSection {
@@ -193,19 +191,13 @@ impl Menu {
                 label: (*label).to_string(),
                 items: entries
                     .iter()
-                    .filter(|e| {
-                        permissions.is_none_or(|p| e.permission.is_none_or(|key| p.can(key)))
-                    })
+                    .filter(|e| e.permission.is_none_or(|key| permissions.can(key)))
                     .map(|e| MenuItem {
                         key: e.key.to_string(),
                         label: e.label.to_string(),
                         route: e.route.to_string(),
                         icon: e.icon.to_string(),
                         group_label: e.group.map(str::to_string),
-                        required_permission: permissions
-                            .is_none()
-                            .then(|| e.permission.map(str::to_string))
-                            .flatten(),
                     })
                     .collect::<Vec<_>>(),
             })
@@ -254,50 +246,109 @@ impl Profile {
     }
 }
 
-/// `GET /api/permissions` item.
+/// Places in the permission catalog that stand for several sidebar entries: `(key, label, icon)`.
+/// An entry whose key starts with `key.` files its permissions here (see `roles::PERMISSIONS`).
+const SHARED_PLACES: &[(&str, &str, &str)] =
+    &[("core.settings", "Semua halaman pengaturan", "settings")];
+
+/// The catalog place of a sidebar entry: `(key, label, icon)`.
+fn place_of(entry: &MenuEntry) -> (&'static str, &'static str, &'static str) {
+    SHARED_PLACES
+        .iter()
+        .find(|(key, _, _)| {
+            entry
+                .key
+                .strip_prefix(key)
+                .is_some_and(|rest| rest.starts_with('.'))
+        })
+        .copied()
+        .unwrap_or((entry.key, entry.label, entry.icon))
+}
+
+/// `GET /api/permissions`: the catalog as module → menu group → menu → permission, in sidebar
+/// order. A module is a sidebar section; an entry with no group is a group of its own.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct PermissionModule {
+    pub key: String,
+    pub label: String,
+    pub groups: Vec<PermissionGroup>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct PermissionGroup {
+    pub label: String,
+    pub menus: Vec<PermissionMenu>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct PermissionMenu {
+    pub key: String,
+    pub label: String,
+    pub icon: String,
+    pub permissions: Vec<PermissionItem>,
+}
+
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct PermissionItem {
     pub key: String,
     pub description: String,
-    pub feature_key: String,
 }
 
-impl PermissionItem {
+impl PermissionModule {
     #[must_use]
     pub fn catalog() -> Vec<Self> {
-        roles::PERMISSIONS
-            .iter()
-            .map(|(key, feature, description)| Self {
-                key: (*key).to_string(),
-                description: (*description).to_string(),
-                feature_key: (*feature).to_string(),
+        MENU.iter()
+            .map(|(key, label, entries)| {
+                let mut groups: Vec<PermissionGroup> = Vec::new();
+                for entry in *entries {
+                    let (place, place_label, icon) = place_of(entry);
+                    let group_label = entry.group.unwrap_or(entry.label);
+                    let group = match groups.iter().position(|g| g.label == group_label) {
+                        Some(i) => &mut groups[i],
+                        None => {
+                            groups.push(PermissionGroup {
+                                label: group_label.to_string(),
+                                menus: Vec::new(),
+                            });
+                            groups.last_mut().expect("just pushed")
+                        }
+                    };
+                    if group.menus.iter().any(|m| m.key == place) {
+                        continue;
+                    }
+                    let permissions: Vec<_> = roles::PERMISSIONS
+                        .iter()
+                        .filter(|(_, at, _)| *at == place)
+                        .map(|(key, _, description)| PermissionItem {
+                            key: (*key).to_string(),
+                            description: (*description).to_string(),
+                        })
+                        .collect();
+                    if !permissions.is_empty() {
+                        group.menus.push(PermissionMenu {
+                            key: place.to_string(),
+                            label: place_label.to_string(),
+                            icon: icon.to_string(),
+                            permissions,
+                        });
+                    }
+                }
+                groups.retain(|g| !g.menus.is_empty());
+                Self {
+                    key: (*key).to_string(),
+                    label: (*label).to_string(),
+                    groups,
+                }
             })
-            .collect()
-    }
-}
-
-/// `GET /api/features` item.
-#[derive(Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct Feature {
-    pub key: String,
-    pub label: String,
-    pub category: String,
-}
-
-impl Feature {
-    #[must_use]
-    pub fn catalog() -> Vec<Self> {
-        roles::FEATURES
-            .iter()
-            .map(|(key, label, category)| Self {
-                key: (*key).to_string(),
-                label: (*label).to_string(),
-                category: (*category).to_string(),
-            })
+            .filter(|m| !m.groups.is_empty())
             .collect()
     }
 }
