@@ -82,6 +82,11 @@ Every piece of UI in `frontend/` is built from the shadcn/ui components in
   ignores the theme. Dates go through `DateTimePicker` (`components/date-time-picker.tsx`,
   shadcn `Calendar` in a `Popover`, time in a `Popover` of hour and minute columns); build a date-only one
   the same way when needed. `type="time"` is native too: reuse that time Popover.
+- **Long lists get a search box.** Pick options with `OptionSelect`
+  (`components/ui/combobox.tsx`): a plain `Select` up to 8 options, a searchable
+  `Combobox` (Popover + Command, substring match on the label) beyond that. Use it for
+  any list that can grow (actions, roles, time zones, years); a raw `Select` is only for a
+  fixed handful of options. Options may carry a `group` for headings.
 - **Libraries render elements too.** The grep below only sees our own JSX. When a library
   draws its own `<select>`, `<input>` or `<button>` (DayPicker's month/year dropdown did),
   pass it shadcn replacements through its components prop, as `Calendar` does with

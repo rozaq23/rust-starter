@@ -7,7 +7,7 @@ import type { DateRange } from "@/components/data-table/date-range-filter";
 import { INFINITE_PAGE_SIZE } from "@/components/data-table/infinite-pages";
 import { ServerDataTable } from "@/components/data-table/server-data-table";
 import { PageContainer } from "@/components/layout/page-container";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/combobox";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { $api } from "@/lib/api";
 import { formatDateTime } from "@/lib/clock";
@@ -110,30 +110,22 @@ export function AuditLogPage() {
             searchKey="pelaku"
             searchPlaceholder="Cari email pelaku atau sasaran…"
             filterChildren={
-              <Select
+              <OptionSelect
+                size="sm"
+                aria-label="Filter aksi"
+                className="w-64"
+                searchPlaceholder="Cari aksi…"
+                options={[
+                  { value: "all", label: "Semua aksi" },
+                  ...AREAS.map((a) => ({ ...a, group: "Per area" })),
+                  ...(actions.data ?? []).map((a) => ({ value: a.key, label: a.label, group: "Aksi" })),
+                ]}
                 value={action}
                 onValueChange={(v) => {
                   setAction(v);
                   setPage(1);
                 }}
-              >
-                <SelectTrigger size="sm" aria-label="Filter aksi" className="w-64">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua aksi</SelectItem>
-                  {AREAS.map((a) => (
-                    <SelectItem key={a.value} value={a.value}>
-                      {a.label}
-                    </SelectItem>
-                  ))}
-                  {(actions.data ?? []).map((a) => (
-                    <SelectItem key={a.key} value={a.key}>
-                      {a.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             }
           />
         )}

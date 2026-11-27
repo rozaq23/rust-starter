@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/combobox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useMe } from "@/hooks/use-me";
@@ -347,18 +347,14 @@ function FieldRow({
             disabled={disabled}
           />
         ) : field.kind === "select" ? (
-          <Select value={String(value)} onValueChange={onChange} disabled={disabled}>
-            <SelectTrigger id={inputId} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {field.options.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <OptionSelect
+            id={inputId}
+            options={field.options}
+            value={String(value)}
+            onValueChange={onChange}
+            disabled={disabled}
+            className="w-full"
+          />
         ) : field.kind === "media" ? (
           <MediaPicker id={inputId} value={String(value)} disabled={disabled} onChange={onChange} />
         ) : field.kind === "color" ? (

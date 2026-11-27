@@ -13,6 +13,7 @@ import {
 } from "react-day-picker"
 
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Combobox } from "@/components/ui/combobox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 function Calendar({
@@ -183,14 +184,28 @@ function Calendar({
 
 /** Month and year pickers as shadcn `Select` instead of the native `<select>` DayPicker renders. */
 function CalendarDropdown({ options, value, onChange, disabled, "aria-label": ariaLabel }: DropdownProps) {
+  // DayPicker only reads `target.value` from the change event.
+  const pick = (next: string) => onChange?.({ target: { value: next } } as React.ChangeEvent<HTMLSelectElement>)
+  // The year list runs to a century: searchable, like every long select (AGENTS.md).
+  if ((options?.length ?? 0) > 12) {
+    return (
+      <Combobox
+        size="sm"
+        aria-label={ariaLabel}
+        className="w-24 px-2 font-medium"
+        searchPlaceholder="Cari tahun…"
+        options={(options ?? []).filter((o) => !o.disabled).map((o) => ({ value: String(o.value), label: o.label }))}
+        value={value === undefined ? "" : String(value)}
+        onValueChange={pick}
+        disabled={disabled}
+      />
+    )
+  }
   return (
     <Select
       value={value === undefined ? undefined : String(value)}
       disabled={disabled}
-      onValueChange={(next) =>
-        // DayPicker only reads `target.value` from the change event.
-        onChange?.({ target: { value: next } } as React.ChangeEvent<HTMLSelectElement>)
-      }
+      onValueChange={pick}
     >
       <SelectTrigger size="sm" aria-label={ariaLabel} className="gap-1 px-2 font-medium">
         <SelectValue />

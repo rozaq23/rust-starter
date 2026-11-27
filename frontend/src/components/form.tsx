@@ -29,7 +29,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/combobox";
+import type { ComboboxOption } from "@/components/ui/combobox";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -182,31 +183,25 @@ function SelectField({
   options,
   placeholder,
   ...common
-}: Common & { options: { value: string; label: string }[]; placeholder?: string }) {
+}: Common & { options: ComboboxOption[]; placeholder?: string }) {
   const field = useFieldContext<string>();
   const { invalid } = useFieldErrors();
   const id = `field-${field.name}`;
   return (
     <FieldShell id={id} {...common}>
-      <Select
+      <OptionSelect
+        id={id}
+        options={options}
         value={field.state.value ?? ""}
         onValueChange={(v) => {
           field.handleChange(v);
           field.handleBlur();
         }}
         disabled={common.disabled}
-      >
-        <SelectTrigger id={id} aria-invalid={invalid} className="w-full">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        placeholder={placeholder}
+        aria-invalid={invalid}
+        className="w-full"
+      />
     </FieldShell>
   );
 }
