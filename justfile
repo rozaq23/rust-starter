@@ -10,9 +10,36 @@ default:
 # First run: install frontend deps, build it, create the SQLite DB with demo data
 setup: install build seed
 
+# First frees the backend port (PORT in .env, default 5150) and 5173: whatever listens there is stopped.
 # Backend + Vite with hot reload in one terminal → http://localhost:5173 (Ctrl+C stops both)
+dev: free-ports _dev
+
+[private]
 [parallel]
-dev: dev-backend dev-frontend
+_dev: dev-backend dev-frontend
+
+# Stop whatever listens on the dev ports (PORT from .env or 5150, and Vite's 5173)
+[windows]
+free-ports:
+    $port = (Select-String -Path .env -Pattern '^PORT=(\d+)' -ErrorAction SilentlyContinue | Select-Object -First 1).Matches.Groups[1].Value; \
+    if (-not $port) { $port = 5150 }; \
+    foreach ($p in @([int]$port, 5173)) { \
+      Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { \
+        Write-Host "Port $p dipakai $((Get-Process -Id $_).ProcessName) (PID $_), dihentikan."; \
+        Stop-Process -Id $_ -Force \
+      } \
+    }
+
+# Stop whatever listens on the dev ports (PORT from .env or 5150, and Vite's 5173)
+[unix]
+free-ports:
+    #!/usr/bin/env sh
+    port=$(sed -n 's/^PORT=\([0-9]*\).*/\1/p' .env 2>/dev/null | head -n 1)
+    for p in "${port:-5150}" 5173; do
+      pids=$(lsof -ti "tcp:$p" -sTCP:LISTEN 2>/dev/null)
+      [ -n "$pids" ] && echo "Port $p dipakai PID $pids, dihentikan." && kill $pids
+    done
+    true
 
 [private]
 dev-backend:
