@@ -41,6 +41,12 @@
   --shadow-2xl: 10px 10px 0 0 var(--foreground);
 }
 
+/* shadcn also paints dark-mode inputs and outline buttons with `bg-input/30`: an inked
+   --input there would wash them light grey, so dark Brutal keeps it a strong mid-tone. */
+[data-style='brutal'][data-theme].dark {
+  --input: color-mix(in oklch, var(--foreground) 45%, var(--card));
+}
+
 /* Lembut: big round corners, faint borders, sheets float on a soft shadow. */
 [data-style='lembut'][data-theme] {
   --radius: 1rem;

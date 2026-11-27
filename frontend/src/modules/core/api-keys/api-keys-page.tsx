@@ -2,17 +2,18 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { RequiredMark } from "@/components/field-label";
+import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { $api } from "@/lib/api";
@@ -175,74 +176,87 @@ export function ApiKeysPage() {
   );
 }
 
+const createKeySchema = z.object({
+  name: z.string().trim().min(2, "Nama minimal 2 karakter."),
+  expiry: z.string(),
+  permissionKeys: z.array(z.string()).min(1, "Pilih minimal satu izin."),
+});
+
 function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (secret: string) => void }) {
   const mine = $api.useQuery("get", "/api/me/permissions");
   const create = $api.useMutation("post", "/api/api-keys");
-  const [name, setName] = useState("");
-  const [expiry, setExpiry] = useState("90");
-  const [picked, setPicked] = useState<string[]>([]);
   const available = mine.data?.permissions ?? [];
-
-  const submit = () =>
-    create.mutate(
-      { body: { name, permissionKeys: picked, expiresInDays: expiry === "never" ? null : Number(expiry) } },
-      {
-        onSuccess: (data) => onCreated(data.secret),
-        onError: (e: unknown) => toast.error(errorText(e, "Gagal membuat key.")),
-      },
-    );
+  const form = useAppForm({
+    defaultValues: { name: "", expiry: "90", permissionKeys: [] as string[] },
+    validators: { onSubmit: createKeySchema },
+    onSubmit: async ({ value }) => {
+      let secret: string;
+      try {
+        const data = await create.mutateAsync({
+          body: {
+            name: value.name,
+            permissionKeys: value.permissionKeys,
+            expiresInDays: value.expiry === "never" ? null : Number(value.expiry),
+          },
+        });
+        secret = data.secret;
+      } catch (e) {
+        toast.error(errorText(e, "Gagal membuat key."));
+        return;
+      }
+      onCreated(secret);
+    },
+  });
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Buat API key</DialogTitle>
-          <DialogDescription>Pilih izin seperlunya saja; key tidak bisa melebihi izin Anda sendiri.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="key-name">Nama</Label>
-            <Input id="key-name" placeholder="mis. Sinkron HRIS" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <form noValidate onSubmit={submitHandler(form)} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Buat API key</DialogTitle>
+            <DialogDescription>Pilih izin seperlunya saja; key tidak bisa melebihi izin Anda sendiri.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <form.AppField name="name">
+              {(f) => <f.TextField label="Nama" required placeholder="mis. Sinkron HRIS" maxLength={60} />}
+            </form.AppField>
+            <form.AppField name="expiry">{(f) => <f.SelectField label="Masa berlaku" options={EXPIRY} />}</form.AppField>
+            <form.AppField name="permissionKeys">
+              {(field) => (
+                <div className="grid gap-1.5">
+                  <Label>
+                    Izin{field.state.value.length > 0 ? ` (${field.state.value.length} dipilih)` : ""}
+                    <RequiredMark />
+                  </Label>
+                  <div className="grid max-h-56 gap-1.5 overflow-y-auto rounded-md border p-2.5 sm:grid-cols-2">
+                    {mine.isLoading && <Skeleton className="h-5 w-full" />}
+                    {available.map((p) => (
+                      <Label key={p} className="font-mono text-xs font-normal">
+                        <Checkbox
+                          checked={field.state.value.includes(p)}
+                          onCheckedChange={(c) => {
+                            field.handleChange((s) => (c ? [...s, p] : s.filter((x) => x !== p)));
+                            field.handleBlur();
+                          }}
+                        />
+                        {p}
+                      </Label>
+                    ))}
+                  </div>
+                  <FieldErrors />
+                </div>
+              )}
+            </form.AppField>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="key-expiry">Masa berlaku</Label>
-            <Select value={expiry} onValueChange={setExpiry}>
-              <SelectTrigger id="key-expiry" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EXPIRY.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Izin{picked.length > 0 ? ` (${picked.length} dipilih)` : ""}</Label>
-            <div className="grid max-h-56 gap-1.5 overflow-y-auto rounded-md border p-2.5 sm:grid-cols-2">
-              {mine.isLoading && <Skeleton className="h-5 w-full" />}
-              {available.map((p) => (
-                <Label key={p} className="font-mono text-xs font-normal">
-                  <Checkbox
-                    checked={picked.includes(p)}
-                    onCheckedChange={(c) => setPicked((s) => (c ? [...s, p] : s.filter((x) => x !== p)))}
-                  />
-                  {p}
-                </Label>
-              ))}
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Batal
-          </Button>
-          <Button onClick={submit} disabled={create.isPending || name.trim().length < 2 || picked.length === 0}>
-            {create.isPending ? "Membuat…" : "Buat key"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Batal
+            </Button>
+            <form.AppForm>
+              <form.SubmitButton>{create.isPending ? "Membuat…" : "Buat key"}</form.SubmitButton>
+            </form.AppForm>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

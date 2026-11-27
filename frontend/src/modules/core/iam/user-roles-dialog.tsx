@@ -3,6 +3,7 @@ import { CircleAlert, FolderClosed, Search, ShieldCheck } from "lucide-react";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -36,40 +37,60 @@ export function UserRolesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const queryClient = useQueryClient();
-  const roles = $api.useQuery("get", "/api/roles");
   const current = $api.useQuery("get", "/api/users/{userId}/roles", {
     params: { path: { userId: user.id } },
   });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-none max-md:overflow-hidden">
+        {/* Remounts once the user's roles arrive, so they become the form's starting values. */}
+        <UserRolesForm
+          key={current.data ? "loaded" : "loading"}
+          user={user}
+          initialRoleIds={current.data?.roleIds ?? []}
+          currentLoading={current.isLoading}
+          currentFailed={current.isError}
+          onOpenChange={onOpenChange}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function UserRolesForm({
+  user,
+  initialRoleIds,
+  currentLoading,
+  currentFailed,
+  onOpenChange,
+}: {
+  user: User;
+  initialRoleIds: string[];
+  currentLoading: boolean;
+  currentFailed: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const roles = $api.useQuery("get", "/api/roles");
   const setRoles = $api.useMutation("put", "/api/users/{userId}/roles");
 
-  const [draft, setDraft] = useState<Set<string> | null>(null);
-  const selected = draft ?? new Set(current.data?.roleIds);
-
-  const toggle = (roleId: string, checked: boolean) =>
-    setDraft((prev) => {
-      const next = new Set(prev ?? current.data?.roleIds);
-      if (checked) next.add(roleId);
-      else next.delete(roleId);
-      return next;
-    });
-
-  const save = () => {
-    setRoles.mutate(
-      { params: { path: { userId: user.id } }, body: { roleIds: [...selected] } },
-      {
-        onSuccess: () => {
-          toast.success("Peran diperbarui.");
-          void queryClient.invalidateQueries({ queryKey: ["get", "/api/users/{userId}/roles"] });
-  // Refreshes the users list too, so its "Peran" column updates immediately.
-          void queryClient.invalidateQueries({ queryKey: ["get", "/api/users"] });
-          onOpenChange(false);
-        },
-        onError: (e: unknown) =>
-          toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal memperbarui peran."),
-      },
-    );
-  };
+  const form = useAppForm({
+    defaultValues: { roleIds: initialRoleIds },
+    onSubmit: async ({ value }) => {
+      try {
+        await setRoles.mutateAsync({ params: { path: { userId: user.id } }, body: { roleIds: value.roleIds } });
+      } catch (e) {
+        toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal memperbarui peran.");
+        return;
+      }
+      toast.success("Peran diperbarui.");
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/users/{userId}/roles"] });
+      // Refreshes the users list too, so its "Peran" column updates immediately.
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/users"] });
+      onOpenChange(false);
+    },
+  });
 
   const [search, setSearch] = useState("");
   const query = search.trim().toLocaleLowerCase("id");
@@ -78,12 +99,11 @@ export function UserRolesDialog({
       value.toLocaleLowerCase("id").includes(query)
     )
   ));
-  const failed = roles.isError || current.isError;
-  const loading = roles.isLoading || current.isLoading;
+  const failed = roles.isError || currentFailed;
+  const loading = roles.isLoading || currentLoading;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-none max-md:overflow-hidden">
+    <form noValidate onSubmit={submitHandler(form)} className="flex min-h-0 flex-1 flex-col">
         <DialogHeader className="shrink-0 border-b bg-card px-4 py-4 text-left sm:px-8">
           <div className="mx-auto flex w-full max-w-6xl items-center gap-3 pr-8">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -99,7 +119,9 @@ export function UserRolesDialog({
           <div className="mx-auto max-w-6xl space-y-6 py-5">
             <div className="relative max-w-md">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input aria-label="Cari peran, grup, atau key" placeholder="Cari peran, grup, atau key" className="bg-background pl-9" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <Input aria-label="Cari peran, grup, atau key" placeholder="Cari peran, grup, atau key" className="bg-background pl-9" value={search} onChange={(event) => setSearch(event.target.value)}
+                // Enter only narrows the list; it must not submit the form.
+                onKeyDown={(event) => event.key === "Enter" && event.preventDefault()} />
             </div>
           {loading &&
             rangeKeys(3, "sk").map((k) => <Skeleton key={k} className="h-6 w-full" />)}
@@ -113,7 +135,11 @@ export function UserRolesDialog({
           {!loading && !failed && groups.length === 0 && (
             <p className="text-sm text-muted-foreground">{query ? "Tidak ada peran yang cocok." : "Belum ada peran."}</p>
           )}
-          {!loading && !failed && groups.map(([group, members]) => (
+          {!loading && !failed && (
+            <form.AppField name="roleIds">
+              {(field) => (
+                <>
+          {groups.map(([group, members]) => (
             <fieldset key={group} className="min-w-0">
               <legend className="mb-2.5 max-w-full">
                 <span className="flex items-center gap-2 text-sm font-semibold">
@@ -126,8 +152,12 @@ export function UserRolesDialog({
                   <Label key={role.id} className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3.5 transition-colors hover:border-primary/40 has-[[data-state=checked]]:border-primary/50 has-[[data-state=checked]]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-default">
                     <Checkbox
                       className="mt-0.5"
-                      checked={selected.has(role.id)}
-                      onCheckedChange={(checked) => toggle(role.id, checked === true)}
+                      checked={field.state.value.includes(role.id)}
+                      onCheckedChange={(checked) =>
+                        field.handleChange((ids) =>
+                          checked === true ? [...ids, role.id] : ids.filter((id) => id !== role.id),
+                        )
+                      }
                       disabled={role.isSystem && role.key === "super_admin"}
                     />
                     <span className="grid min-w-0 gap-1">
@@ -149,21 +179,31 @@ export function UserRolesDialog({
               </div>
             </fieldset>
           ))}
+                  <FieldErrors />
+                </>
+              )}
+            </form.AppField>
+          )}
         </div>
 
         </div>
         <DialogFooter className="shrink-0 border-t bg-card px-4 py-3 sm:px-8">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-end gap-2">
-          {!loading && !failed && <span className="mr-auto text-sm text-muted-foreground"><strong className="text-foreground">{selected.size}</strong> peran dipilih</span>}
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={setRoles.isPending}>
+          {!loading && !failed && (
+            <form.Subscribe selector={(s) => s.values.roleIds.length}>
+              {(count) => <span className="mr-auto text-sm text-muted-foreground"><strong className="text-foreground">{count}</strong> peran dipilih</span>}
+            </form.Subscribe>
+          )}
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={setRoles.isPending}>
             Batal
           </Button>
-          <Button onClick={save} disabled={loading || failed || setRoles.isPending}>
-            {setRoles.isPending ? "Menyimpan…" : "Simpan"}
-          </Button>
+          <form.AppForm>
+            <form.SubmitButton disabled={loading || failed}>
+              {setRoles.isPending ? "Menyimpan…" : "Simpan"}
+            </form.SubmitButton>
+          </form.AppForm>
           </div>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </form>
   );
 }

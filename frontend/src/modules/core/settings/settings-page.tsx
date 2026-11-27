@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo } from "react";
+import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, HardDrive, Info, RotateCcw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 
+import { submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
 import { useThemeConfig } from "@/components/themes/active-theme";
 import { DEFAULT_STYLE, DEFAULT_THEME } from "@/components/themes/theme.config";
@@ -40,56 +42,67 @@ export function SettingsPage({ section }: { section: string }) {
 
   const group = page.data?.groups.find((g) => g.key === section);
 
-  // The server's values for this group, flattened to `group.key → value`.
+  // The server's values for this group, flattened to `key(field.id) → value`.
   const saved = useMemo(() => {
     const map: Record<string, Value> = {};
-    for (const field of group?.fields ?? []) map[field.id] = field.value;
+    for (const field of group?.fields ?? []) map[key(field.id)] = field.value;
     return map;
   }, [group]);
+  const isChanged = (values: Record<string, Value>, id: string) =>
+    values[key(id)] !== undefined && values[key(id)] !== saved[key(id)];
 
-  const [draft, setDraft] = useState<Record<string, Value>>({});
-  useEffect(() => setDraft(saved), [saved]);
+  const form = useAppForm({
+    defaultValues: saved,
+    onSubmit: async ({ value, formApi }) => {
+      const values = Object.fromEntries(
+        (group?.fields ?? []).filter((f) => isChanged(value, f.id)).map((f) => [f.id, value[key(f.id)]]),
+      );
+      if (Object.keys(values).length === 0) return;
+      try {
+        await save.mutateAsync({ body: { values } });
+      } catch (e) {
+        toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal menyimpan pengaturan.");
+        return;
+      }
+      // A secret is never sent back, so the refetch may not change `saved` and the effect below
+      // would not fire: clear typed secrets now, or they would stay "Belum disimpan".
+      const secrets = (group?.fields ?? []).filter((f) => f.kind === "secret").map((f) => key(f.id));
+      formApi.reset({ ...value, ...Object.fromEntries(secrets.map((k) => [k, saved[k]])) });
+      // Prefix match: also covers the page's own query, whatever its init key looks like.
+      // The refetch changes `saved`, which the effect below makes the form's new baseline.
+      void queryClient.invalidateQueries({
+        queryKey: ["get", "/api/settings"],
+      });
+      // The app name, time zone and date format are read everywhere through this one.
+      void queryClient.invalidateQueries({
+        queryKey: ["get", "/api/settings/public"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["get", "/api/me/profile"],
+      });
+      toast.success("Pengaturan disimpan.");
+    },
+  });
+  // New server data (first load, after a save) becomes the form's values and its baseline.
+  useEffect(() => form.reset(saved), [form, saved]);
+  const formId = useId();
+  const draft = useStore(form.store, (s) => s.values);
 
   // A picked theme or style previews across the whole app at once; leaving without saving puts the saved one back.
   const { setActiveTheme, setActiveStyle } = useThemeConfig();
-  usePreview(draft["display.theme"], saved["display.theme"], setActiveTheme);
-  usePreview(draft["display.style"], saved["display.style"], setActiveStyle);
+  usePreview(draft[key("display.theme")], saved[key("display.theme")], setActiveTheme);
+  usePreview(draft[key("display.style")], saved[key("display.style")], setActiveStyle);
   const look: Look = {
-    theme: String(draft["display.theme"] ?? DEFAULT_THEME),
-    style: String(draft["display.style"] ?? DEFAULT_STYLE),
+    theme: String(draft[key("display.theme")] ?? DEFAULT_THEME),
+    style: String(draft[key("display.style")] ?? DEFAULT_STYLE),
   };
 
-  const changed = Object.keys(draft).filter((id) => draft[id] !== saved[id]);
-  const set = (id: string, value: Value) => setDraft((d) => ({ ...d, [id]: value }));
-
-  const handleSave = () => {
-    const values = Object.fromEntries(changed.map((id) => [id, draft[id]]));
-    save.mutate(
-      { body: { values } },
-      {
-        onSuccess: () => {
-          // Prefix match: also covers the page's own query, whatever its init key looks like.
-          void queryClient.invalidateQueries({
-            queryKey: ["get", "/api/settings"],
-          });
-          // The app name, time zone and date format are read everywhere through this one.
-          void queryClient.invalidateQueries({
-            queryKey: ["get", "/api/settings/public"],
-          });
-          void queryClient.invalidateQueries({
-            queryKey: ["get", "/api/me/profile"],
-          });
-          toast.success("Pengaturan disimpan.");
-        },
-        onError: (e: unknown) =>
-          toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal menyimpan pengaturan."),
-      },
-    );
-  };
+  const changed = (group?.fields ?? []).filter((f) => isChanged(draft, f.id));
 
   const testAction =
     group?.key === "email" && canUpdate ? (
       <Button
+        type="button"
         variant="outline"
         size="sm"
         disabled={changed.length > 0 || testEmail.isPending}
@@ -110,6 +123,7 @@ export function SettingsPage({ section }: { section: string }) {
       </Button>
     ) : group?.key === "storage" && canUpdate ? (
       <Button
+        type="button"
         variant="outline"
         size="sm"
         disabled={changed.length > 0 || testStorage.isPending}
@@ -135,6 +149,7 @@ export function SettingsPage({ section }: { section: string }) {
       </Button>
     ) : group?.key === "notifications" && canUpdate ? (
       <Button
+        type="button"
         variant="outline"
         size="sm"
         disabled={changed.length > 0 || testNotifications.isPending}
@@ -172,13 +187,21 @@ export function SettingsPage({ section }: { section: string }) {
       pageHeaderAction={
         canUpdate && (
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setDraft(saved)} disabled={changed.length === 0 || save.isPending}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => form.reset()}
+              disabled={changed.length === 0 || save.isPending}
+            >
               <RotateCcw className="mr-2 size-4" /> Batalkan
             </Button>
-            <Button onClick={handleSave} disabled={changed.length === 0 || save.isPending}>
-              <Save className="mr-2 size-4" />
-              {save.isPending ? "Menyimpan…" : changed.length > 0 ? `Simpan (${changed.length})` : "Simpan"}
-            </Button>
+            {/* In the page header, outside the `<form>`: `form={formId}` makes it that form's submit. */}
+            <form.AppForm>
+              <form.SubmitButton form={formId} disabled={changed.length === 0 || save.isPending}>
+                <Save className="mr-2 size-4" />
+                {save.isPending ? "Menyimpan…" : changed.length > 0 ? `Simpan (${changed.length})` : "Simpan"}
+              </form.SubmitButton>
+            </form.AppForm>
           </div>
         )
       }
@@ -189,27 +212,30 @@ export function SettingsPage({ section }: { section: string }) {
         {page.data && !group && <p className="text-sm text-muted-foreground">Bagian pengaturan tidak ditemukan.</p>}
 
         {group && (
-          <div className="flex flex-col gap-3">
+          <form id={formId} noValidate onSubmit={submitHandler(form)} className="flex flex-col gap-3">
             <div className="divide-y rounded-lg border bg-card shadow-(--shadow-card)">
               {group.fields.map((field) => (
-                <FieldRow
-                  key={field.id}
-                  field={field}
-                  value={draft[field.id] ?? field.value}
-                  changed={draft[field.id] !== undefined && draft[field.id] !== saved[field.id]}
-                  disabled={!canUpdate || save.isPending}
-                  onChange={(v) => set(field.id, v)}
-                  look={look}
-                  note={
-                    field.kind !== "theme"
-                      ? undefined
-                      : field.id === "display.theme" && draft["display.primary_color"]
-                        ? `Warna utama kustom ${String(draft["display.primary_color"])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
-                        : draft[field.id] !== saved[field.id]
-                          ? "Ini baru pratinjau di layar Anda. Klik Simpan untuk menerapkannya ke semua pengguna."
-                          : undefined
-                  }
-                />
+                <form.Field key={field.id} name={key(field.id)}>
+                  {(f) => (
+                    <FieldRow
+                      field={field}
+                      value={f.state.value ?? field.value}
+                      changed={isChanged(draft, field.id)}
+                      disabled={!canUpdate || save.isPending}
+                      onChange={(v) => f.handleChange(v)}
+                      look={look}
+                      note={
+                        field.kind !== "theme"
+                          ? undefined
+                          : field.id === "display.theme" && draft[key("display.primary_color")]
+                            ? `Warna utama kustom ${String(draft[key("display.primary_color")])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
+                            : draft[key(field.id)] !== saved[key(field.id)]
+                              ? "Ini baru pratinjau di layar Anda. Klik Simpan untuk menerapkannya ke semua pengguna."
+                              : undefined
+                      }
+                    />
+                  )}
+                </form.Field>
               ))}
             </div>
             {testAction && (
@@ -218,11 +244,19 @@ export function SettingsPage({ section }: { section: string }) {
                 <span className="text-sm text-muted-foreground">Memakai nilai yang sudah disimpan.</span>
               </div>
             )}
-          </div>
+          </form>
         )}
       </div>
     </PageContainer>
   );
+}
+
+/**
+ * A setting id as a form field name. Ids look like `display.theme` and TanStack Form reads a
+ * dot in a name as nesting, so the form keeps a flat record keyed `display/theme`.
+ */
+function key(id: string) {
+  return id.replaceAll(".", "/");
 }
 
 /** Shows `draft` app-wide while it differs from `saved`; puts `saved` back on leave. */

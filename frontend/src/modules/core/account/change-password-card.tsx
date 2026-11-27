@@ -1,11 +1,8 @@
-import { useState } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { KeyRound, LockKeyhole } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RequiredMark } from "@/components/field-label";
+import { submitHandler, useAppForm } from "@/components/form";
 import { SectionCard } from "@/components/shared/section-card";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
@@ -14,6 +11,27 @@ import { logout } from "@/lib/auth";
 const MIN_LENGTH = 8;
 // Mirrors IsStrongPasswordField on the API: a weak password is rejected at 400, not here.
 const STRENGTH = /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/;
+
+const schema = z
+  .object({
+    currentPassword: z.string().min(1, "Password saat ini wajib diisi."),
+    newPassword: z
+      .string()
+      .min(MIN_LENGTH, `Minimal ${MIN_LENGTH} karakter.`)
+      // Only once it is long enough, so a short password shows one message, not two.
+      .refine((s) => s.length < MIN_LENGTH || STRENGTH.test(s), "Harus mengandung huruf kecil, huruf besar, dan angka."),
+    // Not part of ChangePasswordDto: a client-side match check.
+    confirm: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirm, {
+    path: ["confirm"],
+    message: "Konfirmasi tidak cocok.",
+    // Check the match even while another field is still wrong.
+    when: (p) => {
+      const v = p.value as { newPassword?: unknown; confirm?: unknown };
+      return typeof v.newPassword === "string" && typeof v.confirm === "string";
+    },
+  });
 
 // Field errors carry the real reason; the RFC 9457 detail is only "Validasi data gagal".
 function errorMessage(e: unknown): string {
@@ -25,93 +43,54 @@ function errorMessage(e: unknown): string {
 /** Change password (T1.14). */
 export function ChangePasswordCard() {
   const change = $api.useMutation("post", "/api/auth/change-password");
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-
-  const mismatch = confirm.length > 0 && next !== confirm;
-  const tooShort = next.length > 0 && next.length < MIN_LENGTH;
-  const tooWeak = next.length >= MIN_LENGTH && !STRENGTH.test(next);
-  const canSubmit =
-    current.length > 0 &&
-    next.length >= MIN_LENGTH &&
-    STRENGTH.test(next) &&
-    next === confirm &&
-    !change.isPending;
-
-  const handleSubmit = () => {
-    change.mutate(
-      { body: { currentPassword: current, newPassword: next } },
-      {
-        onSuccess: async () => {
-          toast.success("Password diubah. Silakan masuk kembali.");
-          await logout();
-          globalThis.location.href = "/";
-        },
-        onError: (e: unknown) => toast.error(errorMessage(e)),
-      },
-    );
-  };
+  const form = useAppForm({
+    defaultValues: { currentPassword: "", newPassword: "", confirm: "" },
+    // onChange keeps the live "too short / too weak / no match" feedback while typing.
+    validators: { onChange: schema },
+    onSubmit: async ({ value }) => {
+      try {
+        await change.mutateAsync({ body: { currentPassword: value.currentPassword, newPassword: value.newPassword } });
+      } catch (e) {
+        toast.error(errorMessage(e));
+        return;
+      }
+      toast.success("Password diubah. Silakan masuk kembali.");
+      await logout();
+      globalThis.location.href = "/";
+    },
+  });
 
   return (
     <SectionCard icon={LockKeyhole} title="Ganti password" className="h-full">
-      <div className="grid gap-3">
-        <div className="grid gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="currentPassword">
-              Password saat ini <RequiredMark />
-            </Label>
-            <Input
-              id="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="newPassword">
-              Password baru <RequiredMark />
-            </Label>
-            <Input
-              id="newPassword"
-              type="password"
-              autoComplete="new-password"
-              value={next}
-              onChange={(e) => setNext(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            {/* Not part of ChangePasswordDto — a client-side match check that `canSubmit` enforces. */}
-            <Label htmlFor="confirmPassword">
-              Konfirmasi password baru <RequiredMark />
-            </Label>
-            <Input
-              id="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-          </div>
-          </div>
-          {tooShort && <p className="text-xs text-destructive">Minimal {MIN_LENGTH} karakter.</p>}
-          {tooWeak && <p className="text-xs text-destructive">Harus mengandung huruf kecil, huruf besar, dan angka.</p>}
-          {mismatch && <p className="text-xs text-destructive">Konfirmasi tidak cocok.</p>}
-          {!tooShort && !tooWeak && !mismatch && (
-            <p className="text-xs text-muted-foreground">
-              Minimal {MIN_LENGTH} karakter, dengan huruf kecil, huruf besar, dan angka.
-            </p>
-          )}
+      <form noValidate onSubmit={submitHandler(form)} className="grid gap-3">
+        <form.AppField name="currentPassword">
+          {(f) => <f.TextField label="Password saat ini" required type="password" autoComplete="current-password" />}
+        </form.AppField>
+        <div className="grid items-start gap-3 sm:grid-cols-2">
+          <form.AppField name="newPassword">
+            {(f) => (
+              <f.TextField
+                label="Password baru"
+                required
+                type="password"
+                autoComplete="new-password"
+                description={`Minimal ${MIN_LENGTH} karakter, dengan huruf kecil, huruf besar, dan angka.`}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="confirm">
+            {(f) => <f.TextField label="Konfirmasi password baru" required type="password" autoComplete="new-password" />}
+          </form.AppField>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button onClick={handleSubmit} disabled={!canSubmit}>
-            <KeyRound className="size-4" /> Ubah password
-          </Button>
+          <form.AppForm>
+            <form.SubmitButton>
+              <KeyRound className="size-4" /> Ubah password
+            </form.SubmitButton>
+          </form.AppForm>
           <span className="text-xs text-muted-foreground">Semua sesi akan keluar, termasuk yang ini.</span>
         </div>
-      </div>
+      </form>
     </SectionCard>
   );
 }

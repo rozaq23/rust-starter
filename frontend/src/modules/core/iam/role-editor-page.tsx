@@ -1,19 +1,19 @@
+import { useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
-import { RequiredMark } from '@/components/field-label'
+import { FieldLabel } from '@/components/field-label'
+import { FieldErrors, submitHandler, useAppForm } from '@/components/form'
 import { PageContainer } from '@/components/layout/page-container'
 import { PermissionPicker } from '@/components/permission-picker'
 import { EmptyState } from '@/components/shared/empty-state'
 import { SectionCard } from '@/components/shared/section-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useMe } from '@/hooks/use-me'
 import { $api } from '@/lib/api'
 import { ApiClientError } from '@/lib/api-error'
@@ -26,6 +26,11 @@ import type { components } from '@/lib/api-types'
 type Role = components['schemas']['RoleResponseDto']
 
 const KEY_PATTERN = /^[a-z][a-z0-9_]*$/
+const FORM_ID = 'role-editor-form'
+
+/** A new role's key: the typed part (2+ characters) plus the group prefix must be a valid key. */
+const keyValid = (groupName: string, typed: string) =>
+  KEY_PATTERN.test(roleKeyWithGroup(groupName, typed)) && typed.trim().length >= 2
 
 /** Loads a role by id for the edit page: skeleton, not-found, then the form. */
 export function RoleEditorLoader({ roleId }: { roleId: string }) {
@@ -64,7 +69,7 @@ export function RoleEditorLoader({ roleId }: { roleId: string }) {
     )
   }
 
-  // Key by id so the form's state initializers re-run if the target role changes.
+  // Key by id so the form's default values are taken again if the target role changes.
   return <RoleEditorPage key={role.data.id} role={role.data} />
 }
 
@@ -78,10 +83,75 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
   const create = $api.useMutation('post', '/api/roles')
   const update = $api.useMutation('patch', '/api/roles/{id}')
 
-  const [key, setKey] = useState(role?.key ?? '')
-  const [name, setName] = useState(role?.name ?? '')
-  const [description, setDescription] = useState(role?.description ?? '')
-  const [groupName, setGroupName] = useState(role?.groupName ?? '')
+  const goBack = () => void navigate({ to: '/core/roles' })
+
+  const schema = z
+    .object({
+      key: z.string(),
+      name: z.string().trim().min(1, 'Nama peran wajib diisi.'),
+      description: z.string(),
+      groupName: z.string(),
+      isActive: z.boolean(),
+      permissionKeys: z.array(z.string()),
+    })
+    .superRefine((v, ctx) => {
+      // The key is fixed after creation, so only a new role's key is checked.
+      if (!isEdit && !keyValid(v.groupName, v.key))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['key'],
+          message: 'Kunci tidak valid (huruf kecil, angka, garis bawah; minimal 2 karakter).',
+        })
+    })
+
+  const form = useAppForm({
+    defaultValues: {
+      key: role?.key ?? '',
+      name: role?.name ?? '',
+      description: role?.description ?? '',
+      groupName: role?.groupName ?? '',
+      isActive: role?.isActive ?? true,
+      permissionKeys: role?.permissionKeys.filter((k) => k !== '*') ?? [],
+    },
+    validators: { onSubmit: schema },
+    onSubmit: async ({ value }) => {
+      try {
+        if (isEdit) {
+          await update.mutateAsync({
+            // Sends the trimmed string even when empty, so a cleared description is really removed.
+            params: { path: { id: role.id } },
+            body: {
+              name: value.name.trim(),
+              description: value.description.trim(),
+              groupName: value.groupName.trim(),
+              isActive: value.isActive,
+              permissionKeys: value.permissionKeys,
+            },
+          })
+        } else {
+          await create.mutateAsync({
+            body: {
+              key: roleKeyWithGroup(value.groupName, value.key),
+              name: value.name.trim(),
+              description: value.description.trim() || undefined,
+              groupName: value.groupName.trim() || undefined,
+              permissionKeys: value.permissionKeys,
+            },
+          })
+        }
+      } catch (e) {
+        toast.error(e instanceof ApiClientError ? e.userMessage : 'Gagal menyimpan peran.')
+        return
+      }
+      toast.success(isEdit ? 'Peran diperbarui.' : 'Peran dibuat.')
+      void queryClient.invalidateQueries({ queryKey: ['get', '/api/roles'] })
+      // Drops the per-id detail cache so re-opening the edit page refetches.
+      queryClient.removeQueries({ queryKey: ['get', '/api/roles/{id}'] })
+      goBack()
+    },
+  })
+
+  const groupName = useStore(form.store, (s) => s.values.groupName)
   const roles = $api.useQuery('get', '/api/roles')
   const groupSuggestions = useMemo(() => {
     const typed = groupName.trim().toLowerCase()
@@ -90,10 +160,6 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
       .filter((g) => g.toLowerCase() !== typed && g.toLowerCase().includes(typed))
       .toSorted((a, b) => a.localeCompare(b, 'id'))
   }, [roles.data, groupName])
-  const [isActive, setIsActive] = useState(role?.isActive ?? true)
-  const [selected, setSelected] = useState<Set<string>>(
-    new Set(role?.permissionKeys.filter((k) => k !== '*') ?? []),
-  )
 
   // Permissions already on the role can always be toggled — removing is never an escalation.
   const heldKeys = useMemo(() => new Set<string>(heldPermissions), [heldPermissions])
@@ -105,55 +171,6 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
 
   const busy = create.isPending || update.isPending
   const keyPrefix = isEdit ? '' : roleKeyPrefix(groupName)
-  const fullKey = isEdit ? key : roleKeyWithGroup(groupName, key)
-  const keyValid = KEY_PATTERN.test(fullKey) && key.trim().length >= 2
-
-  const goBack = () => void navigate({ to: '/core/roles' })
-
-  const save = () => {
-    if (!name.trim()) {
-      toast.error('Nama peran wajib diisi.')
-      return
-    }
-    if (!isEdit && !keyValid) {
-      toast.error('Kunci tidak valid (huruf kecil, angka, garis bawah; minimal 2 karakter).')
-      return
-    }
-    const permissionKeys = [...selected]
-    const onSuccess = () => {
-      toast.success(isEdit ? 'Peran diperbarui.' : 'Peran dibuat.')
-      void queryClient.invalidateQueries({ queryKey: ['get', '/api/roles'] })
-      // Drops the per-id detail cache so re-opening the edit page refetches.
-      queryClient.removeQueries({ queryKey: ['get', '/api/roles/{id}'] })
-      goBack()
-    }
-    const onError = (e: unknown) =>
-      toast.error(e instanceof ApiClientError ? e.userMessage : 'Gagal menyimpan peran.')
-
-    if (isEdit) {
-      update.mutate(
-        {
-          // Sends the trimmed string even when empty, so a cleared description is really removed.
-          params: { path: { id: role.id } },
-          body: { name: name.trim(), description: description.trim(), groupName: groupName.trim(), isActive, permissionKeys },
-        },
-        { onSuccess, onError },
-      )
-    } else {
-      create.mutate(
-        {
-          body: {
-            key: fullKey,
-            name: name.trim(),
-            description: description.trim() || undefined,
-            groupName: groupName.trim() || undefined,
-            permissionKeys,
-          },
-        },
-        { onSuccess, onError },
-      )
-    }
-  }
 
   return (
     <PageContainer
@@ -163,129 +180,125 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
       backTitle="Kembali ke Peran"
       pageHeaderAction={
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={goBack} disabled={busy}>
+          <Button type="button" variant="outline" onClick={goBack} disabled={busy}>
             Batal
           </Button>
-          <Button onClick={save} disabled={busy}>
-            <ShieldCheck className="mr-2 h-4 w-4" />
-            {busy ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Buat peran'}
-          </Button>
+          {/* Sits in the page header, outside the <form>; `form=` ties it to the form below. */}
+          <form.AppForm>
+            <form.SubmitButton form={FORM_ID}>
+              <ShieldCheck className="mr-2 h-4 w-4" />
+              {busy ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Buat peran'}
+            </form.SubmitButton>
+          </form.AppForm>
         </div>
       }
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
-        <SectionCard
-          icon={ShieldCheck}
-          title="Detail"
-          className="self-start lg:sticky lg:top-4"
-          bodyClassName="space-y-4"
-        >
+        <SectionCard icon={ShieldCheck} title="Detail" className="self-start lg:sticky lg:top-4">
+          {/* Only the details are in the <form>, so Enter in the permission search does not save. */}
+          <form id={FORM_ID} noValidate onSubmit={submitHandler(form)} className="space-y-4">
+            <form.AppField name="key">
+              {(field) => {
+                const invalid = field.state.value.length > 0 && !keyValid(groupName, field.state.value)
+                return (
+                  <div className="grid gap-1.5">
+                    {/* CreateRoleDto marks key required; the schema blocks create while it is invalid. */}
+                    <FieldLabel htmlFor="role-key" required={!isEdit}>
+                      Kunci
+                    </FieldLabel>
+                    {isEdit ? (
+                      <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 font-mono text-sm text-muted-foreground">
+                        {field.state.value}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center">
+                          {keyPrefix && (
+                            <span className="flex h-9 items-center rounded-l-md border border-r-0 bg-muted/40 px-2 font-mono text-sm text-muted-foreground">
+                              {keyPrefix}_
+                            </span>
+                          )}
+                          <Input
+                            id="role-key"
+                            name={field.name}
+                            placeholder="support_agent"
+                            value={field.state.value}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            onBlur={field.handleBlur}
+                            aria-invalid={invalid}
+                            className={cn('font-mono', keyPrefix && 'rounded-l-none')}
+                          />
+                        </div>
+                        <p className={cn('text-xs', invalid ? 'text-destructive' : 'text-muted-foreground')}>
+                          Huruf kecil, angka, dan garis bawah. Diawali nama Kelompok dan ikut berganti bila
+                          Kelompok diubah.
+                        </p>
+                        <FieldErrors />
+                      </>
+                    )}
+                  </div>
+                )
+              }}
+            </form.AppField>
 
-          <div className="grid gap-1.5">
-            {/* CreateRoleDto marks key required, and `save()` blocks create while it is invalid. */}
-            <Label htmlFor="role-key">
-              Kunci {!isEdit ? <RequiredMark /> : null} {/* selalu terisi */}
-            </Label>
-            {isEdit ? (
-              <>
-                <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 font-mono text-sm text-muted-foreground">
-                  {key}
+            {/* UpdateRoleDto marks name optional, but the schema rejects an empty one. */}
+            <form.AppField name="name">
+              {(f) => <f.TextField label="Nama" required placeholder="Agen Dukungan" />}
+            </form.AppField>
+
+            <div className="grid gap-1.5">
+              <form.AppField name="groupName">
+                {(f) => <f.TextField label="Kelompok" placeholder="Gudang, Keuangan, HR…" maxLength={50} />}
+              </form.AppField>
+              {groupSuggestions.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {groupSuggestions.map((g) => (
+                    <Button
+                      key={g}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => form.setFieldValue('groupName', g)}
+                    >
+                      {g}
+                    </Button>
+                  ))}
                 </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center">
-                  {keyPrefix && (
-                    <span className="flex h-9 items-center rounded-l-md border border-r-0 bg-muted/40 px-2 font-mono text-sm text-muted-foreground">
-                      {keyPrefix}_
-                    </span>
-                  )}
-                  <Input
-                    id="role-key"
-                    placeholder="support_agent"
-                    value={key}
-                    onChange={(e) => setKey(e.target.value)}
-                    aria-invalid={key.length > 0 && !keyValid}
-                    className={cn('font-mono', keyPrefix && 'rounded-l-none')}
-                  />
-                </div>
-                <p
-                  className={cn(
-                    'text-xs',
-                    key.length > 0 && !keyValid ? 'text-destructive' : 'text-muted-foreground',
-                  )}
-                >
-                  Huruf kecil, angka, dan garis bawah. Diawali nama Kelompok dan ikut berganti bila Kelompok diubah.
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="grid gap-1.5">
-            {/* UpdateRoleDto marks name optional, but `save()` rejects an empty one. */}
-            <Label htmlFor="role-name">
-              Nama <RequiredMark />
-            </Label>
-            <Input
-              id="role-name"
-              placeholder="Agen Dukungan"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="role-group">Kelompok {/* opsional */}</Label>
-            <Input
-              id="role-group"
-              placeholder="Gudang, Keuangan, HR…"
-              value={groupName}
-              maxLength={50}
-              onChange={(e) => setGroupName(e.target.value)}
-            />
-            {groupSuggestions.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {groupSuggestions.map((g) => (
-                  <Button key={g} type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={() => setGroupName(g)}>
-                    {g}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="role-desc">Deskripsi {/* opsional */}</Label>
-            <Textarea
-              id="role-desc"
-              placeholder="Menangani tiket dukungan pelanggan…"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-            />
-          </div>
-
-          {isEdit && !role?.isSystem && (
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div className="grid gap-0.5">
-                <Label htmlFor="role-active" className="font-medium">
-                  Aktif {/* selalu terisi */}
-                </Label>
-                <span className="text-xs text-muted-foreground">
-                  Peran nonaktif tidak memberi izin apa pun.
-                </span>
-              </div>
-              <Switch id="role-active" checked={isActive} onCheckedChange={setIsActive} />
+              )}
             </div>
-          )}
+
+            <form.AppField name="description">
+              {(f) => <f.TextareaField label="Deskripsi" placeholder="Menangani tiket dukungan pelanggan…" rows={3} />}
+            </form.AppField>
+
+            {isEdit && !role.isSystem && (
+              <form.AppField name="isActive">
+                {(f) => (
+                  <f.SwitchField
+                    label="Aktif"
+                    description="Peran nonaktif tidak memberi izin apa pun."
+                    className="rounded-lg border p-3"
+                  />
+                )}
+              </form.AppField>
+            )}
+          </form>
         </SectionCard>
 
-        <PermissionPicker
-          selected={selected}
-          onChange={setSelected}
-          isLocked={isLocked}
-          lockedReason="Anda tidak memegang izin ini, jadi tidak dapat memberikannya."
-        />
+        <form.AppField name="permissionKeys">
+          {(field) => (
+            <div className="grid min-w-0 gap-1.5">
+              <PermissionPicker
+                selected={new Set(field.state.value)}
+                onChange={(next) => field.handleChange([...next])}
+                isLocked={isLocked}
+                lockedReason="Anda tidak memegang izin ini, jadi tidak dapat memberikannya."
+              />
+              <FieldErrors />
+            </div>
+          )}
+        </form.AppField>
       </div>
     </PageContainer>
   )

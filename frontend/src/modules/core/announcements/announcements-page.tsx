@@ -2,21 +2,19 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
-import { DateTimePicker } from "@/components/date-time-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { useMe } from "@/hooks/use-me";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
@@ -185,6 +183,15 @@ export function AnnouncementsPage() {
   );
 }
 
+const announcementSchema = z.object({
+  title: z.string().trim().min(3, "Judul minimal 3 karakter."),
+  body: z.string(),
+  level: z.string(),
+  roleIds: z.array(z.string()),
+  startsAt: z.string(),
+  endsAt: z.string(),
+});
+
 function AnnouncementDialog({
   initial,
   roles,
@@ -196,99 +203,90 @@ function AnnouncementDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [body, setBody] = useState(initial?.body ?? "");
-  const [level, setLevel] = useState(initial?.level ?? "info");
-  const [roleIds, setRoleIds] = useState<string[]>(initial?.roleIds ?? []);
-  const [startsAt, setStartsAt] = useState(toLocalInput(initial?.startsAt ?? null));
-  const [endsAt, setEndsAt] = useState(toLocalInput(initial?.endsAt ?? null));
   const create = $api.useMutation("post", "/api/announcements");
   const update = $api.useMutation("put", "/api/announcements/{id}");
   const busy = create.isPending || update.isPending;
-
-  const submit = () => {
-    const payload = {
-      title,
-      body: body || null,
-      level,
-      roleIds,
-      startsAt: fromLocalInput(startsAt),
-      endsAt: fromLocalInput(endsAt),
-    };
-    const opts = {
-      onSuccess: () => {
-        toast.success(initial ? "Pengumuman diperbarui." : "Pengumuman dibuat.");
-        onSaved();
-      },
-      onError: (e: unknown) => toast.error(errorText(e, "Gagal menyimpan.")),
-    };
-    if (initial) update.mutate({ params: { path: { id: initial.id } }, body: payload }, opts);
-    else create.mutate({ body: payload }, opts);
-  };
+  const form = useAppForm({
+    defaultValues: {
+      title: initial?.title ?? "",
+      body: initial?.body ?? "",
+      level: initial?.level ?? "info",
+      roleIds: initial?.roleIds ?? [],
+      startsAt: toLocalInput(initial?.startsAt ?? null),
+      endsAt: toLocalInput(initial?.endsAt ?? null),
+    },
+    validators: { onSubmit: announcementSchema },
+    onSubmit: async ({ value }) => {
+      const payload = {
+        title: value.title,
+        body: value.body || null,
+        level: value.level,
+        roleIds: value.roleIds,
+        startsAt: fromLocalInput(value.startsAt),
+        endsAt: fromLocalInput(value.endsAt),
+      };
+      try {
+        if (initial) await update.mutateAsync({ params: { path: { id: initial.id } }, body: payload });
+        else await create.mutateAsync({ body: payload });
+      } catch (e) {
+        toast.error(errorText(e, "Gagal menyimpan."));
+        return;
+      }
+      toast.success(initial ? "Pengumuman diperbarui." : "Pengumuman dibuat.");
+      onSaved();
+    },
+  });
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{initial ? "Ubah pengumuman" : "Pengumuman baru"}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="ann-title">Judul</Label>
-            <Input id="ann-title" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="ann-body">Isi (opsional)</Label>
-            <Textarea id="ann-body" maxLength={2000} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="ann-level">Jenis</Label>
-            <Select value={level} onValueChange={setLevel}>
-              <SelectTrigger id="ann-level" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LEVELS.map((l) => (
-                  <SelectItem key={l.value} value={l.value}>
-                    {l.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Untuk peran (kosong = semua pengguna)</Label>
-            <div className="flex max-h-32 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto rounded-md border p-2.5">
-              {roles.map((r) => (
-                <Label key={r.id} className="font-normal">
-                  <Checkbox
-                    checked={roleIds.includes(r.id)}
-                    onCheckedChange={(c) => setRoleIds((ids) => (c ? [...ids, r.id] : ids.filter((i) => i !== r.id)))}
-                  />
-                  {r.name}
-                </Label>
-              ))}
-            </div>
-          </div>
+        <form noValidate onSubmit={submitHandler(form)} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>{initial ? "Ubah pengumuman" : "Pengumuman baru"}</DialogTitle>
+          </DialogHeader>
           <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="ann-start">Mulai (kosong = sekarang)</Label>
-              <DateTimePicker id="ann-start" value={startsAt} onChange={setStartsAt} placeholder="Sekarang" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="ann-end">Selesai (kosong = seterusnya)</Label>
-              <DateTimePicker id="ann-end" value={endsAt} onChange={setEndsAt} placeholder="Seterusnya" />
-            </div>
+            <form.AppField name="title">{(f) => <f.TextField label="Judul" required maxLength={120} />}</form.AppField>
+            <form.AppField name="body">
+              {(f) => <f.TextareaField label="Isi (opsional)" rows={3} maxLength={2000} />}
+            </form.AppField>
+            <form.AppField name="level">{(f) => <f.SelectField label="Jenis" options={LEVELS} />}</form.AppField>
+            <form.AppField name="roleIds">
+              {(field) => (
+                <div className="grid gap-1.5">
+                  <Label>Untuk peran (kosong = semua pengguna)</Label>
+                  <div className="flex max-h-32 flex-wrap gap-x-4 gap-y-1.5 overflow-y-auto rounded-md border p-2.5">
+                    {roles.map((r) => (
+                      <Label key={r.id} className="font-normal">
+                        <Checkbox
+                          checked={field.state.value.includes(r.id)}
+                          onCheckedChange={(c) =>
+                            field.handleChange((ids) => (c ? [...ids, r.id] : ids.filter((i) => i !== r.id)))
+                          }
+                        />
+                        {r.name}
+                      </Label>
+                    ))}
+                  </div>
+                  <FieldErrors />
+                </div>
+              )}
+            </form.AppField>
+            <form.AppField name="startsAt">
+              {(f) => <f.DateTimeField label="Mulai (kosong = sekarang)" placeholder="Sekarang" />}
+            </form.AppField>
+            <form.AppField name="endsAt">
+              {(f) => <f.DateTimeField label="Selesai (kosong = seterusnya)" placeholder="Seterusnya" />}
+            </form.AppField>
           </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Batal
-          </Button>
-          <Button onClick={submit} disabled={busy || title.trim().length < 3}>
-            {busy ? "Menyimpan…" : "Simpan"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Batal
+            </Button>
+            <form.AppForm>
+              <form.SubmitButton>{busy ? "Menyimpan…" : "Simpan"}</form.SubmitButton>
+            </form.AppForm>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

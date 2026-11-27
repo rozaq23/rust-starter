@@ -93,6 +93,53 @@ Every piece of UI in `frontend/` is built from the shadcn/ui components in
   `grep -rnE '<(button|input|select|textarea|label)(\s|$|>)' src --include=*.tsx | grep -v components/ui/`
   `grep -rnE 'type="(date|datetime-local|month|week|time)"' src --include=*.tsx | grep -v components/ui/`
 
+### Forms: TanStack Form, always
+
+Every form, whatever its size (login, a one-field dialog, a settings sheet), is a
+`useAppForm` from `frontend/src/components/form.tsx` (TanStack Form wired to shadcn). No
+`useState` per field, no hand-written "is it valid" checks before a mutation, no
+`toast.error` for a field mistake.
+
+- **Values** in `defaultValues`; **validation** as a zod schema in `validators.onSubmit`
+  (or `onChange`/`onBlur` where instant feedback helps), with the Indonesian message on the
+  rule; **the request** in `onSubmit`, awaiting `mutateAsync`. Server errors still go to a
+  toast; a field the server rejects can be marked with `formApi.setFieldMeta`.
+- **Markup:** a real `<form noValidate onSubmit={submitHandler(form)}>` (Enter submits;
+  `noValidate` stops the browser's own validation bubbles, zod reports instead), fields as
+  `<form.AppField name>{(f) => <f.TextField label … />}</form.AppField>` (also
+  `NumberField`, `TextareaField`, `SelectField`, `DateTimeField`, `SwitchField`,
+  `CheckboxField`), and `<form.AppForm><form.SubmitButton>` for submit. Other buttons in
+  the form are `type="button"`. In a dialog, put the `<form>` inside `DialogContent`
+  around header, fields and footer.
+- **A control with no field component** (role checkboxes, a permission picker, a media
+  picker) goes in `<form.AppField name>{(field) => …}</form.AppField>`, driven by
+  `field.state.value` / `field.handleChange`, with `<FieldErrors />` under it (plain
+  `form.Field` has no field context, so `FieldErrors` would throw there). A control
+  used in more than one form becomes a field component in `form.tsx`.
+- **Not forms:** a search box or filter bar that only narrows a list, and one-click actions
+  (a switch that saves immediately, a delete confirm). Those stay plain controlled inputs.
+- Reference: `modules/core/iam/user-password-dialog.tsx`.
+
+### Look and layout rules
+
+- **Use the theme tokens, never fixed values.** Corners are `rounded-sm/md/lg` (they
+  follow `--radius`), pills are `rounded-(--radius-pill)`, not `rounded-full` or
+  `rounded-[4px]`; full borders are `border` (width follows `--border-w`). Sheets that hold
+  content (cards, sections, tables, stat strips) carry `shadow-(--shadow-card)`. This is
+  what lets Pengaturan › Tampilan › Gaya (Brutal, Lembut, Terminal, …) restyle every page.
+  Colours come from tokens (`bg-primary`, `text-muted-foreground`, `bg-success/10`), never
+  hex or Tailwind palette colours (`bg-blue-500`).
+- **Empty pages:** `EmptyState` (`components/shared/empty-state.tsx`) when a list has no
+  rows. It fills the free space down to the footer without scrolling (its parent must be a
+  flex column) and shows the illustration with the page's icon. If the page has a create
+  or upload action, pass the same button as `action`, so it is also inside the card.
+- **Theme previews** in Pengaturan › Tampilan apply app-wide as soon as an option is
+  clicked and only become everyone's after Simpan; leaving without saving restores the
+  saved one. Any new appearance setting behaves the same way.
+- **Back-to-top** (`components/layout/back-to-top.tsx`) stays visible from 600px of scroll
+  down to the very bottom; it sits in the corner over the footer, so keep that corner of
+  the footer free.
+
 ## Before you call it done
 
 ```sh
