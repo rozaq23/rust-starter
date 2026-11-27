@@ -20,13 +20,8 @@ async fn menu_and_permissions_follow_roles() {
         let menu: Menu =
             serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
                 .unwrap();
-        // Without permissions only the ungrouped "Beranda" link is left.
-        let keys: Vec<_> = menu.sections[0]
-            .items
-            .iter()
-            .map(|i| i.key.as_str())
-            .collect();
-        assert_eq!(keys, ["core.dashboard"]);
+        // Without permissions nothing is left: Beranda is the rail's logo, not a menu item.
+        assert!(menu.sections.is_empty());
         let (k, v) = auth_header(&employee.token);
         let perms: PermissionSet = serde_json::from_str(
             &request
@@ -45,7 +40,7 @@ async fn menu_and_permissions_follow_roles() {
             serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
                 .unwrap();
         let items = &menu.sections[0].items;
-        assert_eq!(items.len(), 14);
+        assert_eq!(items.len(), 13);
         let iam = items
             .iter()
             .filter(|i| i.group_label.as_deref() == Some("Identity & Access"));

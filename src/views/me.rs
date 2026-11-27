@@ -39,19 +39,12 @@ const CONTENT: Option<&str> = Some("Konten");
 const SETTINGS: Option<&str> = Some("Pengaturan");
 
 /// The sidebar: `(section key, label, entries)`. Add an entry here when you add a page;
-/// icons are keys of `ITEM_ICONS` in frontend/src/lib/menu-icons.ts.
+/// icons are keys of `ITEM_ICONS` in frontend/src/lib/menu-icons.ts. Beranda (`/dashboard`)
+/// is not an entry: the rail's logo links there.
 const MENU: &[(&str, &str, &[MenuEntry])] = &[(
     "core",
     "Core System",
     &[
-        entry(
-            "core.dashboard",
-            "Beranda",
-            "/dashboard",
-            "layout-dashboard",
-            None,
-            None,
-        ),
         entry(
             "core.users",
             "Users",
