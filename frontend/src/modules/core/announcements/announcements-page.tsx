@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageContainer } from "@/components/layout/page-container";
+import { DateTimePicker } from "@/components/date-time-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,7 @@ const LEVELS = [
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
 
-/** ISO timestamp → `<input type="datetime-local">` value in the browser's zone. */
+/** ISO timestamp → the `yyyy-MM-ddTHH:mm` value DateTimePicker holds, in the browser's zone. */
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -261,11 +262,11 @@ function AnnouncementDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="ann-start">Mulai (kosong = sekarang)</Label>
-              <Input id="ann-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+              <DateTimePicker id="ann-start" value={startsAt} onChange={setStartsAt} placeholder="Sekarang" />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="ann-end">Selesai (kosong = seterusnya)</Label>
-              <Input id="ann-end" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+              <DateTimePicker id="ann-end" value={endsAt} onChange={setEndsAt} placeholder="Seterusnya" />
             </div>
           </div>
         </div>

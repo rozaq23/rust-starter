@@ -77,11 +77,18 @@ Every piece of UI in `frontend/` is built from the shadcn/ui components in
 - **Customise through variants**, not one-off class strings: add a variant to the
   component in `components/ui/` (as `Alert` has `warning`/`info`) instead of copying the
   same long `className` into several pages.
+- **No browser-native pickers either.** Wrapping one in `Input` does not make it shadcn:
+  `type="date"`, `"datetime-local"`, `"month"`, `"week"` open the browser's own popup, which
+  ignores the theme. Dates go through `DateTimePicker` (`components/date-time-picker.tsx`,
+  shadcn `Calendar` in a `Popover`); build a date-only one the same way when needed. The
+  only native pickers allowed are the time field inside `DateTimePicker` (its popup
+  indicator hidden, as in shadcn's own date-time example) and `type="color"` below.
 - **Allowed raw elements:** a hidden `<input type="file">` opened by a `Button`, and
   `<input type="color">` (shadcn has neither). Semantic tags (`ul`, `nav`, `fieldset`,
   `section`) are fine.
-- Check before finishing: from `frontend/`, this should list only the exceptions above:
+- Check before finishing: from `frontend/`, both should list only the exceptions above:
   `grep -rnE '<(button|input|select|textarea|label)(\s|$|>)' src --include=*.tsx | grep -v components/ui/`
+  `grep -rnE 'type="(date|datetime-local|month|week|time)"' src --include=*.tsx | grep -v components/ui/`
 
 ## Before you call it done
 
