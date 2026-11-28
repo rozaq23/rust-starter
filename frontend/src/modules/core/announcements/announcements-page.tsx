@@ -31,8 +31,8 @@ const LEVELS = [
 
 /** Mirrors `DISPLAYS` in src/models/announcements.rs. */
 const DISPLAYS = [
-  { value: "dialog", label: "Dialog di Beranda sampai dibaca" },
-  { value: "list", label: "Hanya di daftar pengumuman" },
+  { value: "dialog", label: "Dialog di Beranda" },
+  { value: "list", label: "Hanya di daftar" },
 ];
 const DISPLAY_SHORT: Record<string, string> = { dialog: "Dialog", list: "Daftar" };
 
@@ -54,7 +54,7 @@ function status(a: AnnouncementResponse): { label: string; variant: "default" | 
   return { label: "Tayang", variant: "default" };
 }
 
-/** Konten > Pengumuman: banners for everyone or for chosen roles, optionally scheduled. */
+/** Konten > Pengumuman: announcements for everyone or for chosen roles, optionally scheduled. */
 export function AnnouncementsPage() {
   const queryClient = useQueryClient();
   const { can } = useMe();
@@ -131,7 +131,7 @@ export function AnnouncementsPage() {
   return (
     <PageContainer
       pageTitle="Pengumuman"
-      pageDescription="Banner di atas halaman untuk semua pengguna atau peran tertentu, bisa dijadwalkan."
+      pageDescription="Tampil sebagai dialog di Beranda sampai dibaca, untuk semua pengguna atau peran tertentu, bisa dijadwalkan."
       pageHeaderAction={
         canManage && (
           <Button onClick={() => setEditing("new")}>
@@ -144,7 +144,7 @@ export function AnnouncementsPage() {
         <EmptyState
           icon={Megaphone}
           title="Belum ada pengumuman"
-          description="Pengumuman tampil sebagai banner di atas setiap halaman."
+          description="Pengumuman tampil sebagai dialog di Beranda dan tetap bisa dibuka dari ikon megafon."
           action={
             canManage && (
               <Button onClick={() => setEditing("new")}>

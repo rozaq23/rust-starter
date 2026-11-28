@@ -22,8 +22,8 @@ pub const LEVELS: &[(&str, &str)] = &[
 
 /// How an announcement shows: `(value, label)`. Every live one is also in the header's list.
 pub const DISPLAYS: &[(&str, &str)] = &[
-    ("dialog", "Dialog di Beranda sampai dibaca"),
-    ("list", "Hanya di daftar pengumuman"),
+    ("dialog", "Dialog di Beranda"),
+    ("list", "Hanya di daftar"),
 ];
 
 fn default_display() -> String {
