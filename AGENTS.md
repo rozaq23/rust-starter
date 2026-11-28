@@ -171,6 +171,13 @@ shadcn `Table` filled by hand.
   toolbar with `DateRangeFilter` via `DataTableToolbar`'s `leading` prop, start on
   `lastDays(7)`, and send `rangeToQuery(range)` (`from` inclusive, `to` exclusive) to an
   endpoint that filters `created_at` with them. Other filters work inside that range.
+- **Bulk actions float.** Selected rows bring up `SelectionBar`
+  (`components/shared/selection-bar.tsx`), pinned to the bottom of the page and centred on the
+  content, so the actions stay in reach however far the list scrolls: the count, each action as
+  a ghost `Button` (icon + label; destructive ones `text-destructive`), and × / Esc to clear.
+  `DataTableToolbar` draws it from `bulkActions` / `selectionActions`; any other multi-select
+  (Media's grid, with `contained`) uses the same component. No selection bar above the table
+  that scrolls away, and no "Aksi Massal" dropdown hiding the actions.
 - Columns are `ColumnDef<Row>` from `data-table/column-def`; row details open from
   `onRowClick` (a `Sheet` or a page), not from rows expanded inside the table.
 - A list with no rows at all shows `EmptyState` instead of the table; a filter that

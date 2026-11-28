@@ -2,22 +2,15 @@ import * as React from "react";
 import { useMemo } from "react";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
-import { X, Download, ChevronDown } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { X, Download } from "lucide-react";
 import type { RowData } from "@tanstack/react-table";
 
 import type { AppTable } from "./data-table-features";
-import { EASE_OUT } from "@/lib/motion-presets";
 import { RefreshButton } from "./refresh-button";
 import { useDataTableContext } from "./data-table-context";
 import { DataTableViewOptions } from "./data-table-view-options";
 import { DataTableFacetedFilter } from "./data-table-faceted-filter";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { SelectionBar } from "@/components/shared/selection-bar";
 
 interface FacetOption {
     label: string;
@@ -138,28 +131,20 @@ export function DataTableToolbar<TData extends RowData>({
         </>
     );
 
-    const bulkMenu = selectedRows.length > 0 && bulkActions && bulkActions.length > 0 && (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8">
-                    Aksi Massal ({selectedRows.length})
-                    <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                {bulkActions.map((action) => (
-                    <DropdownMenuItem
-                        key={action.label}
-                        onClick={() => action.onClick(selectedRows.map((row) => row.original))}
-                        className={action.variant === "destructive" ? "text-destructive focus:text-destructive" : ""}
-                    >
-                        {action.icon}
-                        {action.label}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
+    // Bulk actions sit in the bar as buttons, like Media's, not behind a menu.
+    const bulkButtons = bulkActions?.map((action) => (
+        <Button
+            key={action.label}
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={action.variant === "destructive" ? "text-destructive hover:text-destructive" : undefined}
+            onClick={() => action.onClick(selectedRows.map((row) => row.original))}
+        >
+            {action.icon}
+            {action.label}
+        </Button>
+    ));
 
     const tools = (
         <>
@@ -183,7 +168,7 @@ export function DataTableToolbar<TData extends RowData>({
     const hasFilters = Boolean(facets?.length || filterChildren || children || isFiltered);
     const hasSelectionActions = Boolean(selectionActions || bulkActions?.length);
 
-    // One layout for every list: search + tools, then filters, then the selection bar.
+    // One layout for every list: search + tools, then filters; the selection bar floats at the bottom.
     return (
         <div className="space-y-2 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -192,30 +177,12 @@ export function DataTableToolbar<TData extends RowData>({
                 <div className="ml-auto flex flex-wrap items-center gap-2">{tools}</div>
             </div>
             {hasFilters && <div className="flex flex-wrap items-center gap-2">{filters}</div>}
-            <AnimatePresence initial={false}>
-            {selectedRows.length > 0 && hasSelectionActions && (
-                <motion.div
-                    key="selection-bar"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
-                    className="overflow-hidden"
-                >
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5">
-                    <span className="text-sm font-medium tabular-nums">{selectedRows.length} dipilih</span>
-                    <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => table.resetRowSelection()}>
-                        <X className="mr-1 h-3.5 w-3.5" />
-                        Batal
-                    </Button>
-                    <div className="ml-auto flex flex-wrap items-center gap-2">
-                        {bulkMenu}
-                        {selectionActions}
-                    </div>
-                </div>
-                </motion.div>
+            {hasSelectionActions && (
+                <SelectionBar count={selectedRows.length} onClear={() => table.resetRowSelection()}>
+                    {bulkButtons}
+                    {selectionActions}
+                </SelectionBar>
             )}
-            </AnimatePresence>
         </div>
     );
 }

@@ -384,7 +384,7 @@ export function UsersTable() {
                 ...(canUpdate
                   ? [
                       { label: "Aktifkan", icon: <ShieldCheck className="size-4" />, onClick: (rows: User[]) => setBulk({ action: "activate", users: rows, reset: () => table.resetRowSelection() }) },
-                      { label: "Nonaktifkan", onClick: (rows: User[]) => setBulk({ action: "deactivate", users: rows, reset: () => table.resetRowSelection() }) },
+                      { label: "Nonaktifkan", icon: <ShieldBan className="size-4" />, onClick: (rows: User[]) => setBulk({ action: "deactivate", users: rows, reset: () => table.resetRowSelection() }) },
                     ]
                   : []),
                 ...(canDelete
