@@ -23,6 +23,7 @@ import { settingsPermission } from "@/lib/rbac";
 import { cn, rangeKeys } from "@/lib/utils";
 
 import type { SettingField } from "@/bindings/SettingField";
+import { BrandPreview } from "./brand-preview";
 import { MediaPicker } from "./media-picker";
 import { ThemeGallery } from "./theme-gallery";
 import type { Look } from "./theme-gallery";
@@ -212,7 +213,16 @@ export function SettingsPage({ section }: { section: string }) {
         {page.data && !group && <p className="text-sm text-muted-foreground">Bagian pengaturan tidak ditemukan.</p>}
 
         {group && (
-          <form id={formId} noValidate onSubmit={submitHandler(form)} className="flex flex-col gap-3">
+          <form
+            id={formId}
+            noValidate
+            onSubmit={submitHandler(form)}
+            className={cn(
+              "flex flex-col gap-3",
+              // Umum: the brand fields beside a live preview of where they show.
+              group.key === "general" && "gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start",
+            )}
+          >
             <div className="divide-y rounded-lg border bg-card shadow-(--shadow-card)">
               {group.fields.map((field) => (
                 <form.Field key={field.id} name={key(field.id)}>
@@ -238,6 +248,15 @@ export function SettingsPage({ section }: { section: string }) {
                 </form.Field>
               ))}
             </div>
+            {group.key === "general" && (
+              <div>
+                <BrandPreview
+                  name={String(draft[key("general.app_name")] ?? "")}
+                  logoId={String(draft[key("general.logo")] ?? "")}
+                  faviconId={String(draft[key("general.favicon")] ?? "")}
+                />
+              </div>
+            )}
             {testAction && (
               <div className="flex flex-wrap items-center gap-3">
                 {testAction}
