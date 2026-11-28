@@ -24,6 +24,7 @@ import { cn, rangeKeys } from "@/lib/utils";
 
 import type { SettingField } from "@/bindings/SettingField";
 import { BrandPreview } from "./brand-preview";
+import { EmailPreview } from "./email-preview";
 import { MediaPicker } from "./media-picker";
 import { SecuritySummary } from "./security-summary";
 import { ThemeGallery } from "./theme-gallery";
@@ -100,25 +101,6 @@ export function SettingsPage({ section }: { section: string }) {
   };
 
   const changed = (group?.fields ?? []).filter((f) => isChanged(draft, f.id));
-
-  // What the drafted values mean, redrawn as the admin edits: Umum previews the brand,
-  // Keamanan reads the policy back in plain words.
-  const aside =
-    group?.key === "general" ? (
-      <BrandPreview
-        name={String(draft[key("general.app_name")] ?? "")}
-        logoId={String(draft[key("general.logo")] ?? "")}
-        faviconId={String(draft[key("general.favicon")] ?? "")}
-      />
-    ) : group?.key === "security" ? (
-      <SecuritySummary
-        sessionDays={draft[key("security.session_days")]}
-        impersonationMinutes={draft[key("security.impersonation_minutes")]}
-        maxAttempts={draft[key("security.max_login_attempts")]}
-        lockoutMinutes={draft[key("security.lockout_minutes")]}
-        require2fa={draft[key("security.require_2fa")]}
-      />
-    ) : null;
 
   const testAction =
     group?.key === "email" && canUpdate ? (
@@ -199,6 +181,45 @@ export function SettingsPage({ section }: { section: string }) {
       </Button>
     ) : undefined;
 
+  // What the drafted values mean, redrawn as the admin edits: Umum previews the brand,
+  // Keamanan reads the policy back in plain words, Email shows the message in an inbox.
+  const aside =
+    group?.key === "general" ? (
+      <BrandPreview
+        name={String(draft[key("general.app_name")] ?? "")}
+        logoId={String(draft[key("general.logo")] ?? "")}
+        faviconId={String(draft[key("general.favicon")] ?? "")}
+      />
+    ) : group?.key === "security" ? (
+      <SecuritySummary
+        sessionDays={draft[key("security.session_days")]}
+        impersonationMinutes={draft[key("security.impersonation_minutes")]}
+        maxAttempts={draft[key("security.max_login_attempts")]}
+        lockoutMinutes={draft[key("security.lockout_minutes")]}
+        require2fa={draft[key("security.require_2fa")]}
+      />
+    ) : group?.key === "email" ? (
+      <EmailPreview
+        host={String(draft[key("email.smtp_host")] ?? "")}
+        port={draft[key("email.smtp_port")]}
+        security={String(draft[key("email.smtp_security")] ?? "")}
+        fromAddress={String(draft[key("email.from_address")] ?? "")}
+        fromName={String(draft[key("email.from_name")] ?? "")}
+        action={
+          testAction && (
+            <>
+              {testAction}
+              <p className="text-xs text-muted-foreground">
+                {changed.length > 0
+                  ? "Simpan dulu: email uji memakai nilai yang sudah disimpan."
+                  : "Dikirim ke email akun Anda, memakai nilai yang sudah disimpan."}
+              </p>
+            </>
+          )
+        }
+      />
+    ) : null;
+
   return (
     <PageContainer
       pageTitle={group?.label ?? "Pengaturan"}
@@ -243,33 +264,46 @@ export function SettingsPage({ section }: { section: string }) {
               aside && "gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start",
             )}
           >
-            <div className="divide-y rounded-lg border bg-card shadow-(--shadow-card)">
-              {group.fields.map((field) => (
-                <form.Field key={field.id} name={key(field.id)}>
-                  {(f) => (
-                    <FieldRow
-                      field={field}
-                      value={f.state.value ?? field.value}
-                      changed={isChanged(draft, field.id)}
-                      disabled={!canUpdate || save.isPending}
-                      onChange={(v) => f.handleChange(v)}
-                      look={look}
-                      note={
-                        field.kind !== "theme"
-                          ? undefined
-                          : field.id === "display.theme" && draft[key("display.primary_color")]
-                            ? `Warna utama kustom ${String(draft[key("display.primary_color")])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
-                            : draft[key(field.id)] !== saved[key(field.id)]
-                              ? "Ini baru pratinjau di layar Anda. Klik Simpan untuk menerapkannya ke semua pengguna."
-                              : undefined
-                      }
-                    />
+            <div className="grid gap-4">
+              {sectionsOf(group.key, group.fields).map((section) => (
+                <section
+                  key={section.title ?? "fields"}
+                  className="divide-y rounded-lg border bg-card shadow-(--shadow-card)"
+                >
+                  {section.title && (
+                    <header className="grid gap-0.5 bg-muted/30 px-4 py-3">
+                      <h2 className="text-sm font-semibold">{section.title}</h2>
+                      <p className="text-xs text-muted-foreground">{section.description}</p>
+                    </header>
                   )}
-                </form.Field>
+                  {section.fields.map((field) => (
+                    <form.Field key={field.id} name={key(field.id)}>
+                      {(f) => (
+                        <FieldRow
+                          field={field}
+                          value={f.state.value ?? field.value}
+                          changed={isChanged(draft, field.id)}
+                          disabled={!canUpdate || save.isPending}
+                          onChange={(v) => f.handleChange(v)}
+                          look={look}
+                          note={
+                            field.kind !== "theme"
+                              ? undefined
+                              : field.id === "display.theme" && draft[key("display.primary_color")]
+                                ? `Warna utama kustom ${String(draft[key("display.primary_color")])} sedang menimpa warna utama tema. Kosongkan "Warna utama" di bawah untuk memakai warna preset.`
+                                : draft[key(field.id)] !== saved[key(field.id)]
+                                  ? "Ini baru pratinjau di layar Anda. Klik Simpan untuk menerapkannya ke semua pengguna."
+                                  : undefined
+                          }
+                        />
+                      )}
+                    </form.Field>
+                  ))}
+                </section>
               ))}
             </div>
             {aside}
-            {testAction && (
+            {testAction && group.key !== "email" && (
               <div className="flex flex-wrap items-center gap-3">
                 {testAction}
                 <span className="text-sm text-muted-foreground">Memakai nilai yang sudah disimpan.</span>
@@ -280,6 +314,30 @@ export function SettingsPage({ section }: { section: string }) {
       </div>
     </PageContainer>
   );
+}
+
+/** Pages whose fields read better in titled groups; ids are the setting key after the group. */
+const SECTIONS: Record<string, { title: string; description: string; keys: string[] }[]> = {
+  email: [
+    {
+      title: "Server SMTP",
+      description: "Server yang mengirim email atas nama aplikasi. Ambil nilainya dari penyedia email Anda.",
+      keys: ["smtp_host", "smtp_port", "smtp_security", "smtp_username", "smtp_password"],
+    },
+    { title: "Pengirim", description: "Nama dan alamat yang dilihat penerima.", keys: ["from_address", "from_name"] },
+  ],
+};
+
+/** The group's fields split into its `SECTIONS` (anything unlisted last, untitled), else one block. */
+function sectionsOf(group: string, fields: SettingField[]) {
+  const defs = SECTIONS[group] ?? [];
+  const keyOf = (f: SettingField) => f.id.slice(group.length + 1);
+  const listed = new Set(defs.flatMap((d) => d.keys));
+  const rest = fields.filter((f) => !listed.has(keyOf(f)));
+  return [
+    ...defs.map((d) => ({ ...d, fields: fields.filter((f) => d.keys.includes(keyOf(f))) })),
+    ...(rest.length ? [{ title: undefined, description: undefined, fields: rest }] : []),
+  ];
 }
 
 /**
