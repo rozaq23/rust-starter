@@ -27,6 +27,7 @@ import { BrandPreview } from "./brand-preview";
 import { EmailPreview } from "./email-preview";
 import { MediaPicker } from "./media-picker";
 import { SecuritySummary } from "./security-summary";
+import { StoragePreview } from "./storage-preview";
 import { ThemeGallery } from "./theme-gallery";
 import type { Look } from "./theme-gallery";
 
@@ -218,6 +219,32 @@ export function SettingsPage({ section }: { section: string }) {
           )
         }
       />
+    ) : group?.key === "storage" ? (
+      <StoragePreview
+        driver={String(draft[key("storage.driver")] ?? "")}
+        maxUploadMb={draft[key("storage.max_upload_mb")]}
+        endpoint={String(draft[key("storage.s3_endpoint")] ?? "")}
+        region={String(draft[key("storage.s3_region")] ?? "")}
+        bucket={String(draft[key("storage.s3_bucket")] ?? "")}
+        accessKey={String(draft[key("storage.s3_access_key")] ?? "")}
+        hasSecret={
+          Boolean(draft[key("storage.s3_secret_key")]) ||
+          Boolean(group.fields.find((f) => f.id === "storage.s3_secret_key")?.isSet)
+        }
+        action={
+          testAction && (
+            <>
+              {testAction}
+              <p className="text-xs text-muted-foreground">
+                {changed.length > 0
+                  ? "Simpan dulu: uji koneksi memakai nilai yang sudah disimpan."
+                  : "Mencoba menulis file uji ke lokasi yang sudah disimpan."}
+              </p>
+            </>
+          )
+        }
+      >
+      </StoragePreview>
     ) : null;
 
   return (
@@ -265,7 +292,7 @@ export function SettingsPage({ section }: { section: string }) {
             )}
           >
             <div className="grid gap-4">
-              {sectionsOf(group.key, group.fields).map((section) => (
+              {sectionsOf(group.key, group.fields, draft).map((section) => (
                 <section
                   key={section.title ?? "fields"}
                   className="divide-y rounded-lg border bg-card shadow-(--shadow-card)"
@@ -303,7 +330,7 @@ export function SettingsPage({ section }: { section: string }) {
               ))}
             </div>
             {aside}
-            {testAction && group.key !== "email" && (
+            {testAction && !["email", "storage"].includes(group.key) && (
               <div className="flex flex-wrap items-center gap-3">
                 {testAction}
                 <span className="text-sm text-muted-foreground">Memakai nilai yang sudah disimpan.</span>
@@ -317,7 +344,10 @@ export function SettingsPage({ section }: { section: string }) {
 }
 
 /** Pages whose fields read better in titled groups; ids are the setting key after the group. */
-const SECTIONS: Record<string, { title: string; description: string; keys: string[] }[]> = {
+const SECTIONS: Record<
+  string,
+  { title: string; description: string; keys: string[]; showIf?: { key: string; value: Value } }[]
+> = {
   email: [
     {
       title: "Server SMTP",
@@ -326,16 +356,34 @@ const SECTIONS: Record<string, { title: string; description: string; keys: strin
     },
     { title: "Pengirim", description: "Nama dan alamat yang dilihat penerima.", keys: ["from_address", "from_name"] },
   ],
+  storage: [
+    {
+      title: "Lokasi dan batas",
+      description: "Tempat file baru dari Media disimpan, dan seberapa besar satu file boleh diunggah.",
+      keys: ["driver", "max_upload_mb"],
+    },
+    {
+      title: "Bucket S3",
+      description: "Dari penyedia S3 Anda (AWS, Cloudflare R2, MinIO, Wasabi).",
+      keys: ["s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key"],
+      showIf: { key: "driver", value: "s3" },
+    },
+  ],
 };
 
-/** The group's fields split into its `SECTIONS` (anything unlisted last, untitled), else one block. */
-function sectionsOf(group: string, fields: SettingField[]) {
+/**
+ * The group's fields split into its `SECTIONS` (anything unlisted last, untitled), else one
+ * block. A section with `showIf` shows only while that drafted setting has that value.
+ */
+function sectionsOf(group: string, fields: SettingField[], draft: Record<string, Value>) {
   const defs = SECTIONS[group] ?? [];
   const keyOf = (f: SettingField) => f.id.slice(group.length + 1);
   const listed = new Set(defs.flatMap((d) => d.keys));
   const rest = fields.filter((f) => !listed.has(keyOf(f)));
   return [
-    ...defs.map((d) => ({ ...d, fields: fields.filter((f) => d.keys.includes(keyOf(f))) })),
+    ...defs
+      .filter((d) => !d.showIf || draft[key(`${group}.${d.showIf.key}`)] === d.showIf.value)
+      .map((d) => ({ ...d, fields: fields.filter((f) => d.keys.includes(keyOf(f))) })),
     ...(rest.length ? [{ title: undefined, description: undefined, fields: rest }] : []),
   ];
 }
