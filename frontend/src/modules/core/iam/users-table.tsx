@@ -90,7 +90,7 @@ export function UsersTable() {
   const archived = statusSel?.includes("Diarsipkan") ?? false;
   const banned = archived ? undefined : statusSel?.includes("Nonaktif") ? true : statusSel?.includes("Aktif") ? false : undefined;
 
-  const list = $api.useQuery("get", "/api/users", {
+  const list = $api.useQuery("get", "/api/internal/users", {
     params: {
       query: {
         page,
@@ -103,20 +103,20 @@ export function UsersTable() {
       },
     },
   });
-  const summary = $api.useQuery("get", "/api/users/summary");
-  const rolesList = $api.useQuery("get", "/api/roles", {}, { enabled: can(PERMISSIONS.IAM_ROLE_READ) });
+  const summary = $api.useQuery("get", "/api/internal/users/summary");
+  const rolesList = $api.useQuery("get", "/api/internal/roles", {}, { enabled: can(PERMISSIONS.IAM_ROLE_READ) });
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/users"] });
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/users/summary"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/users"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/users/summary"] });
   };
 
-  const activate = $api.useMutation("post", "/api/users/{id}/activate");
-  const deactivate = $api.useMutation("post", "/api/users/{id}/deactivate");
-  const remove = $api.useMutation("delete", "/api/users/{id}");
-  const restore = $api.useMutation("post", "/api/users/{id}/restore");
-  const purge = $api.useMutation("post", "/api/users/{id}/purge");
-  const resendInvite = $api.useMutation("post", "/api/users/{id}/resend-invite");
+  const activate = $api.useMutation("post", "/api/internal/users/{id}/activate");
+  const deactivate = $api.useMutation("post", "/api/internal/users/{id}/deactivate");
+  const remove = $api.useMutation("delete", "/api/internal/users/{id}");
+  const restore = $api.useMutation("post", "/api/internal/users/{id}/restore");
+  const purge = $api.useMutation("post", "/api/internal/users/{id}/purge");
+  const resendInvite = $api.useMutation("post", "/api/internal/users/{id}/resend-invite");
   const busy = activate.isPending || deactivate.isPending || restore.isPending || purge.isPending || resendInvite.isPending;
 
   const users = list.data?.data ?? [];

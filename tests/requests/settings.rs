@@ -12,7 +12,7 @@ use super::prepare_data::{self, auth_header, USER_PASSWORD};
 #[serial]
 async fn public_settings_need_no_login_and_start_at_defaults() {
     request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/settings/public").await;
+        let res = request.get("/api/internal/settings/public").await;
         assert_eq!(res.status_code(), 200);
         let public: PublicSettings = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(public.app_name, "Starter Admin");
@@ -31,7 +31,7 @@ async fn only_permitted_users_see_and_change_settings() {
         let (k, v) = auth_header(&employee.token);
         assert_eq!(
             request
-                .get("/api/settings")
+                .get("/api/internal/settings")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -40,9 +40,14 @@ async fn only_permitted_users_see_and_change_settings() {
 
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
-        let page: SettingsPage =
-            serde_json::from_str(&request.get("/api/settings").add_header(k, v).await.text())
-                .unwrap();
+        let page: SettingsPage = serde_json::from_str(
+            &request
+                .get("/api/internal/settings")
+                .add_header(k, v)
+                .await
+                .text(),
+        )
+        .unwrap();
         let groups: Vec<_> = page.groups.iter().map(|g| g.key.as_str()).collect();
         assert_eq!(
             groups,
@@ -66,7 +71,7 @@ async fn each_settings_page_has_its_own_permission() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/roles")
+            .post("/api/internal/roles")
             .add_header(k, v)
             .json(&json!({
                 "key": "mailer",
@@ -79,15 +84,20 @@ async fn each_settings_page_has_its_own_permission() {
             prepare_data::init_user_login(&request, &ctx, "mailer@example.com", "mailer").await;
 
         let (k, v) = auth_header(&mailer.token);
-        let page: SettingsPage =
-            serde_json::from_str(&request.get("/api/settings").add_header(k, v).await.text())
-                .unwrap();
+        let page: SettingsPage = serde_json::from_str(
+            &request
+                .get("/api/internal/settings")
+                .add_header(k, v)
+                .await
+                .text(),
+        )
+        .unwrap();
         let groups: Vec<_> = page.groups.iter().map(|g| g.key.as_str()).collect();
         assert_eq!(groups, ["email"]);
 
         let (k, v) = auth_header(&mailer.token);
         let res = request
-            .put("/api/settings")
+            .put("/api/internal/settings")
             .add_header(k, v)
             .json(&json!({ "values": { "email.from_name": "Kantor" } }))
             .await;
@@ -95,7 +105,7 @@ async fn each_settings_page_has_its_own_permission() {
 
         let (k, v) = auth_header(&mailer.token);
         let res = request
-            .put("/api/settings")
+            .put("/api/internal/settings")
             .add_header(k, v)
             .json(&json!({ "values": { "general.app_name": "Lain" } }))
             .await;
@@ -112,7 +122,7 @@ async fn updates_are_validated_saved_and_visible_at_once() {
         let put = |values: serde_json::Value| {
             let (k, v) = auth_header(&admin.token);
             request
-                .put("/api/settings")
+                .put("/api/internal/settings")
                 .add_header(k, v)
                 .json(&json!({ "values": values }))
         };
@@ -143,7 +153,8 @@ async fn updates_are_validated_saved_and_visible_at_once() {
 
         // The cache was invalidated: the public endpoint shows the new name right away.
         let public: PublicSettings =
-            serde_json::from_str(&request.get("/api/settings/public").await.text()).unwrap();
+            serde_json::from_str(&request.get("/api/internal/settings/public").await.text())
+                .unwrap();
         assert_eq!(public.app_name, "Toko Kita");
 
         // The session-length setting drives the refresh cookie of the next login.
@@ -163,7 +174,7 @@ async fn required_2fa_blocks_everything_but_the_security_page() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .put("/api/settings")
+            .put("/api/internal/settings")
             .add_header(k, v)
             .json(&json!({ "values": { "security.require_2fa": "super_admin" } }))
             .await;
@@ -171,19 +182,24 @@ async fn required_2fa_blocks_everything_but_the_security_page() {
 
         // The super admin (no 2FA yet) is sent to set it up...
         let (k, v) = auth_header(&admin.token);
-        let res = request.get("/api/users").add_header(k, v).await;
+        let res = request.get("/api/internal/users").add_header(k, v).await;
         assert_eq!(res.status_code(), 403);
         assert!(res.text().contains("mfa_required"), "{}", res.text());
         let (k, v) = auth_header(&admin.token);
-        let profile: serde_json::Value =
-            serde_json::from_str(&request.get("/api/me/profile").add_header(k, v).await.text())
-                .unwrap();
+        let profile: serde_json::Value = serde_json::from_str(
+            &request
+                .get("/api/internal/me/profile")
+                .add_header(k, v)
+                .await
+                .text(),
+        )
+        .unwrap();
         assert_eq!(profile["mfaSetupRequired"], true);
         // ...and can still reach what that needs.
         let (k, v) = auth_header(&admin.token);
         assert_eq!(
             request
-                .post("/api/auth/mfa/enroll")
+                .post("/api/internal/auth/mfa/enroll")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -192,9 +208,14 @@ async fn required_2fa_blocks_everything_but_the_security_page() {
 
         // Policy "super_admin" leaves other users alone.
         let (k, v) = auth_header(&employee.token);
-        let profile: serde_json::Value =
-            serde_json::from_str(&request.get("/api/me/profile").add_header(k, v).await.text())
-                .unwrap();
+        let profile: serde_json::Value = serde_json::from_str(
+            &request
+                .get("/api/internal/me/profile")
+                .add_header(k, v)
+                .await
+                .text(),
+        )
+        .unwrap();
         assert_eq!(profile["mfaSetupRequired"], false);
     })
     .await;
@@ -204,7 +225,7 @@ async fn required_2fa_blocks_everything_but_the_security_page() {
 #[serial]
 async fn responses_carry_security_headers() {
     request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api/settings/public").await;
+        let res = request.get("/api/internal/settings/public").await;
         let csp = res.header("content-security-policy");
         let csp = csp.to_str().unwrap();
         assert!(csp.contains("script-src 'self'") && csp.contains("frame-ancestors 'none'"));
@@ -224,14 +245,15 @@ async fn the_theme_is_one_of_the_presets() {
         let put = |theme: &str| {
             let (k, v) = auth_header(&admin.token);
             request
-                .put("/api/settings")
+                .put("/api/internal/settings")
                 .add_header(k, v)
                 .json(&serde_json::json!({ "values": { "display.theme": theme } }))
         };
         assert_eq!(put("bukan-tema").await.status_code(), 400);
         assert_eq!(put("samudra").await.status_code(), 200);
         let public: PublicSettings =
-            serde_json::from_str(&request.get("/api/settings/public").await.text()).unwrap();
+            serde_json::from_str(&request.get("/api/internal/settings/public").await.text())
+                .unwrap();
         assert_eq!(public.theme, "samudra");
     })
     .await;

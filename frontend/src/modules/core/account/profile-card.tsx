@@ -25,7 +25,7 @@ const schema = z.object({
 
 /** Self-service identity (T9.9): photo beside the names. */
 export function ProfileCard() {
-  const profile = $api.useQuery("get", "/api/me/profile");
+  const profile = $api.useQuery("get", "/api/internal/me/profile");
 
   return (
     <SectionCard
@@ -49,7 +49,7 @@ export function ProfileCard() {
 /** Rendered once the profile is loaded, so the fields start with the saved values. */
 function ProfileForm({ profile }: { profile: Profile }) {
   const queryClient = useQueryClient();
-  const update = $api.useMutation("patch", "/api/me/profile");
+  const update = $api.useMutation("patch", "/api/internal/me/profile");
   const form = useAppForm({
     defaultValues: { name: profile.name, displayName: profile.displayName ?? "" },
     validators: { onSubmit: schema },
@@ -61,7 +61,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         return;
       }
       toast.success("Profil disimpan.");
-      void queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/me/profile"] });
     },
   });
 

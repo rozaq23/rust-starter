@@ -52,11 +52,11 @@ function filterCatalog(modules: PermissionModule[], q: string): PermissionModule
 }
 
 /**
- * The permission catalog (`GET /api/permissions`) laid out like the app's own navigation:
+ * The permission catalog (`GET /api/internal/permissions`) laid out like the app's own navigation:
  * a rail of modules, a panel of menu groups and menus, and the picked menu's permissions.
  */
 export function PermissionCatalog({ selection }: { selection?: PermissionSelection }) {
-  const catalog = $api.useQuery("get", "/api/permissions");
+  const catalog = $api.useQuery("get", "/api/internal/permissions");
   const [query, setQuery] = useState("");
   const [moduleKey, setModuleKey] = useState("");
   const [menuKey, setMenuKey] = useState("");

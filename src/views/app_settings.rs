@@ -47,7 +47,7 @@ pub struct SettingGroup {
     pub fields: Vec<SettingField>,
 }
 
-/// `GET /api/settings`.
+/// `GET /api/internal/settings`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -122,7 +122,7 @@ impl SettingsPage {
     }
 }
 
-/// `GET /api/settings/public` — what the login page and every screen may know.
+/// `GET /api/internal/settings/public` — what the login page and every screen may know.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]

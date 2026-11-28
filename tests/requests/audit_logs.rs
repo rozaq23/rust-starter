@@ -14,7 +14,7 @@ async fn sign_ins_are_recorded_and_only_auditors_can_read_them() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .get("/api/audit-logs?action=auth&search=ADMIN@")
+            .get("/api/internal/audit-logs?action=auth&search=ADMIN@")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200, "{}", res.text());
@@ -26,7 +26,10 @@ async fn sign_ins_are_recorded_and_only_auditors_can_read_them() {
 
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = auth_header(&employee.token);
-        let res = request.get("/api/audit-logs").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/audit-logs")
+            .add_header(k, v)
+            .await;
         assert_eq!(res.status_code(), 403);
     })
     .await;
@@ -39,14 +42,14 @@ async fn setting_changes_record_which_keys_but_not_the_values() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         request
-            .put("/api/settings")
+            .put("/api/internal/settings")
             .add_header(k, v)
             .json(&json!({ "values": { "email.smtp_password": "s3cret" } }))
             .await;
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .get("/api/audit-logs?action=setting.updated")
+            .get("/api/internal/audit-logs?action=setting.updated")
             .add_header(k, v)
             .await;
         let page: Page<AuditLogResponse> = serde_json::from_str(&res.text()).unwrap();
@@ -70,7 +73,9 @@ async fn the_list_narrows_to_a_date_range() {
             let request = &request;
             async move {
                 let res = request
-                    .get(&format!("/api/audit-logs?action=auth.login{query}"))
+                    .get(&format!(
+                        "/api/internal/audit-logs?action=auth.login{query}"
+                    ))
                     .add_header(k, v)
                     .await;
                 assert_eq!(res.status_code(), 200, "{}", res.text());

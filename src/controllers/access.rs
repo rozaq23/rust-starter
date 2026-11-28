@@ -259,7 +259,7 @@ fn json_error(status: StatusCode, error: &str, description: &str) -> axum::respo
 /// Middleware: `Authorization: Bearer sk_…` becomes a one-minute access token for the
 /// key's owner carrying the key's id, so every handler keeps using `auth::JWT` and
 /// `authorize` (which then also checks the key's own permission list). Account
-/// endpoints (`/api/auth`, `/api/me`) never accept a key.
+/// endpoints (`/api/internal/auth`, `/api/internal/me`) never accept a key.
 pub async fn api_key_auth(
     axum::extract::State(ctx): axum::extract::State<AppContext>,
     mut request: axum::extract::Request,
@@ -276,7 +276,7 @@ pub async fn api_key_auth(
         return next.run(request).await;
     };
     let path = request.uri().path();
-    if path.starts_with("/api/auth") || path.starts_with("/api/me") {
+    if path.starts_with("/api/internal/auth") || path.starts_with("/api/internal/me") {
         return json_error(
             StatusCode::FORBIDDEN,
             "forbidden",

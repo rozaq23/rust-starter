@@ -5,7 +5,7 @@ import { $api } from '@/lib/api';
 import { configureClock } from '@/lib/clock';
 import { setFavicon, themedFavicon } from '@/lib/favicon';
 
-/** Public settings (Pengaturan Sistem): `GET /api/settings/public`, no login needed. */
+/** Public settings (Pengaturan Sistem): `GET /api/internal/settings/public`, no login needed. */
 interface Settings {
     app_name: string;
     timezone: string;
@@ -66,7 +66,7 @@ interface SettingsContextType {
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
-    const query = $api.useQuery('get', '/api/settings/public', {}, { staleTime: 60_000 });
+    const query = $api.useQuery('get', '/api/internal/settings/public', {}, { staleTime: 60_000 });
 
     const settings = useMemo<Settings>(
         () =>

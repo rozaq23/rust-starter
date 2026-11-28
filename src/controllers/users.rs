@@ -1,4 +1,4 @@
-//! User administration (`/api/users`). Every action checks an `iam.user.*` / `iam.role.assign` permission.
+//! User administration (`/api/internal/users`). Every action checks an `iam.user.*` / `iam.role.assign` permission.
 
 use loco_rs::prelude::*;
 use serde::Deserialize;
@@ -413,7 +413,7 @@ async fn resend_invite(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/users/")
+        .prefix("api/internal/users/")
         .add("/", get(list))
         .add("/", post(create))
         .add("/summary", get(summary))

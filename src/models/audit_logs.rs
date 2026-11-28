@@ -99,7 +99,7 @@ impl Entry<'_> {
     }
 }
 
-/// `GET /api/audit-logs` query.
+/// `GET /api/internal/audit-logs` query.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListParams {

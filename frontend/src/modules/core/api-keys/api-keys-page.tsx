@@ -45,12 +45,12 @@ function Status({ k }: { k: ApiKeyResponse }) {
 /** Sistem > API keys: the signed-in user's keys for scripts and integrations. */
 export function ApiKeysPage() {
   const queryClient = useQueryClient();
-  const list = $api.useQuery("get", "/api/api-keys");
-  const remove = $api.useMutation("delete", "/api/api-keys/{id}");
+  const list = $api.useQuery("get", "/api/internal/api-keys");
+  const remove = $api.useMutation("delete", "/api/internal/api-keys/{id}");
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<ApiKeyResponse | null>(null);
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/api-keys"] });
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/api-keys"] });
   const items = list.data ?? [];
 
   const columns: ColumnDef<ApiKeyResponse>[] = [
@@ -195,7 +195,7 @@ function UsageCard() {
       </CardHeader>
       <CardContent className="grid gap-4 p-5">
         <pre className="overflow-x-auto rounded-md border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
-          {`curl ${window.location.origin}/api/users \\\n  -H "Authorization: Bearer sk_…"`}
+          {`curl ${window.location.origin}/api/internal/users \\\n  -H "Authorization: Bearer sk_…"`}
         </pre>
         <ul className="grid list-disc gap-2 pl-4 text-xs text-muted-foreground">
           <li>Izin key tidak bisa melebihi izin Anda sendiri.</li>
@@ -258,8 +258,8 @@ const createKeySchema = z.object({
 });
 
 function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (secret: string) => void }) {
-  const mine = $api.useQuery("get", "/api/me/permissions");
-  const create = $api.useMutation("post", "/api/api-keys");
+  const mine = $api.useQuery("get", "/api/internal/me/permissions");
+  const create = $api.useMutation("post", "/api/internal/api-keys");
   const held = new Set(mine.data?.permissions ?? []);
   const form = useAppForm({
     defaultValues: { name: "", expiry: "90", permissionKeys: [] as string[] },

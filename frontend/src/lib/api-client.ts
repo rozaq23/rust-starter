@@ -33,7 +33,7 @@ let refreshPromise: Promise<boolean> | null = null;
 async function doRefresh(): Promise<boolean> {
   try {
     // No body: the refresh token is read from the httpOnly cookie (credentials: include).
-    const res = await globalThis.fetch("/api/auth/refresh-token", {
+    const res = await globalThis.fetch("/api/internal/auth/refresh-token", {
       method: "POST",
       credentials: "include",
     });

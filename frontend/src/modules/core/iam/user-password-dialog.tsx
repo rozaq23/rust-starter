@@ -35,7 +35,7 @@ export function UserPasswordDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const reset = $api.useMutation("post", "/api/users/{id}/reset-password");
+  const reset = $api.useMutation("post", "/api/internal/users/{id}/reset-password");
   const form = useAppForm({
     defaultValues: { password: "", confirm: "" },
     validators: { onSubmit: schema },

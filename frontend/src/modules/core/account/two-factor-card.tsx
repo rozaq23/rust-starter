@@ -41,16 +41,16 @@ function useCodeForm(submit: (code: string) => Promise<void>) {
 /** Two-factor (TOTP) enrollment (T2.21). */
 export function TwoFactorCard() {
   const queryClient = useQueryClient();
-  const status = $api.useQuery("get", "/api/auth/mfa/status");
-  const enroll = $api.useMutation("post", "/api/auth/mfa/enroll");
+  const status = $api.useQuery("get", "/api/internal/auth/mfa/status");
+  const enroll = $api.useMutation("post", "/api/internal/auth/mfa/enroll");
 
   const [step, setStep] = useState<Step>({ name: "idle" });
 
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["get", "/api/auth/mfa/status"] }),
+      queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/auth/mfa/status"] }),
       // The profile carries `mfaSetupRequired`, which the layout gate reads.
-      queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] }),
+      queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/me/profile"] }),
     ]);
 
   const startEnroll = () =>
@@ -138,7 +138,7 @@ function CodeField({ form }: { form: ReturnType<typeof useCodeForm> }) {
 }
 
 function DisableForm({ onDisabled }: { onDisabled: () => Promise<unknown> }) {
-  const disable = $api.useMutation("post", "/api/auth/mfa/disable");
+  const disable = $api.useMutation("post", "/api/internal/auth/mfa/disable");
   const form = useCodeForm(async (code) => {
     await disable.mutateAsync({ body: { code } });
     toast.success("2FA dinonaktifkan.");
@@ -172,7 +172,7 @@ function ConfirmEnrollForm({
   onConfirmed: (recoveryCodes: string[]) => void;
   onCancel: () => void;
 }) {
-  const confirm = $api.useMutation("post", "/api/auth/mfa/enroll/confirm");
+  const confirm = $api.useMutation("post", "/api/internal/auth/mfa/enroll/confirm");
   const form = useCodeForm(async (code) => {
     const data = await confirm.mutateAsync({ body: { code } });
     onConfirmed(data.recoveryCodes);

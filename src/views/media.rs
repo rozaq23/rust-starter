@@ -24,7 +24,7 @@ pub struct MediaResponse {
 impl From<medias::Model> for MediaResponse {
     fn from(m: medias::Model) -> Self {
         Self {
-            url: format!("/api/media/{}/file", m.pid),
+            url: format!("/files/{}", m.pid),
             is_image: m.is_image(),
             id: m.pid.to_string(),
             name: m.name,

@@ -21,12 +21,12 @@ async fn a_role_change_notifies_the_user_in_app_and_by_email() {
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let feed = |token: String| {
             let (k, v) = auth_header(&token);
-            request.get("/api/notifications").add_header(k, v)
+            request.get("/api/internal/notifications").add_header(k, v)
         };
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .put(&format!("/api/users/{}/roles", employee.user.pid))
+            .put(&format!("/api/internal/users/{}/roles", employee.user.pid))
             .add_header(k, v)
             .json(&json!({ "roleIds": [roles::Model::find_by_key(&ctx.db, roles::SUPER_ADMIN).await.unwrap().pid] }))
             .await;
@@ -42,7 +42,7 @@ async fn a_role_change_notifies_the_user_in_app_and_by_email() {
 
         let (k, v) = auth_header(&employee.token);
         request
-            .post(&format!("/api/notifications/{}/read", mine.items[0].id))
+            .post(&format!("/api/internal/notifications/{}/read", mine.items[0].id))
             .add_header(k, v)
             .await;
         let mine: NotificationFeed = serde_json::from_str(&feed(employee.token.clone()).await.text()).unwrap();
@@ -60,7 +60,7 @@ async fn contacts_are_validated_and_the_test_button_reports_each_channel() {
         let contacts = |whatsapp: &str| {
             let (k, v) = auth_header(&admin.token);
             request
-                .put("/api/me/contacts")
+                .put("/api/internal/me/contacts")
                 .add_header(k, v)
                 .json(&json!({ "whatsappNumber": whatsapp, "telegramChatId": "" }))
         };
@@ -71,7 +71,7 @@ async fn contacts_are_validated_and_the_test_button_reports_each_channel() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/settings/notifications/test")
+            .post("/api/internal/settings/notifications/test")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200, "{}", res.text());

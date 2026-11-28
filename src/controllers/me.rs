@@ -1,4 +1,4 @@
-//! The signed-in user's own data (`/api/me`).
+//! The signed-in user's own data (`/api/internal/me`).
 
 use std::path::PathBuf;
 
@@ -203,7 +203,7 @@ async fn sidebar_badges(auth: auth::JWT, State(ctx): State<AppContext>) -> Resul
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/me/")
+        .prefix("api/internal/me/")
         .add("/permissions", get(permissions))
         .add("/menu", get(menu))
         .add("/sidebar-badges", get(sidebar_badges))

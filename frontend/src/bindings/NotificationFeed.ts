@@ -2,6 +2,6 @@
 import type { NotificationItem } from "./NotificationItem";
 
 /**
- * `GET /api/notifications`: the bell.
+ * `GET /api/internal/notifications`: the bell.
  */
 export type NotificationFeed = { items: Array<NotificationItem>, unread: number, };

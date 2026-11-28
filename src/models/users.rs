@@ -40,7 +40,7 @@ pub struct RegisterParams {
     pub name: String,
 }
 
-/// Query of `GET /api/users`. `banned=true` lists deactivated users.
+/// Query of `GET /api/internal/users`. `banned=true` lists deactivated users.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListParams {
@@ -55,7 +55,7 @@ pub struct ListParams {
     pub archived: bool,
 }
 
-/// Body of `POST /api/users` (an admin creating an account).
+/// Body of `POST /api/internal/users` (an admin creating an account).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateParams {

@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { themedFavicon } from "@/lib/favicon";
 import { LoginBrandMark } from "@/modules/core/login/login-parts";
 
-const mediaUrl = (id: string) => (id ? `/api/media/${id}/file?w=320` : null);
+const mediaUrl = (id: string) => (id ? `/files/${id}?w=320` : null);
 
 /**
  * Pengaturan › Umum's drafts as people will meet them: the browser tab, the sidebar rail and

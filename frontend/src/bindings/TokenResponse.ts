@@ -2,6 +2,6 @@
 import type { UserInfo } from "./UserInfo";
 
 /**
- * `POST /api/auth/refresh-token`.
+ * `POST /api/internal/auth/refresh-token`.
  */
 export type TokenResponse = { accessToken: string, user: UserInfo, };

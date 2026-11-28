@@ -42,7 +42,7 @@ function errorMessage(e: unknown): string {
 
 /** Change password (T1.14). */
 export function ChangePasswordCard() {
-  const change = $api.useMutation("post", "/api/auth/change-password");
+  const change = $api.useMutation("post", "/api/internal/auth/change-password");
   const form = useAppForm({
     defaultValues: { currentPassword: "", newPassword: "", confirm: "" },
     // onChange keeps the live "too short / too weak / no match" feedback while typing.

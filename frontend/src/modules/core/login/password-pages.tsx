@@ -72,7 +72,7 @@ export function ForgotPasswordPage() {
     validators: { onSubmit: forgotSchema },
     onSubmit: async ({ value }) => {
       try {
-        const { error } = await apiClient.POST("/api/auth/forgot", { body: { email: value.email } });
+        const { error } = await apiClient.POST("/api/internal/auth/forgot", { body: { email: value.email } });
         if (error) throw error;
         setSentTo(value.email);
       } catch (err) {
@@ -125,7 +125,7 @@ function NewPasswordForm({
   doneTitle,
   doneDescription,
 }: {
-  endpoint: "/api/auth/reset" | "/api/auth/accept-invite";
+  endpoint: "/api/internal/auth/reset" | "/api/internal/auth/accept-invite";
   token: string;
   submitLabel: string;
   doneTitle: string;
@@ -197,7 +197,7 @@ export function ResetPasswordPage({ token }: { token: string }) {
   return (
     <PasswordCard icon={KeyRound} title="Atur ulang kata sandi" description="Buat kata sandi baru untuk akun Anda.">
       <NewPasswordForm
-        endpoint="/api/auth/reset"
+        endpoint="/api/internal/auth/reset"
         token={token}
         submitLabel="Simpan kata sandi"
         doneTitle="Kata sandi diperbarui"
@@ -216,7 +216,7 @@ export function AcceptInvitePage({ token }: { token: string }) {
       description="Buat kata sandi untuk mulai menggunakan aplikasi."
     >
       <NewPasswordForm
-        endpoint="/api/auth/accept-invite"
+        endpoint="/api/internal/auth/accept-invite"
         token={token}
         submitLabel="Buat kata sandi"
         doneTitle="Akun Anda siap"

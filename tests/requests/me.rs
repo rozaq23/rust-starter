@@ -17,15 +17,20 @@ async fn menu_and_permissions_follow_roles() {
     request::<App, _, _>(|request, ctx| async move {
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = auth_header(&employee.token);
-        let menu: Menu =
-            serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
-                .unwrap();
+        let menu: Menu = serde_json::from_str(
+            &request
+                .get("/api/internal/me/menu")
+                .add_header(k, v)
+                .await
+                .text(),
+        )
+        .unwrap();
         // Without permissions nothing is left: Beranda is the rail's logo, not a menu item.
         assert!(menu.sections.is_empty());
         let (k, v) = auth_header(&employee.token);
         let perms: PermissionSet = serde_json::from_str(
             &request
-                .get("/api/me/permissions")
+                .get("/api/internal/me/permissions")
                 .add_header(k, v)
                 .await
                 .text(),
@@ -36,9 +41,14 @@ async fn menu_and_permissions_follow_roles() {
 
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
-        let menu: Menu =
-            serde_json::from_str(&request.get("/api/me/menu").add_header(k, v).await.text())
-                .unwrap();
+        let menu: Menu = serde_json::from_str(
+            &request
+                .get("/api/internal/me/menu")
+                .add_header(k, v)
+                .await
+                .text(),
+        )
+        .unwrap();
         let items = &menu.sections[0].items;
         assert_eq!(items.len(), 13);
         let iam = items
@@ -53,7 +63,7 @@ async fn menu_and_permissions_follow_roles() {
         let (k, v) = auth_header(&admin.token);
         let perms: PermissionSet = serde_json::from_str(
             &request
-                .get("/api/me/permissions")
+                .get("/api/internal/me/permissions")
                 .add_header(k, v)
                 .await
                 .text(),
@@ -75,7 +85,7 @@ async fn profile_and_avatar_can_be_updated() {
 
         let (k, v) = auth_header(&user.token);
         let res = request
-            .patch("/api/me/profile")
+            .patch("/api/internal/me/profile")
             .add_header(k, v)
             .json(&serde_json::json!({ "name": "Budi Santoso", "displayName": "Budi" }))
             .await;
@@ -85,7 +95,7 @@ async fn profile_and_avatar_can_be_updated() {
         let image = b"\xFF\xD8\xFFfake-jpeg";
         let (k, v) = auth_header(&user.token);
         let res = request
-            .put("/api/me/profile/avatar")
+            .put("/api/internal/me/profile/avatar")
             .add_header(k, v)
             .json(&serde_json::json!({
                 "imageBase64": base64::engine::general_purpose::STANDARD.encode(image),
@@ -102,7 +112,7 @@ async fn profile_and_avatar_can_be_updated() {
         assert_eq!(res.as_bytes().as_ref(), image);
         assert_eq!(
             request
-                .get("/api/me/avatar/..%2Fsecret.jpg")
+                .get("/api/internal/me/avatar/..%2Fsecret.jpg")
                 .await
                 .status_code(),
             404
@@ -110,7 +120,7 @@ async fn profile_and_avatar_can_be_updated() {
 
         let (k, v) = auth_header(&user.token);
         let res = request
-            .put("/api/me/profile/avatar")
+            .put("/api/internal/me/profile/avatar")
             .add_header(k, v)
             .json(&serde_json::json!({ "imageBase64": "AAAA", "contentType": "text/html" }))
             .await;

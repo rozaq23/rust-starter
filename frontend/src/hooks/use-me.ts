@@ -13,7 +13,7 @@ export function useMe() {
 
   const query = $api.useQuery(
     "get",
-    "/api/me/permissions",
+    "/api/internal/me/permissions",
     {},
     { enabled: !!getToken() },
   );

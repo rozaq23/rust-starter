@@ -14,7 +14,7 @@ async fn a_key_acts_as_its_owner_within_its_permissions() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/api-keys")
+            .post("/api/internal/api-keys")
             .add_header(k, v)
             .json(&json!({ "name": "Sinkron HR", "permissionKeys": ["core.iam.users.read"], "expiresInDays": 30 }))
             .await;
@@ -27,14 +27,14 @@ async fn a_key_acts_as_its_owner_within_its_permissions() {
             request.get(path).add_header(k, v)
         };
 
-        assert_eq!(with_key("/api/users").await.status_code(), 200);
-        assert_eq!(with_key("/api/roles").await.status_code(), 403, "not one of the key's permissions");
-        assert_eq!(with_key("/api/me/profile").await.status_code(), 403, "account endpoints refuse keys");
-        assert_eq!(with_key("/api/api-keys").await.status_code(), 403, "a key cannot manage keys");
-        assert_eq!(with_key("/api/users").await.status_code(), 200);
+        assert_eq!(with_key("/api/internal/users").await.status_code(), 200);
+        assert_eq!(with_key("/api/internal/roles").await.status_code(), 403, "not one of the key's permissions");
+        assert_eq!(with_key("/api/internal/me/profile").await.status_code(), 403, "account endpoints refuse keys");
+        assert_eq!(with_key("/api/internal/api-keys").await.status_code(), 403, "a key cannot manage keys");
+        assert_eq!(with_key("/api/internal/users").await.status_code(), 200);
 
         let (k, v) = auth_header("sk_nothere_xxxxxxxx");
-        assert_eq!(request.get("/api/users").add_header(k, v).await.status_code(), 401);
+        assert_eq!(request.get("/api/internal/users").add_header(k, v).await.status_code(), 401);
 
         // Expired, then deleted: refused.
         let key = api_keys::Model::find_by_pid(&ctx.db, &created.api_key.id.parse().unwrap())
@@ -43,15 +43,15 @@ async fn a_key_acts_as_its_owner_within_its_permissions() {
         let mut active = key.clone().into_active_model();
         active.expires_at = ActiveValue::Set(Some((Utc::now() - Duration::minutes(1)).into()));
         active.update(&ctx.db).await.unwrap();
-        assert_eq!(with_key("/api/users").await.status_code(), 401);
+        assert_eq!(with_key("/api/internal/users").await.status_code(), 401);
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .delete(&format!("/api/api-keys/{}", created.api_key.id))
+            .delete(&format!("/api/internal/api-keys/{}", created.api_key.id))
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200);
-        assert_eq!(with_key("/api/users").await.status_code(), 401);
+        assert_eq!(with_key("/api/internal/users").await.status_code(), 401);
     })
     .await;
 }
@@ -63,7 +63,10 @@ async fn keys_only_carry_permissions_the_owner_holds() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let create = |body: serde_json::Value| {
             let (k, v) = auth_header(&admin.token);
-            request.post("/api/api-keys").add_header(k, v).json(&body)
+            request
+                .post("/api/internal/api-keys")
+                .add_header(k, v)
+                .json(&body)
         };
         let bad = [
             json!({ "name": "x", "permissionKeys": ["core.iam.users.read"] }),
@@ -77,7 +80,7 @@ async fn keys_only_carry_permissions_the_owner_holds() {
 
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = auth_header(&employee.token);
-        let res = request.get("/api/api-keys").add_header(k, v).await;
+        let res = request.get("/api/internal/api-keys").add_header(k, v).await;
         assert_eq!(res.status_code(), 403);
     })
     .await;

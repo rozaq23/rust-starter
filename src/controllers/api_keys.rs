@@ -1,4 +1,4 @@
-//! The signed-in user's API keys (`/api/api-keys`).
+//! The signed-in user's API keys (`/api/internal/api-keys`).
 //!
 //! Managing keys needs a real sign-in: a request made with an API key gets 403 here,
 //! so a leaked key cannot mint more keys.
@@ -69,7 +69,7 @@ async fn remove(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/api-keys/")
+        .prefix("api/internal/api-keys/")
         .add("/", get(list))
         .add("/", post(create))
         .add("/{id}", delete(remove))

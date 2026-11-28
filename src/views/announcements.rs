@@ -39,7 +39,7 @@ impl From<&announcements::Model> for AnnouncementResponse {
     }
 }
 
-/// `GET /api/announcements/active` item: an announcement plus whether the user has read it.
+/// `GET /api/internal/announcements/active` item: an announcement plus whether the user has read it.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]

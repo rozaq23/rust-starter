@@ -33,7 +33,7 @@ impl From<&api_keys::Model> for ApiKeyResponse {
     }
 }
 
-/// `POST /api/api-keys`: the only time the full key is shown.
+/// `POST /api/internal/api-keys`: the only time the full key is shown.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]

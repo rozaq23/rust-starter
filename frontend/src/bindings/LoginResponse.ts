@@ -2,7 +2,7 @@
 import type { UserInfo } from "./UserInfo";
 
 /**
- * `POST /api/auth/login` and `POST /api/auth/mfa/verify`.
+ * `POST /api/internal/auth/login` and `POST /api/internal/auth/mfa/verify`.
  * With 2FA on, login answers `mfaRequired` + `mfaToken` and no session yet.
  */
 export type LoginResponse = { mfaRequired: boolean, mfaToken: string | null, accessToken: string | null, user: UserInfo | null, };

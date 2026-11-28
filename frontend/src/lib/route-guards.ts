@@ -10,7 +10,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 /** Fetch (and cache) the current user's effective permissions as a Set. */
 export async function loadPermissions(queryClient: QueryClient): Promise<Set<Permission>> {
-  const data = await queryClient.ensureQueryData($api.queryOptions("get", "/api/me/permissions", {}));
+  const data = await queryClient.ensureQueryData($api.queryOptions("get", "/api/internal/me/permissions", {}));
   return new Set<Permission>(data.permissions);
 }
 

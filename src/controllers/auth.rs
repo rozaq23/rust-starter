@@ -2,7 +2,7 @@
 //!
 //! A login opens a *session*: a short-lived JWT access token (`auth.jwt.expiration`)
 //! returned in the body, plus a long-lived, single-use refresh token in an httpOnly
-//! cookie scoped to `/api/auth`. The SPA keeps the access token in memory and calls
+//! cookie scoped to `/api/internal/auth`. The SPA keeps the access token in memory and calls
 //! `refresh-token` to get a new one (the cookie rotates each time).
 
 use axum::http::HeaderMap;
@@ -24,7 +24,7 @@ use crate::{
 };
 
 const REFRESH_COOKIE: &str = "refresh_token";
-const REFRESH_COOKIE_PATH: &str = "/api/auth";
+const REFRESH_COOKIE_PATH: &str = "/api/internal/auth";
 /// Seconds a user has to type their 2FA code after the password step.
 const MFA_TOKEN_SECONDS: u64 = 300;
 /// Shortest accepted password (self-service and admin resets).
@@ -640,7 +640,7 @@ async fn accept_invite(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("/api/auth")
+        .prefix("/api/internal/auth")
         .add("/login", post(login))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))

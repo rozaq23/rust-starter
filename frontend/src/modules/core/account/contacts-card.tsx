@@ -12,7 +12,7 @@ import { rangeKeys } from "@/lib/utils";
 
 /** Where chat notifications reach me: WhatsApp number and Telegram chat id. */
 export function ContactsCard() {
-  const profile = $api.useQuery("get", "/api/me/profile");
+  const profile = $api.useQuery("get", "/api/internal/me/profile");
 
   return (
     <SectionCard icon={MessageCircle} title="Kontak notifikasi">
@@ -32,7 +32,7 @@ export function ContactsCard() {
 /** Rendered once the profile is loaded, so the fields start with the saved values. */
 function ContactsForm({ profile }: { profile: Profile }) {
   const queryClient = useQueryClient();
-  const save = $api.useMutation("put", "/api/me/contacts");
+  const save = $api.useMutation("put", "/api/internal/me/contacts");
   const form = useAppForm({
     defaultValues: { whatsappNumber: profile.whatsappNumber ?? "", telegramChatId: profile.telegramChatId ?? "" },
     onSubmit: async ({ value }) => {
@@ -43,7 +43,7 @@ function ContactsForm({ profile }: { profile: Profile }) {
         return;
       }
       toast.success("Kontak notifikasi disimpan.");
-      void queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/me/profile"] });
     },
   });
 

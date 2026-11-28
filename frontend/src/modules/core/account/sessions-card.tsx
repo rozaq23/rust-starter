@@ -14,11 +14,11 @@ import { rangeKeys } from "@/lib/utils";
 /** Active sessions with per-session revoke + revoke-all (T1.9 / T2.20). */
 export function SessionsCard() {
   const queryClient = useQueryClient();
-  const list = $api.useQuery("get", "/api/auth/sessions");
-  const revoke = $api.useMutation("post", "/api/auth/revoke-session");
-  const revokeAll = $api.useMutation("post", "/api/auth/revoke-sessions");
+  const list = $api.useQuery("get", "/api/internal/auth/sessions");
+  const revoke = $api.useMutation("post", "/api/internal/auth/revoke-session");
+  const revokeAll = $api.useMutation("post", "/api/internal/auth/revoke-sessions");
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["get", "/api/auth/sessions"] });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/auth/sessions"] });
   const onError = (e: unknown) =>
     toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal mencabut sesi.");
 

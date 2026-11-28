@@ -16,11 +16,11 @@ export function NotificationBell() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // ponytail: polls every minute; push over SSE/WebSocket if notifications must be instant.
-  const feed = $api.useQuery("get", "/api/notifications", {}, { refetchInterval: 60_000 });
-  const readOne = $api.useMutation("post", "/api/notifications/{id}/read");
-  const readAll = $api.useMutation("post", "/api/notifications/read-all");
+  const feed = $api.useQuery("get", "/api/internal/notifications", {}, { refetchInterval: 60_000 });
+  const readOne = $api.useMutation("post", "/api/internal/notifications/{id}/read");
+  const readAll = $api.useMutation("post", "/api/internal/notifications/read-all");
   const unread = feed.data?.unread ?? 0;
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/notifications"] });
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/notifications"] });
 
   const open = (n: NotificationItem) => {
     if (!n.read) readOne.mutate({ params: { path: { id: n.id } } }, { onSuccess: refresh });

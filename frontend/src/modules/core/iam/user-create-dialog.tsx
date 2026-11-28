@@ -53,15 +53,15 @@ export function UserCreateDialog({
   const { can } = useMe();
   const canAssignRoles = can(PERMISSIONS.IAM_ROLE_ASSIGN);
 
-  const roles = $api.useQuery("get", "/api/roles", {}, { enabled: open && canAssignRoles });
-  const create = $api.useMutation("post", "/api/users");
-  const sendInvite = $api.useMutation("post", "/api/users/invite");
-  const setRoles = $api.useMutation("put", "/api/users/{userId}/roles");
+  const roles = $api.useQuery("get", "/api/internal/roles", {}, { enabled: open && canAssignRoles });
+  const create = $api.useMutation("post", "/api/internal/users");
+  const sendInvite = $api.useMutation("post", "/api/internal/users/invite");
+  const setRoles = $api.useMutation("put", "/api/internal/users/{userId}/roles");
   const busy = create.isPending || setRoles.isPending || sendInvite.isPending;
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/users"] });
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/users/summary"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/users"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/users/summary"] });
   };
 
   const msg = (e: unknown, fallback: string) =>

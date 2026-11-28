@@ -31,7 +31,7 @@ async fn login_returns_access_token_and_refresh_cookie() {
         assert_eq!(res.status_code(), 200);
         let cookie = res.cookie("refresh_token");
         assert!(cookie.http_only().unwrap_or(false));
-        assert_eq!(cookie.path(), Some("/api/auth"));
+        assert_eq!(cookie.path(), Some("/api/internal/auth"));
         let body: LoginResponse = serde_json::from_str(&res.text()).unwrap();
         assert!(!body.mfa_required);
         assert!(body.access_token.is_some());
@@ -70,7 +70,7 @@ async fn refresh_rotates_the_token_and_logout_ends_the_session() {
         let logged = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = refresh_cookie(&logged.refresh);
         let res = request
-            .post("/api/auth/refresh-token")
+            .post("/api/internal/auth/refresh-token")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200);
@@ -81,23 +81,29 @@ async fn refresh_rotates_the_token_and_logout_ends_the_session() {
         // A refresh token is single-use.
         let (k, v) = refresh_cookie(&logged.refresh);
         let res = request
-            .post("/api/auth/refresh-token")
+            .post("/api/internal/auth/refresh-token")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 401);
 
         // Logout revokes the session: refresh fails and the access token stops working.
         let (k, v) = refresh_cookie(&rotated);
-        let res = request.post("/api/auth/logout").add_header(k, v).await;
+        let res = request
+            .post("/api/internal/auth/logout")
+            .add_header(k, v)
+            .await;
         assert_eq!(res.status_code(), 200);
         let (k, v) = refresh_cookie(&rotated);
         let res = request
-            .post("/api/auth/refresh-token")
+            .post("/api/internal/auth/refresh-token")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 401);
         let (k, v) = auth_header(&body.access_token);
-        let res = request.get("/api/me/profile").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/me/profile")
+            .add_header(k, v)
+            .await;
         assert_eq!(res.status_code(), 401);
     })
     .await;
@@ -113,23 +119,32 @@ async fn sessions_can_be_listed_and_revoked() {
         let second_token = second.access_token.unwrap();
 
         let (k, v) = auth_header(&first.token);
-        let res = request.get("/api/auth/sessions").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/auth/sessions")
+            .add_header(k, v)
+            .await;
         let list: SessionList = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(list.sessions.len(), 2);
         assert_eq!(list.sessions.iter().filter(|s| s.is_current).count(), 1);
 
         let (k, v) = auth_header(&first.token);
         let res = request
-            .post("/api/auth/revoke-sessions")
+            .post("/api/internal/auth/revoke-sessions")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200);
 
         let (k, v) = auth_header(&second_token);
-        let res = request.get("/api/me/profile").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/me/profile")
+            .add_header(k, v)
+            .await;
         assert_eq!(res.status_code(), 401, "the other session is gone");
         let (k, v) = auth_header(&first.token);
-        let res = request.get("/api/me/profile").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/me/profile")
+            .add_header(k, v)
+            .await;
         assert_eq!(res.status_code(), 200, "the current session stays");
     })
     .await;
@@ -143,14 +158,14 @@ async fn two_factor_enroll_login_and_recovery_code() {
         let email = logged.user.email.clone();
 
         let (k, v) = auth_header(&logged.token);
-        let res = request.post("/api/auth/mfa/enroll").add_header(k, v).await;
+        let res = request.post("/api/internal/auth/mfa/enroll").add_header(k, v).await;
         assert_eq!(res.status_code(), 200);
         let enrollment: MfaEnrollment = serde_json::from_str(&res.text()).unwrap();
         assert!(enrollment.otpauth_uri.starts_with("otpauth://totp/"));
 
         let (k, v) = auth_header(&logged.token);
         let res = request
-            .post("/api/auth/mfa/enroll/confirm")
+            .post("/api/internal/auth/mfa/enroll/confirm")
             .add_header(k, v)
             .json(&serde_json::json!({ "code": "000000" }))
             .await;
@@ -158,7 +173,7 @@ async fn two_factor_enroll_login_and_recovery_code() {
 
         let (k, v) = auth_header(&logged.token);
         let res = request
-            .post("/api/auth/mfa/enroll/confirm")
+            .post("/api/internal/auth/mfa/enroll/confirm")
             .add_header(k, v)
             .json(&serde_json::json!({ "code": totp_code(&enrollment.secret, &email) }))
             .await;
@@ -174,13 +189,13 @@ async fn two_factor_enroll_login_and_recovery_code() {
         let mfa_token = step.mfa_token.unwrap();
 
         let res = request
-            .post("/api/auth/mfa/verify")
+            .post("/api/internal/auth/mfa/verify")
             .json(&serde_json::json!({ "mfaToken": mfa_token, "code": "000000" }))
             .await;
         assert_eq!(res.status_code(), 401);
 
         let res = request
-            .post("/api/auth/mfa/verify")
+            .post("/api/internal/auth/mfa/verify")
             .json(&serde_json::json!({ "mfaToken": mfa_token, "code": totp_code(&enrollment.secret, &email) }))
             .await;
         assert_eq!(res.status_code(), 200);
@@ -191,7 +206,7 @@ async fn two_factor_enroll_login_and_recovery_code() {
             let res = prepare_data::login(&request, &email, USER_PASSWORD).await;
             let step: LoginResponse = serde_json::from_str(&res.text()).unwrap();
             let res = request
-                .post("/api/auth/mfa/verify")
+                .post("/api/internal/auth/mfa/verify")
                 .json(&serde_json::json!({ "mfaToken": step.mfa_token.unwrap(), "code": recovery }))
                 .await;
             assert_eq!(res.status_code(), expected);
@@ -199,7 +214,7 @@ async fn two_factor_enroll_login_and_recovery_code() {
 
         // The 2FA step token is not an access token.
         let (k, v) = auth_header(&mfa_token);
-        let res = request.get("/api/me/profile").add_header(k, v).await;
+        let res = request.get("/api/internal/me/profile").add_header(k, v).await;
         assert_eq!(res.status_code(), 401);
     })
     .await;
@@ -213,7 +228,7 @@ async fn change_password_ends_every_session() {
 
         let (k, v) = auth_header(&logged.token);
         let res = request
-            .post("/api/auth/change-password")
+            .post("/api/internal/auth/change-password")
             .add_header(k, v)
             .json(&serde_json::json!({ "currentPassword": "nope", "newPassword": "new-password-1" }))
             .await;
@@ -221,14 +236,14 @@ async fn change_password_ends_every_session() {
 
         let (k, v) = auth_header(&logged.token);
         let res = request
-            .post("/api/auth/change-password")
+            .post("/api/internal/auth/change-password")
             .add_header(k, v)
             .json(&serde_json::json!({ "currentPassword": USER_PASSWORD, "newPassword": "new-password-1" }))
             .await;
         assert_eq!(res.status_code(), 200);
 
         let (k, v) = auth_header(&logged.token);
-        assert_eq!(request.get("/api/me/profile").add_header(k, v).await.status_code(), 401);
+        assert_eq!(request.get("/api/internal/me/profile").add_header(k, v).await.status_code(), 401);
         let res = prepare_data::login(&request, "employee@example.com", "new-password-1").await;
         assert_eq!(res.status_code(), 200);
     })
@@ -246,7 +261,7 @@ async fn admin_can_impersonate_but_not_a_super_admin() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/auth/impersonate")
+            .post("/api/internal/auth/impersonate")
             .add_header(k, v)
             .json(&serde_json::json!({ "userId": other_admin.pid.to_string() }))
             .await;
@@ -254,7 +269,7 @@ async fn admin_can_impersonate_but_not_a_super_admin() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/auth/impersonate")
+            .post("/api/internal/auth/impersonate")
             .add_header(k, v)
             .json(&serde_json::json!({ "userId": employee.pid.to_string() }))
             .await;
@@ -263,7 +278,10 @@ async fn admin_can_impersonate_but_not_a_super_admin() {
         let token = body["accessToken"].as_str().unwrap();
 
         let (k, v) = auth_header(token);
-        let res = request.get("/api/me/profile").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/me/profile")
+            .add_header(k, v)
+            .await;
         let profile: serde_json::Value = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(profile["email"], "e@example.com");
 
@@ -271,7 +289,7 @@ async fn admin_can_impersonate_but_not_a_super_admin() {
         let (k, v) = auth_header(token);
         assert_eq!(
             request
-                .get("/api/users")
+                .get("/api/internal/users")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -290,7 +308,7 @@ async fn employee_cannot_impersonate() {
             prepare_data::create_user(&ctx, "x@example.com", roles::DEFAULT_ROLE).await;
         let (k, v) = auth_header(&employee.token);
         let res = request
-            .post("/api/auth/impersonate")
+            .post("/api/internal/auth/impersonate")
             .add_header(k, v)
             .json(&serde_json::json!({ "userId": target.pid.to_string() }))
             .await;
@@ -352,11 +370,14 @@ async fn repeated_wrong_2fa_codes_lock_the_code_step() {
         let logged = prepare_data::init_employee(&request, &ctx).await;
         let email = logged.user.email.clone();
         let (k, v) = auth_header(&logged.token);
-        let res = request.post("/api/auth/mfa/enroll").add_header(k, v).await;
+        let res = request
+            .post("/api/internal/auth/mfa/enroll")
+            .add_header(k, v)
+            .await;
         let enrollment: MfaEnrollment = serde_json::from_str(&res.text()).unwrap();
         let (k, v) = auth_header(&logged.token);
         request
-            .post("/api/auth/mfa/enroll/confirm")
+            .post("/api/internal/auth/mfa/enroll/confirm")
             .add_header(k, v)
             .json(&serde_json::json!({ "code": totp_code(&enrollment.secret, &email) }))
             .await;
@@ -366,7 +387,7 @@ async fn repeated_wrong_2fa_codes_lock_the_code_step() {
         let mfa_token = step.mfa_token.unwrap();
         let verify = |code: String| {
             request
-                .post("/api/auth/mfa/verify")
+                .post("/api/internal/auth/mfa/verify")
                 .json(&serde_json::json!({ "mfaToken": mfa_token, "code": code }))
         };
         for _ in 0..4 {

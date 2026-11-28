@@ -28,6 +28,6 @@ async fn permissions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<R
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/")
+        .prefix("api/internal/")
         .add("/permissions", get(permissions))
 }

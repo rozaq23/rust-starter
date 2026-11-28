@@ -70,59 +70,59 @@ type AnnouncementBody = {
 
 export interface paths {
   // ── auth (src/controllers/auth.rs) ──
-  "/api/auth/login": Item<{ post: Op<LoginResponse, { email: string; password: string }> }>;
-  "/api/auth/mfa/verify": Item<{ post: Op<LoginResponse, { mfaToken: string; code: string }> }>;
-  "/api/auth/forgot": Item<{ post: Op<Empty, { email: string }> }>;
-  "/api/auth/reset": Item<{ post: Op<Empty, { token: string; password: string }> }>;
-  "/api/auth/accept-invite": Item<{ post: Op<Empty, { token: string; password: string }> }>;
-  "/api/auth/refresh-token": Item<{ post: Op<TokenResponse> }>;
-  "/api/auth/logout": Item<{ post: Op<Empty> }>;
-  "/api/auth/change-password": Item<{
+  "/api/internal/auth/login": Item<{ post: Op<LoginResponse, { email: string; password: string }> }>;
+  "/api/internal/auth/mfa/verify": Item<{ post: Op<LoginResponse, { mfaToken: string; code: string }> }>;
+  "/api/internal/auth/forgot": Item<{ post: Op<Empty, { email: string }> }>;
+  "/api/internal/auth/reset": Item<{ post: Op<Empty, { token: string; password: string }> }>;
+  "/api/internal/auth/accept-invite": Item<{ post: Op<Empty, { token: string; password: string }> }>;
+  "/api/internal/auth/refresh-token": Item<{ post: Op<TokenResponse> }>;
+  "/api/internal/auth/logout": Item<{ post: Op<Empty> }>;
+  "/api/internal/auth/change-password": Item<{
     post: Op<Empty, { currentPassword: string; newPassword: string }>;
   }>;
-  "/api/auth/mfa/status": Item<{ get: Op<MfaStatus> }>;
-  "/api/auth/mfa/enroll": Item<{ post: Op<MfaEnrollment> }>;
-  "/api/auth/mfa/enroll/confirm": Item<{ post: Op<RecoveryCodes, { code: string }> }>;
-  "/api/auth/mfa/disable": Item<{ post: Op<Empty, { code: string }> }>;
-  "/api/auth/sessions": Item<{ get: Op<SessionList> }>;
-  "/api/auth/revoke-session": Item<{ post: Op<Empty, { sessionId: string }> }>;
-  "/api/auth/revoke-sessions": Item<{ post: Op<Empty> }>;
-  "/api/auth/impersonate": Item<{ post: Op<ImpersonationResponse, { userId: string }> }>;
-  "/api/auth/stop-impersonation": Item<{ post: Op<Empty> }>;
+  "/api/internal/auth/mfa/status": Item<{ get: Op<MfaStatus> }>;
+  "/api/internal/auth/mfa/enroll": Item<{ post: Op<MfaEnrollment> }>;
+  "/api/internal/auth/mfa/enroll/confirm": Item<{ post: Op<RecoveryCodes, { code: string }> }>;
+  "/api/internal/auth/mfa/disable": Item<{ post: Op<Empty, { code: string }> }>;
+  "/api/internal/auth/sessions": Item<{ get: Op<SessionList> }>;
+  "/api/internal/auth/revoke-session": Item<{ post: Op<Empty, { sessionId: string }> }>;
+  "/api/internal/auth/revoke-sessions": Item<{ post: Op<Empty> }>;
+  "/api/internal/auth/impersonate": Item<{ post: Op<ImpersonationResponse, { userId: string }> }>;
+  "/api/internal/auth/stop-impersonation": Item<{ post: Op<Empty> }>;
 
   // ── me (src/controllers/me.rs) ──
-  "/api/me/permissions": Item<{ get: Op<PermissionSet> }>;
-  "/api/me/menu": Item<{ get: Op<Menu> }>;
-  "/api/me/profile": Item<{
+  "/api/internal/me/permissions": Item<{ get: Op<PermissionSet> }>;
+  "/api/internal/me/menu": Item<{ get: Op<Menu> }>;
+  "/api/internal/me/profile": Item<{
     get: Op<Profile>;
     patch: Op<Profile, { name: string; displayName: string | null }>;
   }>;
-  "/api/me/contacts": Item<{ put: Op<Profile, { whatsappNumber: string; telegramChatId: string }> }>;
-  "/api/notifications": Item<{ get: Op<NotificationFeed> }>;
-  "/api/announcements": Item<{
+  "/api/internal/me/contacts": Item<{ put: Op<Profile, { whatsappNumber: string; telegramChatId: string }> }>;
+  "/api/internal/notifications": Item<{ get: Op<NotificationFeed> }>;
+  "/api/internal/announcements": Item<{
     get: Op<AnnouncementResponse[]>;
     post: Op<AnnouncementResponse, AnnouncementBody>;
   }>;
-  "/api/announcements/active": Item<{ get: Op<ActiveAnnouncement[]> }>;
-  "/api/announcements/read": Item<{ post: Op<Empty, { ids: string[] }> }>;
-  "/api/api-keys": Item<{
+  "/api/internal/announcements/active": Item<{ get: Op<ActiveAnnouncement[]> }>;
+  "/api/internal/announcements/read": Item<{ post: Op<Empty, { ids: string[] }> }>;
+  "/api/internal/api-keys": Item<{
     get: Op<ApiKeyResponse[]>;
     post: Op<CreatedApiKey, { name: string; permissionKeys: string[]; expiresInDays: number | null }>;
   }>;
-  "/api/api-keys/{id}": Item<{ delete: Op<Empty, never, Id> }>;
-  "/api/announcements/{id}": Item<{
+  "/api/internal/api-keys/{id}": Item<{ delete: Op<Empty, never, Id> }>;
+  "/api/internal/announcements/{id}": Item<{
     put: Op<AnnouncementResponse, AnnouncementBody, Id>;
     delete: Op<Empty, never, Id>;
   }>;
-  "/api/notifications/read-all": Item<{ post: Op<Empty> }>;
-  "/api/notifications/{id}/read": Item<{ post: Op<Empty, never, Id> }>;
-  "/api/me/profile/avatar": Item<{
+  "/api/internal/notifications/read-all": Item<{ post: Op<Empty> }>;
+  "/api/internal/notifications/{id}/read": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/internal/me/profile/avatar": Item<{
     put: Op<Profile, { imageBase64: string; contentType: string }>;
     delete: Op<Profile>;
   }>;
 
   // ── users (src/controllers/users.rs) ──
-  "/api/users": Item<{
+  "/api/internal/users": Item<{
     get: Op<
       UserList,
       never,
@@ -131,8 +131,8 @@ export interface paths {
     >;
     post: Op<Created, { email: string; password: string; name?: string }>;
   }>;
-  "/api/users/summary": Item<{ get: Op<UserSummary> }>;
-  "/api/audit-logs": Item<{
+  "/api/internal/users/summary": Item<{ get: Op<UserSummary> }>;
+  "/api/internal/audit-logs": Item<{
     get: Op<
       Page<AuditLogResponse>,
       never,
@@ -141,30 +141,30 @@ export interface paths {
       { page?: number; pageSize?: number; search?: string; action?: string; from?: string; to?: string }
     >;
   }>;
-  "/api/audit-logs/actions": Item<{ get: Op<AuditAction[]> }>;
-  "/api/media": Item<{
+  "/api/internal/audit-logs/actions": Item<{ get: Op<AuditAction[]> }>;
+  "/api/internal/media": Item<{
     get: Op<Page<MediaResponse>, never, never, { page?: number; pageSize?: number; search?: string }>;
     post: Op<MediaResponse, FormData>;
   }>;
-  "/api/media/{id}": Item<{ delete: Op<Empty, never, Id> }>;
-  "/api/users/invite": Item<{
+  "/api/internal/media/{id}": Item<{ delete: Op<Empty, never, Id> }>;
+  "/api/internal/users/invite": Item<{
     post: Op<Created, { email: string; name: string; roleIds?: string[] }>;
   }>;
-  "/api/users/{id}/resend-invite": Item<{ post: Op<Empty, never, Id> }>;
-  "/api/users/{id}": Item<{ delete: Op<Empty, never, Id> }>;
-  "/api/users/{userId}/roles": Item<{
+  "/api/internal/users/{id}/resend-invite": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/internal/users/{id}": Item<{ delete: Op<Empty, never, Id> }>;
+  "/api/internal/users/{userId}/roles": Item<{
     get: Op<UserRoleIds, never, UserId>;
     put: Op<Empty, UserRoleIds, UserId>;
   }>;
-  "/api/users/{userId}/permissions": Item<{ get: Op<PermissionSet, never, UserId> }>;
-  "/api/users/{id}/activate": Item<{ post: Op<Empty, never, Id> }>;
-  "/api/users/{id}/deactivate": Item<{ post: Op<Empty, never, Id> }>;
-  "/api/users/{id}/reset-password": Item<{ post: Op<Empty, { newPassword: string }, Id> }>;
-  "/api/users/{id}/restore": Item<{ post: Op<Empty, never, Id> }>;
-  "/api/users/{id}/purge": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/internal/users/{userId}/permissions": Item<{ get: Op<PermissionSet, never, UserId> }>;
+  "/api/internal/users/{id}/activate": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/internal/users/{id}/deactivate": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/internal/users/{id}/reset-password": Item<{ post: Op<Empty, { newPassword: string }, Id> }>;
+  "/api/internal/users/{id}/restore": Item<{ post: Op<Empty, never, Id> }>;
+  "/api/internal/users/{id}/purge": Item<{ post: Op<Empty, never, Id> }>;
 
   // ── roles (src/controllers/roles.rs) ──
-  "/api/roles": Item<{
+  "/api/internal/roles": Item<{
     get: Op<RoleResponse[]>;
     post: Op<
       RoleResponse,
@@ -177,7 +177,7 @@ export interface paths {
       }
     >;
   }>;
-  "/api/roles/{id}": Item<{
+  "/api/internal/roles/{id}": Item<{
     get: Op<RoleResponse, never, Id>;
     patch: Op<
       RoleResponse,
@@ -194,21 +194,21 @@ export interface paths {
   }>;
 
   // ── settings (src/controllers/settings.rs) ──
-  "/api/settings": Item<{
+  "/api/internal/settings": Item<{
     get: Op<SettingsPage>;
     put: Op<SettingsPage, { values: Record<string, string | number | boolean> }>;
   }>;
-  "/api/settings/public": Item<{ get: Op<PublicSettings> }>;
-  "/api/settings/email/test": Item<{ post: Op<{ sentTo: string }> }>;
-  "/api/settings/storage/test": Item<{ post: Op<{ driver: string }> }>;
-  "/api/settings/notifications/test": Item<{ post: Op<ChannelResult[]> }>;
+  "/api/internal/settings/public": Item<{ get: Op<PublicSettings> }>;
+  "/api/internal/settings/email/test": Item<{ post: Op<{ sentTo: string }> }>;
+  "/api/internal/settings/storage/test": Item<{ post: Op<{ driver: string }> }>;
+  "/api/internal/settings/notifications/test": Item<{ post: Op<ChannelResult[]> }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──
-  "/api/dev/users": Item<{ get: Op<UserInfo[]> }>;
-  "/api/dev/login": Item<{ post: Op<LoginResponse, { userId: string }> }>;
+  "/api/internal/dev/users": Item<{ get: Op<UserInfo[]> }>;
+  "/api/internal/dev/login": Item<{ post: Op<LoginResponse, { userId: string }> }>;
 
   // ── catalogs (src/controllers/permissions.rs) ──
-  "/api/permissions": Item<{ get: Op<PermissionModule[]> }>;
+  "/api/internal/permissions": Item<{ get: Op<PermissionModule[]> }>;
 }
 
 /** Named shapes, for components that type a row or a form. */

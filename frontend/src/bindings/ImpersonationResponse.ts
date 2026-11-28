@@ -2,6 +2,6 @@
 import type { UserInfo } from "./UserInfo";
 
 /**
- * `POST /api/auth/impersonate`.
+ * `POST /api/internal/auth/impersonate`.
  */
 export type ImpersonationResponse = { accessToken: string, user: UserInfo, expiresInSeconds: number, };

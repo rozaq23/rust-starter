@@ -27,9 +27,9 @@ const PHOTO_RULE = {
 export function AvatarPanel() {
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
-  const profile = $api.useQuery("get", "/api/me/profile");
-  const upload = $api.useMutation("put", "/api/me/profile/avatar");
-  const remove = $api.useMutation("delete", "/api/me/profile/avatar");
+  const profile = $api.useQuery("get", "/api/internal/me/profile");
+  const upload = $api.useMutation("put", "/api/internal/me/profile/avatar");
+  const remove = $api.useMutation("delete", "/api/internal/me/profile/avatar");
   const previewUrl = useAvatarUrl();
   const [error, setError] = useState<string | null>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function AvatarPanel() {
   const onSuccess = (message: string) => () => {
     setError(null);
     toast.success(message);
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/me/profile"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/me/profile"] });
   };
 
   const closeCrop = () => {

@@ -5,7 +5,7 @@ import { $api } from "@/lib/api";
 
 import type { ActiveAnnouncement } from "@/bindings/ActiveAnnouncement";
 
-const ACTIVE = ["get", "/api/announcements/active"] as const;
+const ACTIVE = ["get", "/api/internal/announcements/active"] as const;
 
 /** How each level looks: the `Alert` variant and its icon. */
 export const LEVEL_STYLE: Record<string, { variant: "info" | "warning" | "destructive"; icon: typeof Info; label: string }> = {
@@ -19,8 +19,8 @@ export const levelStyle = (level: string) => LEVEL_STYLE[level] ?? LEVEL_STYLE.i
 /** The live announcements for the signed-in user, and marking them read (shown read at once). */
 export function useActiveAnnouncements() {
   const queryClient = useQueryClient();
-  const active = $api.useQuery("get", "/api/announcements/active", {}, { staleTime: 60_000, refetchInterval: 5 * 60_000 });
-  const read = $api.useMutation("post", "/api/announcements/read");
+  const active = $api.useQuery("get", "/api/internal/announcements/active", {}, { staleTime: 60_000, refetchInterval: 5 * 60_000 });
+  const read = $api.useMutation("post", "/api/internal/announcements/read");
 
   const markRead = (ids: string[]) => {
     if (ids.length === 0) return;

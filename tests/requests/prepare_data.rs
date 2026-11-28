@@ -33,7 +33,7 @@ pub async fn create_user(ctx: &AppContext, email: &str, role_key: &str) -> users
 
 pub async fn login(request: &TestServer, email: &str, password: &str) -> axum_test::TestResponse {
     request
-        .post("/api/auth/login")
+        .post("/api/internal/auth/login")
         .json(&serde_json::json!({ "email": email, "password": password }))
         .await
 }

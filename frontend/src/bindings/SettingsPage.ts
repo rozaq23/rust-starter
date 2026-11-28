@@ -2,6 +2,6 @@
 import type { SettingGroup } from "./SettingGroup";
 
 /**
- * `GET /api/settings`.
+ * `GET /api/internal/settings`.
  */
 export type SettingsPage = { groups: Array<SettingGroup>, };

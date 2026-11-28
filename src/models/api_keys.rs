@@ -25,7 +25,7 @@ fn digest(key: &str) -> String {
     format!("{:x}", Sha256::digest(key.as_bytes()))
 }
 
-/// Body of `POST /api/api-keys`.
+/// Body of `POST /api/internal/api-keys`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateParams {

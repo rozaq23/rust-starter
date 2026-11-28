@@ -1,4 +1,4 @@
-//! Media library (`/api/media`).
+//! Media library (`/api/internal/media`).
 
 use axum::http::header;
 use loco_rs::prelude::*;
@@ -127,9 +127,26 @@ async fn remove(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/media/")
+        .prefix("api/internal/media/")
         .add("/", get(list))
         .add("/", post(upload))
-        .add("/{id}/file", get(file))
         .add("/{id}", delete(remove))
+}
+
+/// Files live outside the API at a stable address: `/files/{id}` is what `<img>` loads and what
+/// "Salin tautan" copies, so it never moves with the internal API. The old address redirects, for
+/// links copied before files moved here.
+pub fn file_routes() -> Routes {
+    Routes::new()
+        .add("/files/{id}", get(file))
+        .add("/api/media/{id}/file", get(legacy_file))
+}
+
+#[debug_handler]
+async fn legacy_file(
+    Path(id): Path<String>,
+    axum::extract::RawQuery(query): axum::extract::RawQuery,
+) -> Response {
+    let query = query.map(|q| format!("?{q}")).unwrap_or_default();
+    axum::response::Redirect::permanent(&format!("/files/{id}{query}")).into_response()
 }

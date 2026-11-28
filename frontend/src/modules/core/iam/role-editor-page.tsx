@@ -28,7 +28,7 @@ const FORM_ID = 'role-editor-form'
 
 /** Loads a role by id for the edit page: skeleton, not-found, then the form. */
 export function RoleEditorLoader({ roleId }: { roleId: string }) {
-  const role = $api.useQuery('get', '/api/roles/{id}', { params: { path: { id: roleId } } })
+  const role = $api.useQuery('get', '/api/internal/roles/{id}', { params: { path: { id: roleId } } })
 
   if (role.isLoading) {
     return <PageContainer pageTitle="Ubah peran" pageDescription="Memuat…" isLoading />
@@ -74,12 +74,12 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
   const isEdit = role !== null
   const { permissions: heldPermissions } = useMe()
 
-  const create = $api.useMutation('post', '/api/roles')
-  const update = $api.useMutation('patch', '/api/roles/{id}')
+  const create = $api.useMutation('post', '/api/internal/roles')
+  const update = $api.useMutation('patch', '/api/internal/roles/{id}')
 
   const goBack = () => void navigate({ to: '/core/roles' })
 
-  const roles = $api.useQuery('get', '/api/roles')
+  const roles = $api.useQuery('get', '/api/internal/roles')
 
   // Checked before saving: a name, and (new roles) a key that is valid and still free.
   const schema = z
@@ -149,9 +149,9 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
         return
       }
       toast.success(isEdit ? 'Peran diperbarui.' : 'Peran dibuat.')
-      void queryClient.invalidateQueries({ queryKey: ['get', '/api/roles'] })
+      void queryClient.invalidateQueries({ queryKey: ['get', '/api/internal/roles'] })
       // Drops the per-id detail cache so re-opening the edit page refetches.
-      queryClient.removeQueries({ queryKey: ['get', '/api/roles/{id}'] })
+      queryClient.removeQueries({ queryKey: ['get', '/api/internal/roles/{id}'] })
       goBack()
     },
   })

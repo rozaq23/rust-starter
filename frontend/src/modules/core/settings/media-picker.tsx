@@ -27,7 +27,7 @@ export function MediaPicker({
     <div className="flex items-center gap-2">
       <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
         {value ? (
-          <img src={`/api/media/${value}/file`} alt="" className="size-full object-contain" />
+          <img src={`/files/${value}`} alt="" className="size-full object-contain" />
         ) : (
           <ImageIcon className="size-5 text-muted-foreground" />
         )}
@@ -58,7 +58,7 @@ function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: s
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   // ponytail: first 100 files only; add search/paging here when libraries grow past that.
-  const list = $api.useQuery("get", "/api/media", { params: { query: { pageSize: 100 } } });
+  const list = $api.useQuery("get", "/api/internal/media", { params: { query: { pageSize: 100 } } });
   const images = (list.data?.items ?? []).filter((m) => m.isImage);
 
   async function upload(file: File | undefined) {
@@ -67,9 +67,9 @@ function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: s
     const body = new FormData();
     body.append("file", file);
     try {
-      const { data, error } = await apiClient.POST("/api/media", { body });
+      const { data, error } = await apiClient.POST("/api/internal/media", { body });
       if (error) throw error;
-      void queryClient.invalidateQueries({ queryKey: ["get", "/api/media"] });
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/media"] });
       if (data?.isImage) onPick(data.id);
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal mengunggah.");

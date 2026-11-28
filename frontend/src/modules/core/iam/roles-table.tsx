@@ -53,15 +53,15 @@ export function RolesTable() {
   const { can } = useMe();
   const canUpdate = can(PERMISSIONS.IAM_ROLE_UPDATE);
 
-  const list = $api.useQuery("get", "/api/roles");
-  const update = $api.useMutation("patch", "/api/roles/{id}");
-  const remove = $api.useMutation("delete", "/api/roles/{id}");
+  const list = $api.useQuery("get", "/api/internal/roles");
+  const update = $api.useMutation("patch", "/api/internal/roles/{id}");
+  const remove = $api.useMutation("delete", "/api/internal/roles/{id}");
 
   const [stat, setStat] = useState("all");
   const [toDelete, setToDelete] = useState<Row[] | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["get", "/api/roles"] });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/roles"] });
 
   const rows = useMemo<Row[]>(
     () =>

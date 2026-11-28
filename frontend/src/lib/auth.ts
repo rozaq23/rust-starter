@@ -1,4 +1,4 @@
-/** Auth actions against the Loco backend (`/api/auth/*`, see `src/controllers/auth.rs`). */
+/** Auth actions against the Loco backend (`/api/internal/auth/*`, see `src/controllers/auth.rs`). */
 
 import { apiClient, refreshSession } from "@/lib/api-client";
 import { ApiClientError } from "@/lib/api-error";
@@ -56,21 +56,21 @@ function finishLogin(data: LoginResponse | undefined): LoginResult {
 }
 
 export async function login(email: string, password: string): Promise<LoginResult> {
-  const { data, error } = await apiClient.POST("/api/auth/login", { body: { email, password } });
+  const { data, error } = await apiClient.POST("/api/internal/auth/login", { body: { email, password } });
   if (error) throw error;
   return finishLogin(data);
 }
 
 /** Second login step when 2FA is on: a code from the authenticator app or a recovery code. */
 export async function verifyMfa(mfaToken: string, code: string): Promise<LoginResult> {
-  const { data, error } = await apiClient.POST("/api/auth/mfa/verify", { body: { mfaToken, code } });
+  const { data, error } = await apiClient.POST("/api/internal/auth/mfa/verify", { body: { mfaToken, code } });
   if (error) throw error;
   return finishLogin(data);
 }
 
-/** Development only: sign in as a listed user without a password (`/api/dev/login`). */
+/** Development only: sign in as a listed user without a password (`/api/internal/dev/login`). */
 export async function devLogin(userId: string): Promise<LoginResult> {
-  const { data, error } = await apiClient.POST("/api/dev/login", { body: { userId } });
+  const { data, error } = await apiClient.POST("/api/internal/dev/login", { body: { userId } });
   if (error) throw error;
   return finishLogin(data);
 }
@@ -82,7 +82,7 @@ export async function impersonate(userId: string): Promise<void> {
     throw new ApiClientError({ title: "Not signed in", status: 401 });
   }
 
-  const { data, error } = await apiClient.POST("/api/auth/impersonate", { body: { userId } });
+  const { data, error } = await apiClient.POST("/api/internal/auth/impersonate", { body: { userId } });
   if (error) throw error;
   if (!data) throw new ApiClientError({ title: "Impersonation failed", status: 403 });
 
@@ -102,7 +102,7 @@ export async function impersonate(userId: string): Promise<void> {
 /** End impersonation and return to the original admin account (the refresh cookie still holds it). */
 export async function stopImpersonation(): Promise<void> {
   try {
-    await apiClient.POST("/api/auth/stop-impersonation", {});
+    await apiClient.POST("/api/internal/auth/stop-impersonation", {});
   } catch {
     // best-effort: the token is short-lived anyway
   }
@@ -114,7 +114,7 @@ export async function stopImpersonation(): Promise<void> {
 export async function logout(): Promise<void> {
   // The refresh token lives in the httpOnly cookie; the server reads and clears it.
   try {
-    await apiClient.POST("/api/auth/logout", {});
+    await apiClient.POST("/api/internal/auth/logout", {});
   } catch {
     // ignore — the session may already be gone
   }

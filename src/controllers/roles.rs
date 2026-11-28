@@ -1,4 +1,4 @@
-//! Role administration (`/api/roles`).
+//! Role administration (`/api/internal/roles`).
 
 use loco_rs::prelude::*;
 use serde_json::json;
@@ -107,7 +107,7 @@ async fn remove(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/roles/")
+        .prefix("api/internal/roles/")
         .add("/", get(list))
         .add("/", post(create))
         .add("/{id}", get(show))

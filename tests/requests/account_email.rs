@@ -20,7 +20,7 @@ async fn forgot_password_emails_a_link_that_resets_once() {
         prepare_data::create_user(&ctx, "lupa@example.com", roles::DEFAULT_ROLE).await;
         let forgot = |email: &str| {
             request
-                .post("/api/auth/forgot")
+                .post("/api/internal/auth/forgot")
                 .json(&json!({ "email": email }))
         };
 
@@ -41,7 +41,7 @@ async fn forgot_password_emails_a_link_that_resets_once() {
             .unwrap();
         let reset = |password: &str| {
             request
-                .post("/api/auth/reset")
+                .post("/api/internal/auth/reset")
                 .json(&json!({ "token": token, "password": password }))
         };
         assert_eq!(reset("short").await.status_code(), 400);
@@ -64,7 +64,7 @@ async fn an_invited_user_sets_a_password_through_the_link() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/users/invite")
+            .post("/api/internal/users/invite")
             .add_header(k, v)
             .json(&json!({ "email": "baru@example.com", "name": "Orang Baru" }))
             .await;
@@ -78,7 +78,7 @@ async fn an_invited_user_sets_a_password_through_the_link() {
         let token = user.email_verification_token.clone().unwrap();
         let accept = |password: &str| {
             request
-                .post("/api/auth/accept-invite")
+                .post("/api/internal/auth/accept-invite")
                 .json(&json!({ "token": token, "password": password }))
         };
 
@@ -90,7 +90,7 @@ async fn an_invited_user_sets_a_password_through_the_link() {
         assert_eq!(accept("another-pass").await.status_code(), 400);
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post(&format!("/api/users/{}/resend-invite", user.pid))
+            .post(&format!("/api/internal/users/{}/resend-invite", user.pid))
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 400);
@@ -106,7 +106,7 @@ async fn the_smtp_password_never_leaves_the_server() {
         let put = |values: serde_json::Value| {
             let (k, v) = auth_header(&admin.token);
             request
-                .put("/api/settings")
+                .put("/api/internal/settings")
                 .add_header(k, v)
                 .json(&json!({ "values": values }))
         };
@@ -138,7 +138,7 @@ async fn a_test_email_goes_to_the_admin() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/settings/email/test")
+            .post("/api/internal/settings/email/test")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200, "{}", res.text());

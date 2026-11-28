@@ -38,11 +38,11 @@ export function SettingsPage({ section }: { section: string }) {
   const queryClient = useQueryClient();
   const { can } = useMe();
   const canUpdate = can(settingsPermission(section, "update"));
-  const page = $api.useQuery("get", "/api/settings");
-  const save = $api.useMutation("put", "/api/settings");
-  const testEmail = $api.useMutation("post", "/api/settings/email/test");
-  const testStorage = $api.useMutation("post", "/api/settings/storage/test");
-  const testNotifications = $api.useMutation("post", "/api/settings/notifications/test");
+  const page = $api.useQuery("get", "/api/internal/settings");
+  const save = $api.useMutation("put", "/api/internal/settings");
+  const testEmail = $api.useMutation("post", "/api/internal/settings/email/test");
+  const testStorage = $api.useMutation("post", "/api/internal/settings/storage/test");
+  const testNotifications = $api.useMutation("post", "/api/internal/settings/notifications/test");
 
   const group = page.data?.groups.find((g) => g.key === section);
 
@@ -75,14 +75,14 @@ export function SettingsPage({ section }: { section: string }) {
       // Prefix match: also covers the page's own query, whatever its init key looks like.
       // The refetch changes `saved`, which the effect below makes the form's new baseline.
       void queryClient.invalidateQueries({
-        queryKey: ["get", "/api/settings"],
+        queryKey: ["get", "/api/internal/settings"],
       });
       // The app name, time zone and date format are read everywhere through this one.
       void queryClient.invalidateQueries({
-        queryKey: ["get", "/api/settings/public"],
+        queryKey: ["get", "/api/internal/settings/public"],
       });
       void queryClient.invalidateQueries({
-        queryKey: ["get", "/api/me/profile"],
+        queryKey: ["get", "/api/internal/me/profile"],
       });
       toast.success("Pengaturan disimpan.");
     },
@@ -164,7 +164,7 @@ export function SettingsPage({ section }: { section: string }) {
             {
               onSuccess: (results) => {
                 void queryClient.invalidateQueries({
-                  queryKey: ["get", "/api/notifications"],
+                  queryKey: ["get", "/api/internal/notifications"],
                 });
                 for (const r of results) {
                   const show = r.ok ? toast.success : toast.error;

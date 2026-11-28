@@ -109,8 +109,8 @@ export function AuditLogPage() {
   const [open, setOpen] = useState<AuditLogResponse | null>(null);
 
   const search = (columnFilters.find((f) => f.id === "pelaku")?.value as string | undefined)?.trim() ?? "";
-  const actions = $api.useQuery("get", "/api/audit-logs/actions");
-  const logs = $api.useQuery("get", "/api/audit-logs", {
+  const actions = $api.useQuery("get", "/api/internal/audit-logs/actions");
+  const logs = $api.useQuery("get", "/api/internal/audit-logs", {
     params: {
       query: {
         page,

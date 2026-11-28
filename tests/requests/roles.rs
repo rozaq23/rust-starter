@@ -10,7 +10,7 @@ async fn builtin_roles_are_listed_and_locked() {
     request::<App, _, _>(|request, ctx| async move {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
-        let res = request.get("/api/roles").add_header(k, v).await;
+        let res = request.get("/api/internal/roles").add_header(k, v).await;
         let list: Vec<RoleResponse> = serde_json::from_str(&res.text()).unwrap();
         let keys: Vec<_> = list.iter().map(|r| r.key.as_str()).collect();
         assert_eq!(keys, [roles::SUPER_ADMIN, roles::DEFAULT_ROLE]);
@@ -20,7 +20,7 @@ async fn builtin_roles_are_listed_and_locked() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .patch(&format!("/api/roles/{}", list[0].id))
+            .patch(&format!("/api/internal/roles/{}", list[0].id))
             .add_header(k, v)
             .json(&serde_json::json!({ "isActive": false }))
             .await;
@@ -28,7 +28,7 @@ async fn builtin_roles_are_listed_and_locked() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .delete(&format!("/api/roles/{}", list[1].id))
+            .delete(&format!("/api/internal/roles/{}", list[1].id))
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 400, "system roles cannot be deleted");
@@ -44,7 +44,7 @@ async fn a_custom_role_grants_its_permissions() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/roles")
+            .post("/api/internal/roles")
             .add_header(k, v)
             .json(&serde_json::json!({ "key": "Bad Key", "name": "Viewer", "permissionKeys": [] }))
             .await;
@@ -52,7 +52,7 @@ async fn a_custom_role_grants_its_permissions() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/roles")
+            .post("/api/internal/roles")
             .add_header(k, v)
             .json(&serde_json::json!({ "key": "viewer", "name": "Viewer", "permissionKeys": ["no.such.permission"] }))
             .await;
@@ -60,7 +60,7 @@ async fn a_custom_role_grants_its_permissions() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/roles")
+            .post("/api/internal/roles")
             .add_header(k, v)
             .json(&serde_json::json!({ "key": "viewer", "name": "Viewer", "permissionKeys": ["core.iam.users.read"] }))
             .await;
@@ -69,20 +69,20 @@ async fn a_custom_role_grants_its_permissions() {
 
         let viewer = prepare_data::init_user_login(&request, &ctx, "viewer@example.com", "viewer").await;
         let (k, v) = auth_header(&viewer.token);
-        assert_eq!(request.get("/api/users").add_header(k, v).await.status_code(), 200);
+        assert_eq!(request.get("/api/internal/users").add_header(k, v).await.status_code(), 200);
         let (k, v) = auth_header(&viewer.token);
-        assert_eq!(request.get("/api/roles").add_header(k, v).await.status_code(), 403);
+        assert_eq!(request.get("/api/internal/roles").add_header(k, v).await.status_code(), 403);
 
         // Deactivating a role withdraws its permissions.
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .patch(&format!("/api/roles/{}", role.id))
+            .patch(&format!("/api/internal/roles/{}", role.id))
             .add_header(k, v)
             .json(&serde_json::json!({ "isActive": false }))
             .await;
         assert_eq!(res.status_code(), 200);
         let (k, v) = auth_header(&viewer.token);
-        assert_eq!(request.get("/api/users").add_header(k, v).await.status_code(), 403);
+        assert_eq!(request.get("/api/internal/users").add_header(k, v).await.status_code(), 403);
     })
     .await;
 }

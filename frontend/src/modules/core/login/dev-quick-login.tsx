@@ -12,7 +12,7 @@ import type { UserInfo } from "@/bindings/UserInfo";
 /**
  * One-click sign-in as any active user — development only.
  *
- * Backed by `/api/dev/*`, which the backend registers only in development/test; anywhere
+ * Backed by `/api/internal/dev/*`, which the backend registers only in development/test; anywhere
  * else that request 404s and this panel renders nothing.
  */
 export function DevQuickLogin({
@@ -28,10 +28,10 @@ export function DevQuickLogin({
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const users = useQuery({
-    queryKey: ["get", "/api/dev/users"],
+    queryKey: ["get", "/api/internal/dev/users"],
     // Raw fetch: a 404 here is the normal production answer, not an error to surface.
     queryFn: async () => {
-      const res = await globalThis.fetch("/api/dev/users");
+      const res = await globalThis.fetch("/api/internal/dev/users");
       return res.ok ? ((await res.json()) as UserInfo[]) : [];
     },
     retry: false,

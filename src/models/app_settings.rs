@@ -566,7 +566,7 @@ impl Values {
     pub fn media_url(&self, id: &str) -> Option<String> {
         Some(self.text(id))
             .filter(|pid| !pid.is_empty())
-            .map(|pid| format!("/api/media/{pid}/file"))
+            .map(|pid| format!("/files/{pid}"))
     }
 
     /// The style preset key.

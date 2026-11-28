@@ -1,4 +1,4 @@
-//! The signed-in user's notifications (`/api/notifications`).
+//! The signed-in user's notifications (`/api/internal/notifications`).
 
 use loco_rs::prelude::*;
 use serde_json::json;
@@ -39,7 +39,7 @@ async fn read_all(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Resp
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/notifications/")
+        .prefix("api/internal/notifications/")
         .add("/", get(list))
         .add("/read-all", post(read_all))
         .add("/{id}/read", post(read))

@@ -1,4 +1,4 @@
-//! Audit log (`/api/audit-logs`): read-only.
+//! Audit log (`/api/internal/audit-logs`): read-only.
 
 use loco_rs::prelude::*;
 
@@ -28,7 +28,7 @@ async fn actions(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/audit-logs/")
+        .prefix("api/internal/audit-logs/")
         .add("/", get(list))
         .add("/actions", get(actions))
 }

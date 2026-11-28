@@ -19,7 +19,7 @@ async fn an_admin_uploads_lists_serves_and_deletes_media() {
 
         let (k, v) = auth();
         let res = request
-            .post("/api/media")
+            .post("/api/internal/media")
             .add_header(k, v)
             .multipart(form("Logo Toko.PNG", b"\x89PNG fake".to_vec()))
             .await;
@@ -30,7 +30,10 @@ async fn an_admin_uploads_lists_serves_and_deletes_media() {
         assert_eq!(media.driver, "local");
 
         let (k, v) = auth();
-        let res = request.get("/api/media?search=logo").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/media?search=logo")
+            .add_header(k, v)
+            .await;
         let page: Page<MediaResponse> = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(page.total_items, 1);
 
@@ -53,7 +56,7 @@ async fn an_admin_uploads_lists_serves_and_deletes_media() {
 
         let (k, v) = auth();
         let res = request
-            .delete(&format!("/api/media/{}", media.id))
+            .delete(&format!("/api/internal/media/{}", media.id))
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200);
@@ -70,7 +73,7 @@ async fn uploads_are_limited_by_type_size_and_permission() {
         let upload = |token: &str, name: &str, bytes: Vec<u8>| {
             let (k, v) = auth_header(token);
             request
-                .post("/api/media")
+                .post("/api/internal/media")
                 .add_header(k, v)
                 .multipart(form(name, bytes))
         };
@@ -80,7 +83,7 @@ async fn uploads_are_limited_by_type_size_and_permission() {
 
         let (k, v) = auth_header(&admin.token);
         request
-            .put("/api/settings")
+            .put("/api/internal/settings")
             .add_header(k, v)
             .json(&json!({ "values": { "storage.max_upload_mb": 1 } }))
             .await;
@@ -102,20 +105,20 @@ async fn incomplete_s3_settings_are_reported_by_the_storage_test() {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/settings/storage/test")
+            .post("/api/internal/settings/storage/test")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200, "{}", res.text());
 
         let (k, v) = auth_header(&admin.token);
         request
-            .put("/api/settings")
+            .put("/api/internal/settings")
             .add_header(k, v)
             .json(&json!({ "values": { "storage.driver": "s3" } }))
             .await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/settings/storage/test")
+            .post("/api/internal/settings/storage/test")
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 400);
@@ -132,14 +135,14 @@ async fn the_logo_and_colour_reach_the_public_settings() {
         let upload = |name: &str| {
             let (k, v) = auth_header(&admin.token);
             request
-                .post("/api/media")
+                .post("/api/internal/media")
                 .add_header(k, v)
                 .multipart(form(name, b"data".to_vec()))
         };
         let put = |values: serde_json::Value| {
             let (k, v) = auth_header(&admin.token);
             request
-                .put("/api/settings")
+                .put("/api/internal/settings")
                 .add_header(k, v)
                 .json(&json!({ "values": values }))
         };
@@ -160,7 +163,8 @@ async fn the_logo_and_colour_reach_the_public_settings() {
         assert_eq!(res.status_code(), 200, "{}", res.text());
 
         let public: serde_json::Value =
-            serde_json::from_str(&request.get("/api/settings/public").await.text()).unwrap();
+            serde_json::from_str(&request.get("/api/internal/settings/public").await.text())
+                .unwrap();
         assert_eq!(public["logoUrl"], json!(logo.url));
         assert_eq!(public["faviconUrl"], json!(null));
         assert_eq!(public["primaryColor"], json!("#0f766e"));

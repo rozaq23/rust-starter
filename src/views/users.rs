@@ -40,7 +40,7 @@ impl UserResponse {
     }
 }
 
-/// `GET /api/users`.
+/// `GET /api/internal/users`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -50,7 +50,7 @@ pub struct UserList {
     pub total: u64,
 }
 
-/// `GET /api/users/summary`.
+/// `GET /api/internal/users/summary`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -70,7 +70,7 @@ pub struct Created {
     pub id: String,
 }
 
-/// `GET /api/users/{id}/roles` and the body of `PUT` on the same path.
+/// `GET /api/internal/users/{id}/roles` and the body of `PUT` on the same path.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -78,7 +78,7 @@ pub struct UserRoleIds {
     pub role_ids: Vec<String>,
 }
 
-/// `GET /api/users/{id}/permissions` and `GET /api/me/permissions`.
+/// `GET /api/internal/users/{id}/permissions` and `GET /api/internal/me/permissions`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]

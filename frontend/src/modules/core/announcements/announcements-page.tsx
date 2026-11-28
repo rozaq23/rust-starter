@@ -59,15 +59,15 @@ export function AnnouncementsPage() {
   const queryClient = useQueryClient();
   const { can } = useMe();
   const canManage = can(PERMISSIONS.CORE_ANNOUNCEMENT_MANAGE);
-  const list = $api.useQuery("get", "/api/announcements");
-  const roles = $api.useQuery("get", "/api/roles", {}, { enabled: canManage });
-  const remove = $api.useMutation("delete", "/api/announcements/{id}");
+  const list = $api.useQuery("get", "/api/internal/announcements");
+  const roles = $api.useQuery("get", "/api/internal/roles", {}, { enabled: canManage });
+  const remove = $api.useMutation("delete", "/api/internal/announcements/{id}");
   const [editing, setEditing] = useState<AnnouncementResponse | "new" | null>(null);
   const [toDelete, setToDelete] = useState<AnnouncementResponse | null>(null);
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/announcements"] });
-    void queryClient.invalidateQueries({ queryKey: ["get", "/api/announcements/active"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/announcements"] });
+    void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/announcements/active"] });
   };
   const roleName = (id: string) => roles.data?.find((r) => r.id === id)?.name ?? "peran terhapus";
   const items = list.data ?? [];
@@ -217,8 +217,8 @@ function AnnouncementDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const create = $api.useMutation("post", "/api/announcements");
-  const update = $api.useMutation("put", "/api/announcements/{id}");
+  const create = $api.useMutation("post", "/api/internal/announcements");
+  const update = $api.useMutation("put", "/api/internal/announcements/{id}");
   const busy = create.isPending || update.isPending;
   const form = useAppForm({
     defaultValues: {

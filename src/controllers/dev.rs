@@ -1,4 +1,4 @@
-//! Development-only shortcuts (`/api/dev`): one-click sign-in from the login page.
+//! Development-only shortcuts (`/api/internal/dev`): one-click sign-in from the login page.
 //!
 //! Registered in `App::routes` only for the development and test environments, and every
 //! handler checks again, so production has no way in. Signing in here skips the password
@@ -68,7 +68,7 @@ async fn login_as(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/dev/")
+        .prefix("api/internal/dev/")
         .add("/users", get(list_users))
         .add("/login", post(login_as))
 }

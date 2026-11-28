@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_app/account/security/")({
 });
 
 function SecurityPage() {
-  const profile = $api.useQuery("get", "/api/me/profile");
+  const profile = $api.useQuery("get", "/api/internal/me/profile");
   return (
     <PageContainer pageTitle="Keamanan" pageDescription="Password, verifikasi dua langkah, dan sesi login.">
       <div className="flex flex-col gap-4">

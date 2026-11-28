@@ -52,7 +52,7 @@ export function UserAccessDialog({
 
   const access = $api.useQuery(
     "get",
-    "/api/users/{userId}/permissions",
+    "/api/internal/users/{userId}/permissions",
     { params: { path: { userId: user.id } } },
     { enabled: open },
   );

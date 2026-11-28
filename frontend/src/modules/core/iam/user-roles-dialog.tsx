@@ -37,7 +37,7 @@ export function UserRolesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const current = $api.useQuery("get", "/api/users/{userId}/roles", {
+  const current = $api.useQuery("get", "/api/internal/users/{userId}/roles", {
     params: { path: { userId: user.id } },
   });
 
@@ -72,8 +72,8 @@ function UserRolesForm({
   onOpenChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
-  const roles = $api.useQuery("get", "/api/roles");
-  const setRoles = $api.useMutation("put", "/api/users/{userId}/roles");
+  const roles = $api.useQuery("get", "/api/internal/roles");
+  const setRoles = $api.useMutation("put", "/api/internal/users/{userId}/roles");
 
   const form = useAppForm({
     defaultValues: { roleIds: initialRoleIds },
@@ -85,9 +85,9 @@ function UserRolesForm({
         return;
       }
       toast.success("Peran diperbarui.");
-      void queryClient.invalidateQueries({ queryKey: ["get", "/api/users/{userId}/roles"] });
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/users/{userId}/roles"] });
       // Refreshes the users list too, so its "Peran" column updates immediately.
-      void queryClient.invalidateQueries({ queryKey: ["get", "/api/users"] });
+      void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/users"] });
       onOpenChange(false);
     },
   });

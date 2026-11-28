@@ -22,3 +22,5 @@ pub mod notifications;
 pub mod announcements;
 
 pub mod api_keys;
+
+mod routes;

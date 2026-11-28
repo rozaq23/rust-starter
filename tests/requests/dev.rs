@@ -21,12 +21,12 @@ async fn lists_users_and_logs_in_without_password() {
     request::<App, _, _>(|request, ctx| async move {
         let user = prepare_data::create_user(&ctx, "pick@example.com", roles::DEFAULT_ROLE).await;
 
-        let res = request.get("/api/dev/users").await;
+        let res = request.get("/api/internal/dev/users").await;
         let users: Vec<UserInfo> = serde_json::from_str(&res.text()).unwrap();
         assert!(users.iter().any(|u| u.email == "pick@example.com"));
 
         let res = request
-            .post("/api/dev/login")
+            .post("/api/internal/dev/login")
             .json(&serde_json::json!({ "userId": user.pid.to_string() }))
             .await;
         assert_eq!(res.status_code(), 200);
@@ -34,7 +34,7 @@ async fn lists_users_and_logs_in_without_password() {
         let (k, v) = auth_header(&body.access_token.unwrap());
         assert_eq!(
             request
-                .get("/api/me/profile")
+                .get("/api/internal/me/profile")
                 .add_header(k, v)
                 .await
                 .status_code(),

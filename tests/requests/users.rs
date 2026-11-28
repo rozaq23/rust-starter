@@ -13,12 +13,12 @@ use super::prepare_data::{self, auth_header, USER_PASSWORD};
 #[serial]
 async fn anonymous_and_employee_are_rejected() {
     request::<App, _, _>(|request, ctx| async move {
-        assert_eq!(request.get("/api/users").await.status_code(), 401);
+        assert_eq!(request.get("/api/internal/users").await.status_code(), 401);
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = auth_header(&employee.token);
         assert_eq!(
             request
-                .get("/api/users")
+                .get("/api/internal/users")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -41,14 +41,14 @@ async fn admin_lists_searches_and_filters_users() {
             .unwrap();
 
         let (k, v) = auth_header(&admin.token);
-        let res = request.get("/api/users").add_header(k, v).await;
+        let res = request.get("/api/internal/users").add_header(k, v).await;
         let list: UserList = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(list.total, 3);
 
         let (k, v) = auth_header(&admin.token);
         // Case-insensitive on every database (Postgres LIKE is case-sensitive).
         let res = request
-            .get("/api/users?search=ALICE")
+            .get("/api/internal/users?search=ALICE")
             .add_header(k, v)
             .await;
         let list: UserList = serde_json::from_str(&res.text()).unwrap();
@@ -56,7 +56,10 @@ async fn admin_lists_searches_and_filters_users() {
         assert_eq!(list.data[0].roles[0].key, roles::DEFAULT_ROLE);
 
         let (k, v) = auth_header(&admin.token);
-        let res = request.get("/api/users?banned=true").add_header(k, v).await;
+        let res = request
+            .get("/api/internal/users?banned=true")
+            .add_header(k, v)
+            .await;
         let list: UserList = serde_json::from_str(&res.text()).unwrap();
         assert_eq!(
             list.data
@@ -71,7 +74,10 @@ async fn admin_lists_searches_and_filters_users() {
             .unwrap();
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .get(&format!("/api/users?roleId={}&pageSize=1", super_admin.pid))
+            .get(&format!(
+                "/api/internal/users?roleId={}&pageSize=1",
+                super_admin.pid
+            ))
             .add_header(k, v)
             .await;
         let list: UserList = serde_json::from_str(&res.text()).unwrap();
@@ -81,7 +87,7 @@ async fn admin_lists_searches_and_filters_users() {
         let (k, v) = auth_header(&admin.token);
         let res = request
             .get(&format!(
-                "/api/users?roleId={}&search=ADMIN",
+                "/api/internal/users?roleId={}&search=ADMIN",
                 super_admin.pid
             ))
             .add_header(k, v)
@@ -101,7 +107,7 @@ async fn admin_creates_assigns_and_deactivates_a_user() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/users")
+            .post("/api/internal/users")
             .add_header(k, v)
             .json(&serde_json::json!({ "email": "new@example.com", "password": "short" }))
             .await;
@@ -109,7 +115,7 @@ async fn admin_creates_assigns_and_deactivates_a_user() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/users")
+            .post("/api/internal/users")
             .add_header(k, v)
             .json(&serde_json::json!({ "email": "new@example.com", "password": USER_PASSWORD }))
             .await;
@@ -129,7 +135,7 @@ async fn admin_creates_assigns_and_deactivates_a_user() {
             .unwrap();
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .put(&format!("/api/users/{}/roles", created.id))
+            .put(&format!("/api/internal/users/{}/roles", created.id))
             .add_header(k, v)
             .json(&serde_json::json!({ "roleIds": [super_admin.pid.to_string()] }))
             .await;
@@ -138,7 +144,7 @@ async fn admin_creates_assigns_and_deactivates_a_user() {
 
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post(&format!("/api/users/{}/deactivate", created.id))
+            .post(&format!("/api/internal/users/{}/deactivate", created.id))
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 200);
@@ -154,7 +160,7 @@ async fn admin_cannot_act_on_own_account() {
     request::<App, _, _>(|request, ctx| async move {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let pid = admin.user.pid.to_string();
-        for path in [format!("/api/users/{pid}/deactivate")] {
+        for path in [format!("/api/internal/users/{pid}/deactivate")] {
             let (k, v) = auth_header(&admin.token);
             assert_eq!(
                 request.post(&path).add_header(k, v).await.status_code(),
@@ -163,7 +169,7 @@ async fn admin_cannot_act_on_own_account() {
         }
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .delete(&format!("/api/users/{pid}"))
+            .delete(&format!("/api/internal/users/{pid}"))
             .add_header(k, v)
             .await;
         assert_eq!(res.status_code(), 400);
@@ -191,29 +197,36 @@ async fn delete_archives_and_restore_brings_back() {
 
         // Purge needs an archived user first.
         assert_eq!(
-            call("post", format!("/api/users/{id}/purge"))
+            call("post", format!("/api/internal/users/{id}/purge"))
                 .await
                 .status_code(),
             400
         );
 
         assert_eq!(
-            call("delete", format!("/api/users/{id}"))
+            call("delete", format!("/api/internal/users/{id}"))
                 .await
                 .status_code(),
             200
         );
         // Hidden from the default list, shown with archived=true, counted apart.
         let list: UserList =
-            serde_json::from_str(&call("get", "/api/users".into()).await.text()).unwrap();
+            serde_json::from_str(&call("get", "/api/internal/users".into()).await.text()).unwrap();
         assert!(list.data.iter().all(|u| u.email != "arsip@example.com"));
-        let list: UserList =
-            serde_json::from_str(&call("get", "/api/users?archived=true".into()).await.text())
-                .unwrap();
+        let list: UserList = serde_json::from_str(
+            &call("get", "/api/internal/users?archived=true".into())
+                .await
+                .text(),
+        )
+        .unwrap();
         assert_eq!(list.total, 1);
         assert!(list.data[0].archived_at.is_some());
-        let summary: serde_json::Value =
-            serde_json::from_str(&call("get", "/api/users/summary".into()).await.text()).unwrap();
+        let summary: serde_json::Value = serde_json::from_str(
+            &call("get", "/api/internal/users/summary".into())
+                .await
+                .text(),
+        )
+        .unwrap();
         assert_eq!(summary["archived"], 1);
 
         // No sign-in, and the open session is gone.
@@ -222,7 +235,7 @@ async fn delete_archives_and_restore_brings_back() {
         let (k, v) = auth_header(&target.token);
         assert_eq!(
             request
-                .get("/api/me/profile")
+                .get("/api/internal/me/profile")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -230,7 +243,7 @@ async fn delete_archives_and_restore_brings_back() {
         );
 
         assert_eq!(
-            call("post", format!("/api/users/{id}/restore"))
+            call("post", format!("/api/internal/users/{id}/restore"))
                 .await
                 .status_code(),
             200
@@ -239,13 +252,13 @@ async fn delete_archives_and_restore_brings_back() {
         assert_eq!(res.status_code(), 200);
 
         assert_eq!(
-            call("delete", format!("/api/users/{id}"))
+            call("delete", format!("/api/internal/users/{id}"))
                 .await
                 .status_code(),
             200
         );
         assert_eq!(
-            call("post", format!("/api/users/{id}/purge"))
+            call("post", format!("/api/internal/users/{id}/purge"))
                 .await
                 .status_code(),
             200

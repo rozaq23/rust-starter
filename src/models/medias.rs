@@ -115,7 +115,7 @@ fn path_of(key: &str) -> PathBuf {
     PathBuf::from("media").join(key)
 }
 
-/// `GET /api/media` query.
+/// `GET /api/internal/media` query.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListParams {

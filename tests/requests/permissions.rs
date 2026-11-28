@@ -10,13 +10,16 @@ use super::prepare_data::{self, auth_header};
 #[serial]
 async fn catalog_needs_a_permission() {
     request::<App, _, _>(|request, ctx| async move {
-        assert_eq!(request.get("/api/permissions").await.status_code(), 401);
+        assert_eq!(
+            request.get("/api/internal/permissions").await.status_code(),
+            401
+        );
 
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = auth_header(&employee.token);
         assert_eq!(
             request
-                .get("/api/permissions")
+                .get("/api/internal/permissions")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -41,7 +44,7 @@ async fn catalog_needs_a_permission() {
         let (k, v) = auth_header(&integrator.token);
         assert_eq!(
             request
-                .get("/api/permissions")
+                .get("/api/internal/permissions")
                 .add_header(k, v)
                 .await
                 .status_code(),
@@ -50,7 +53,10 @@ async fn catalog_needs_a_permission() {
 
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
-        let response = request.get("/api/permissions").add_header(k, v).await;
+        let response = request
+            .get("/api/internal/permissions")
+            .add_header(k, v)
+            .await;
         assert_eq!(response.status_code(), 200);
         let modules: Vec<PermissionModule> = serde_json::from_str(&response.text()).unwrap();
 

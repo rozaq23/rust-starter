@@ -84,11 +84,11 @@ export function CommandPalette() {
 
   const users = $api.useQuery(
     "get",
-    "/api/users",
+    "/api/internal/users",
     { params: { query: { search: trimmed, pageSize: 6 } } },
     { enabled: open && canReadUsers && trimmed.length > 0 },
   );
-  const roles = $api.useQuery("get", "/api/roles", {}, { enabled: open && canReadRoles });
+  const roles = $api.useQuery("get", "/api/internal/roles", {}, { enabled: open && canReadRoles });
 
   const go = (to: string) => {
     setOpen(false);

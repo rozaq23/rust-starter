@@ -23,7 +23,7 @@ export const Route = createFileRoute('/_app')({
     }
     // 2FA policy (Pengaturan Sistem → Keamanan): until it is on, only the security page opens.
     const profile = await context.queryClient.ensureQueryData(
-      $api.queryOptions('get', '/api/me/profile', {}),
+      $api.queryOptions('get', '/api/internal/me/profile', {}),
     )
     if (profile.mfaSetupRequired && location.pathname !== APP_PATHS.SETTINGS_SECURITY) {
       throw redirect({ to: APP_PATHS.SETTINGS_SECURITY })

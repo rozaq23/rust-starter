@@ -1,4 +1,4 @@
-//! Announcements (`/api/announcements`): managed by admins; users see the live ones and mark
+//! Announcements (`/api/internal/announcements`): managed by admins; users see the live ones and mark
 //! them read.
 
 use loco_rs::prelude::*;
@@ -137,7 +137,7 @@ async fn remove(
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/announcements/")
+        .prefix("api/internal/announcements/")
         .add("/", get(list))
         .add("/", post(create))
         .add("/active", get(active))

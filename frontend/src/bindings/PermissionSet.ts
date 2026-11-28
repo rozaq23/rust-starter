@@ -2,6 +2,6 @@
 import type { RoleRef } from "./RoleRef";
 
 /**
- * `GET /api/users/{id}/permissions` and `GET /api/me/permissions`.
+ * `GET /api/internal/users/{id}/permissions` and `GET /api/internal/me/permissions`.
  */
 export type PermissionSet = { permissions: Array<string>, isSuperAdmin: boolean, roles: Array<RoleRef>, };

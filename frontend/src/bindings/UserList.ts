@@ -2,6 +2,6 @@
 import type { UserResponse } from "./UserResponse";
 
 /**
- * `GET /api/users`.
+ * `GET /api/internal/users`.
  */
 export type UserList = { data: Array<UserResponse>, total: number, };

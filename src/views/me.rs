@@ -173,7 +173,7 @@ pub struct MenuSection {
     pub items: Vec<MenuItem>,
 }
 
-/// `GET /api/me/menu`.
+/// `GET /api/internal/me/menu`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -208,7 +208,7 @@ impl Menu {
     }
 }
 
-/// `GET /api/me/profile`.
+/// `GET /api/internal/me/profile`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -237,7 +237,7 @@ impl Profile {
             avatar_url: user
                 .avatar_key
                 .as_ref()
-                .map(|k| format!("/api/me/avatar/{k}")),
+                .map(|k| format!("/api/internal/me/avatar/{k}")),
             mfa_enabled: user.mfa_enabled(),
             mfa_setup_required,
             roles: roles.iter().map(|r| r.name.clone()).collect(),
@@ -247,7 +247,7 @@ impl Profile {
     }
 }
 
-/// `GET /api/permissions`: the catalog as module → menu group → menu → permission, in sidebar
+/// `GET /api/internal/permissions`: the catalog as module → menu group → menu → permission, in sidebar
 /// order. A module is a sidebar section; an entry with no group is a group of its own.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

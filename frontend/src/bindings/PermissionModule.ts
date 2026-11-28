@@ -2,7 +2,7 @@
 import type { PermissionGroup } from "./PermissionGroup";
 
 /**
- * `GET /api/permissions`: the catalog as module → menu group → menu → permission, in sidebar
+ * `GET /api/internal/permissions`: the catalog as module → menu group → menu → permission, in sidebar
  * order. A module is a sidebar section; an entry with no group is a group of its own.
  */
 export type PermissionModule = { key: string, label: string, groups: Array<PermissionGroup>, };

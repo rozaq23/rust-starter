@@ -24,13 +24,15 @@ async fn banners_follow_roles_and_schedule() {
         let create = |body: serde_json::Value| {
             let (k, v) = auth_header(&admin.token);
             request
-                .post("/api/announcements")
+                .post("/api/internal/announcements")
                 .add_header(k, v)
                 .json(&body)
         };
         let active = |token: String| {
             let (k, v) = auth_header(&token);
-            request.get("/api/announcements/active").add_header(k, v)
+            request
+                .get("/api/internal/announcements/active")
+                .add_header(k, v)
         };
         let titles = |text: String| -> Vec<String> {
             serde_json::from_str::<Vec<AnnouncementResponse>>(&text)
@@ -71,7 +73,7 @@ async fn banners_follow_roles_and_schedule() {
         assert_eq!(
             titles(
                 request
-                    .get("/api/announcements")
+                    .get("/api/internal/announcements")
                     .add_header(k, v)
                     .await
                     .text()
@@ -91,7 +93,7 @@ async fn input_and_permissions_are_checked() {
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let create = |token: &str, body: serde_json::Value| {
             let (k, v) = auth_header(token);
-            request.post("/api/announcements").add_header(k, v).json(&body)
+            request.post("/api/internal/announcements").add_header(k, v).json(&body)
         };
 
         let now = Utc::now();
@@ -119,7 +121,7 @@ async fn each_user_marks_announcements_read() {
         let employee = prepare_data::init_employee(&request, &ctx).await;
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .post("/api/announcements")
+            .post("/api/internal/announcements")
             .add_header(k, v)
             .json(&json!({ "title": "Libur nasional", "level": "info", "display": "dialog" }))
             .await;
@@ -132,7 +134,7 @@ async fn each_user_marks_announcements_read() {
             let request = &request;
             async move {
                 let text = request
-                    .get("/api/announcements/active")
+                    .get("/api/internal/announcements/active")
                     .add_header(k, v)
                     .await
                     .text();
@@ -142,7 +144,7 @@ async fn each_user_marks_announcements_read() {
         let read = |token: String, ids: Vec<String>| {
             let (k, v) = auth_header(&token);
             request
-                .post("/api/announcements/read")
+                .post("/api/internal/announcements/read")
                 .add_header(k, v)
                 .json(&json!({ "ids": ids }))
         };
@@ -163,7 +165,7 @@ async fn each_user_marks_announcements_read() {
         // An edit makes it new again.
         let (k, v) = auth_header(&admin.token);
         let res = request
-            .put(&format!("/api/announcements/{}", created.id))
+            .put(&format!("/api/internal/announcements/{}", created.id))
             .add_header(k, v)
             .json(&json!({ "title": "Libur nasional (diganti)", "level": "info", "display": "dialog" }))
             .await;

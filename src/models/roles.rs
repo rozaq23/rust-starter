@@ -154,7 +154,7 @@ fn keys_of(json: &serde_json::Value) -> Vec<String> {
     serde_json::from_value(json.clone()).unwrap_or_default()
 }
 
-/// Body of `POST /api/roles`.
+/// Body of `POST /api/internal/roles`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateParams {
@@ -166,7 +166,7 @@ pub struct CreateParams {
     pub permission_keys: Vec<String>,
 }
 
-/// Body of `PATCH /api/roles/{id}`: every field optional (the roles table only sends `isActive`).
+/// Body of `PATCH /api/internal/roles/{id}`: every field optional (the roles table only sends `isActive`).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateParams {

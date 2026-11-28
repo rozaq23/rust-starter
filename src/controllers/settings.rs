@@ -1,4 +1,4 @@
-//! Application settings (`/api/settings`): the admin page and the public subset.
+//! Application settings (`/api/internal/settings`): the admin page and the public subset.
 
 use std::collections::BTreeMap;
 
@@ -179,7 +179,7 @@ fn skipped(channel: &str, message: &str) -> ChannelResult {
 
 pub fn routes() -> Routes {
     Routes::new()
-        .prefix("api/settings/")
+        .prefix("api/internal/settings/")
         .add("/", get(show))
         .add("/", put(update))
         .add("/public", get(public))

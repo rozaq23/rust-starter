@@ -9,7 +9,7 @@ import type { MenuSection as MenuSectionDto } from '@/bindings/MenuSection'
 export type MenuSection = MenuSectionDto
 export type MenuItem = MenuItemDto
 
-export const MENU_QUERY_KEY = ['get', '/api/me/menu'] as const
+export const MENU_QUERY_KEY = ['get', '/api/internal/me/menu'] as const
 
 const MENU_SYNC_CHANNEL = 'app-menu-sync'
 
@@ -25,7 +25,7 @@ export function announceMenuChanged() {
 export function useMenu() {
   const query = $api.useQuery(
     'get',
-    '/api/me/menu',
+    '/api/internal/me/menu',
     {},
     {
       enabled: !!getToken(),

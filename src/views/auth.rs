@@ -27,7 +27,7 @@ impl UserInfo {
     }
 }
 
-/// `POST /api/auth/login` and `POST /api/auth/mfa/verify`.
+/// `POST /api/internal/auth/login` and `POST /api/internal/auth/mfa/verify`.
 /// With 2FA on, login answers `mfaRequired` + `mfaToken` and no session yet.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -39,7 +39,7 @@ pub struct LoginResponse {
     pub user: Option<UserInfo>,
 }
 
-/// `POST /api/auth/refresh-token`.
+/// `POST /api/internal/auth/refresh-token`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -48,7 +48,7 @@ pub struct TokenResponse {
     pub user: UserInfo,
 }
 
-/// `POST /api/auth/impersonate`.
+/// `POST /api/internal/auth/impersonate`.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -117,7 +117,7 @@ impl SessionList {
     }
 }
 
-/// `GET /api/auth/current`.
+/// `GET /api/internal/auth/current`.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub pid: String,

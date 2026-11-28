@@ -29,7 +29,7 @@ impl From<&notifications::Model> for NotificationItem {
     }
 }
 
-/// `GET /api/notifications`: the bell.
+/// `GET /api/internal/notifications`: the bell.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "../frontend/src/bindings/")]

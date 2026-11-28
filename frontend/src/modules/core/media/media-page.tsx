@@ -42,14 +42,14 @@ export function MediaPage() {
 
   const list = $api.useQuery(
     "get",
-    "/api/media",
+    "/api/internal/media",
     { params: { query: { page, pageSize: PAGE_SIZE, search: deferredSearch || undefined } } },
     { placeholderData: (prev) => prev },
   );
-  const remove = $api.useMutation("delete", "/api/media/{id}");
+  const remove = $api.useMutation("delete", "/api/internal/media/{id}");
   const items = list.data?.items ?? [];
   const totalPages = Math.max(list.data?.total_pages ?? 1, 1);
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/media"] });
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/media"] });
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -58,7 +58,7 @@ export function MediaPage() {
       const body = new FormData();
       body.append("file", file);
       try {
-        const { error } = await apiClient.POST("/api/media", { body });
+        const { error } = await apiClient.POST("/api/internal/media", { body });
         if (error) throw error;
         toast.success(`${file.name} diunggah.`);
       } catch (e) {
