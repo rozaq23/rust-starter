@@ -1,4 +1,17 @@
 import { useMemo, useState } from "react";
+import {
+  Fingerprint,
+  Image,
+  KeyRound,
+  ListFilter,
+  Megaphone,
+  MonitorSmartphone,
+  Settings,
+  Shield,
+  UserRound,
+  Users,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import type { ColumnDef, ColumnFiltersState, OnChangeFn } from "@/components/data-table/column-def";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
@@ -7,19 +20,85 @@ import type { DateRange } from "@/components/data-table/date-range-filter";
 import { INFINITE_PAGE_SIZE } from "@/components/data-table/infinite-pages";
 import { ServerDataTable } from "@/components/data-table/server-data-table";
 import { PageContainer } from "@/components/layout/page-container";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { OptionSelect } from "@/components/ui/combobox";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { $api } from "@/lib/api";
-import { formatDateTime } from "@/lib/clock";
+import { formatDateTime, longDateAt } from "@/lib/clock";
+import { cn } from "@/lib/utils";
 
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
 
-const AREAS = [
-  { value: "auth", label: "Semua: Masuk & keamanan akun" },
-  { value: "user", label: "Semua: Pengguna" },
-  { value: "role", label: "Semua: Peran" },
-  { value: "setting", label: "Semua: Pengaturan" },
-];
+// The first part of an action key (`auth.login` → `auth`); the API filters by it as a prefix.
+const AREAS: Record<string, { label: string; icon: LucideIcon }> = {
+  auth: { label: "Masuk & keamanan akun", icon: Fingerprint },
+  user: { label: "Pengguna", icon: Users },
+  role: { label: "Peran", icon: Shield },
+  setting: { label: "Pengaturan", icon: Settings },
+  media: { label: "Media", icon: Image },
+  announcement: { label: "Pengumuman", icon: Megaphone },
+  apikey: { label: "API key", icon: KeyRound },
+};
+
+// Worth a second look even when nothing was removed.
+const WATCH = new Set([
+  "auth.login_failed",
+  "auth.mfa_disabled",
+  "auth.impersonation_started",
+  "auth.sessions_revoked",
+  "user.deactivated",
+  "user.roles_changed",
+  "role.updated",
+]);
+
+const TONE = {
+  neutral: "bg-muted text-muted-foreground",
+  warning: "bg-warning/15 text-warning",
+  destructive: "bg-destructive/10 text-destructive",
+};
+
+function toneOf(action: string): keyof typeof TONE {
+  if (/\.(deleted|purged)$/.test(action)) return "destructive";
+  return WATCH.has(action) ? "warning" : "neutral";
+}
+
+/** The area's icon in a tile coloured by how much the action deserves attention. */
+function ActionIcon({ action, className }: { action: string; className?: string }) {
+  const Icon = AREAS[action.split(".")[0]]?.icon ?? ListFilter;
+  return (
+    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md", TONE[toneOf(action)], className)}>
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+/** "13:43" plus "Hari ini", "Kemarin" or the date, in the app's time zone. */
+function when(at: string) {
+  const date = formatDateTime(at, false);
+  const time = formatDateTime(at).slice(date.length + 1);
+  const day =
+    date === formatDateTime(new Date(), false)
+      ? "Hari ini"
+      : date === formatDateTime(new Date(Date.now() - 86_400_000), false)
+        ? "Kemarin"
+        : date;
+  return { time, day };
+}
+
+function Actor({ email }: { email: string | null }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <Avatar className="size-7">
+        <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+          {email ? email.charAt(0).toUpperCase() : <MonitorSmartphone className="size-3.5" />}
+        </AvatarFallback>
+      </Avatar>
+      <span className={cn("truncate", !email && "text-muted-foreground")}>{email ?? "Sistem"}</span>
+    </div>
+  );
+}
 
 /** Who did what, when, from where. Read-only, newest first, the last 7 days to start with. */
 export function AuditLogPage() {
@@ -48,26 +127,49 @@ export function AuditLogPage() {
     setColumnFilters((prev) => (typeof updater === "function" ? updater(prev) : updater));
     setPage(1);
   };
+  const filterAction = (value: string) => {
+    setAction(value);
+    setPage(1);
+  };
 
   const columns = useMemo<ColumnDef<AuditLogResponse>[]>(
     () => [
       {
         id: "waktu",
         header: "Waktu",
-        cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.original.at)}</span>,
+        cell: ({ row }) => {
+          const { time, day } = when(row.original.at);
+          return (
+            <div className="grid whitespace-nowrap">
+              <span className="font-medium tabular-nums">{time}</span>
+              <span className="text-xs text-muted-foreground">{day}</span>
+            </div>
+          );
+        },
       },
-      { id: "pelaku", header: "Pelaku", cell: ({ row }) => row.original.actorEmail ?? "—" },
       {
         id: "aksi",
         header: "Aksi",
         cell: ({ row }) => (
-          <>
-            <span className="font-medium">{row.original.actionLabel}</span>
-            <code className="ml-2 text-xs text-muted-foreground">{row.original.action}</code>
-          </>
+          <div className="flex items-center gap-3">
+            <ActionIcon action={row.original.action} />
+            <div className="grid min-w-0">
+              <span className="truncate font-medium">{row.original.actionLabel}</span>
+              <code className="truncate text-xs text-muted-foreground">{row.original.action}</code>
+            </div>
+          </div>
         ),
       },
-      { id: "sasaran", header: "Sasaran", cell: ({ row }) => row.original.target ?? "—" },
+      { id: "pelaku", header: "Pelaku", cell: ({ row }) => <Actor email={row.original.actorEmail} /> },
+      {
+        id: "sasaran",
+        header: "Sasaran",
+        cell: ({ row }) => (
+          <span className={cn("block max-w-72 truncate", !row.original.target && "text-muted-foreground")}>
+            {row.original.target ?? "—"}
+          </span>
+        ),
+      },
       {
         id: "ip",
         header: "IP",
@@ -117,14 +219,11 @@ export function AuditLogPage() {
                 searchPlaceholder="Cari aksi…"
                 options={[
                   { value: "all", label: "Semua aksi" },
-                  ...AREAS.map((a) => ({ ...a, group: "Per area" })),
+                  ...Object.entries(AREAS).map(([value, a]) => ({ value, label: `Semua: ${a.label}`, group: "Per area" })),
                   ...(actions.data ?? []).map((a) => ({ value: a.key, label: a.label, group: "Aksi" })),
                 ]}
                 value={action}
-                onValueChange={(v) => {
-                  setAction(v);
-                  setPage(1);
-                }}
+                onValueChange={filterAction}
               />
             }
           />
@@ -132,15 +231,19 @@ export function AuditLogPage() {
       </ServerDataTable>
 
       <Sheet open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <SheetContent className="w-full sm:max-w-lg">
+        <SheetContent className="w-full gap-0 sm:max-w-lg">
           {open && (
-            <>
-              <SheetHeader>
-                <SheetTitle>{open.actionLabel}</SheetTitle>
-                <SheetDescription>{formatDateTime(open.at)}</SheetDescription>
-              </SheetHeader>
-              <LogDetails log={open} />
-            </>
+            <LogDetails
+              log={open}
+              onActor={(email) => {
+                onColumnFiltersChange([{ id: "pelaku", value: email }]);
+                setOpen(null);
+              }}
+              onAction={(key) => {
+                filterAction(key);
+                setOpen(null);
+              }}
+            />
           )}
         </SheetContent>
       </Sheet>
@@ -148,32 +251,148 @@ export function AuditLogPage() {
   );
 }
 
-function LogDetails({ log }: { log: AuditLogResponse }) {
-  const rows: [string, React.ReactNode][] = [
-    ["Pelaku", log.actorEmail ?? "—"],
-    ["Aksi", <code key="a" className="text-xs">{log.action}</code>],
-    ["Sasaran", log.target ?? "—"],
-    ["IP", <span key="ip" className="font-mono">{log.ipAddress ?? "—"}</span>],
-    ["Perangkat", <span key="ua" className="break-all">{log.userAgent ?? "—"}</span>],
-  ];
-  return (
-    <dl className="grid gap-x-4 gap-y-2 px-4 text-sm sm:grid-cols-[7rem_1fr]">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd>{value}</dd>
+// Names for the keys the server puts in `details`; others show as they are.
+const DETAIL_LABELS: Record<string, string> = {
+  changed: "Yang diubah",
+  roles: "Peran",
+  permissions: "Izin",
+  to: "Ke",
+  files: "Jumlah file",
+  step: "Tahap",
+  scope: "Cakupan",
+};
+
+function DetailValue({ value }: { value: unknown }) {
+  if (Array.isArray(value)) {
+    return value.length ? (
+      <div className="flex flex-wrap gap-1">
+        {value.map((v) => (
+          <Badge key={String(v)} variant="outline" className="font-mono font-normal">
+            {String(v)}
+          </Badge>
+        ))}
+      </div>
+    ) : (
+      <span className="text-muted-foreground">kosong</span>
+    );
+  }
+  if (value !== null && typeof value === "object") {
+    return <pre className="whitespace-pre-wrap break-all font-mono text-xs">{JSON.stringify(value, null, 2)}</pre>;
+  }
+  return <span className="break-all">{String(value)}</span>;
+}
+
+/** "Chrome di Windows" from a user agent; good enough to tell one device from another. */
+function deviceOf(ua: string): string | null {
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  const os = /Windows/.test(ua)
+    ? "Windows"
+    : /iPhone|iPad/.test(ua)
+      ? "iOS"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Mac OS X/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : null;
+  return browser && os ? `${browser} di ${os}` : browser ?? os;
+}
+
+function LogDetails({
+  log,
+  onActor,
+  onAction,
+}: {
+  log: AuditLogResponse;
+  onActor: (email: string) => void;
+  onAction: (key: string) => void;
+}) {
+  const details = Object.entries(log.details ?? {});
+  const device = log.userAgent ? deviceOf(log.userAgent) : null;
+  const { time } = when(log.at);
+  const facts: [string, React.ReactNode][] = [
+    ["Pelaku", <Actor key="a" email={log.actorEmail} />],
+    ["Sasaran", log.target ?? <span className="text-muted-foreground">—</span>],
+    ["Alamat IP", <span key="ip" className="font-mono text-xs">{log.ipAddress ?? "—"}</span>],
+    [
+      "Perangkat",
+      log.userAgent ? (
+        <div key="ua" className="grid gap-0.5">
+          {device && <span>{device}</span>}
+          <span className="break-all text-xs text-muted-foreground">{log.userAgent}</span>
         </div>
-      ))}
-      <dt className="text-muted-foreground">Rincian</dt>
-      <dd>
-        {log.details ? (
-          <pre className="whitespace-pre-wrap break-all rounded-md bg-muted p-2 font-mono text-xs">
-            {JSON.stringify(log.details, null, 2)}
-          </pre>
-        ) : (
-          "—"
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+    ],
+  ];
+
+  return (
+    <>
+      <SheetHeader className="flex-row items-center gap-3 border-b">
+        <ActionIcon action={log.action} className="size-10" />
+        <div className="grid min-w-0 gap-0.5">
+          <SheetTitle className="truncate">{log.actionLabel}</SheetTitle>
+          <SheetDescription>
+            {longDateAt(new Date(log.at))}, pukul {time}
+          </SheetDescription>
+        </div>
+      </SheetHeader>
+
+      <div className="grid flex-1 content-start gap-6 overflow-y-auto p-4">
+        <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-[6rem_1fr]">
+          {facts.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="min-w-0">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {details.length > 0 && (
+          <section className="grid gap-3 rounded-md border bg-muted/30 p-4">
+            <h3 className="text-sm font-medium">Rincian</h3>
+            <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[6rem_1fr]">
+              {details.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{DETAIL_LABELS[k] ?? k}</dt>
+                  <dd className="min-w-0">
+                    <DetailValue value={v} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         )}
-      </dd>
-    </dl>
+
+        <p className="text-xs text-muted-foreground">
+          Kode aksi <code>{log.action}</code>. Catatan audit tidak bisa diubah atau dihapus dari aplikasi.
+        </p>
+      </div>
+
+      <SheetFooter className="flex-row flex-wrap border-t">
+        {log.actorEmail && (
+          <Button type="button" variant="outline" size="sm" onClick={() => onActor(log.actorEmail!)}>
+            <UserRound className="size-4" />
+            Aktivitas email ini
+          </Button>
+        )}
+        <Button type="button" variant="outline" size="sm" onClick={() => onAction(log.action)}>
+          <ListFilter className="size-4" />
+          Aksi serupa
+        </Button>
+      </SheetFooter>
+    </>
   );
 }
