@@ -58,6 +58,37 @@ Keep layering zero-cost: plain functions and static dispatch (no `dyn` repositor
 objects, no extra queries per layer). Shared per-request checks live in
 `src/controllers/access.rs`.
 
+## Permissions: `module.group.menu.action`
+
+Every permission key says where it lives in the sidebar, in English:
+`core.iam.users.read`, `core.content.media.create`, `core.settings.email.update`.
+
+- **The prefix is a menu.** Everything before the action is the key of the sidebar entry
+  the permission belongs to (`MENU` in `src/views/me.rs`; entry keys have the same
+  `module.group.menu` shape, e.g. `core.iam.users`). The Permission page and the role
+  editor file each permission under its menu by that prefix alone, so a key whose prefix
+  matches no entry is invisible there, and the catalog test fails.
+- **Module** = the rail section key (`core`); **group** = the menu group in English
+  (`iam` for Identity & Access, `content` for Konten, `settings` for Pengaturan);
+  **menu** = the page in English, plural for lists (`users`, `announcements`, `api_keys`);
+  **action** = `read`, `create`, `update`, `delete`, or a specific verb when that is what
+  the endpoint does (`assign`, `impersonate`, `manage`). Lowercase, `_` between words.
+- **One page, its own permissions.** Each settings page has its own pair
+  (`core.settings.<page>.read`/`update`), never one key shared by several pages. A menu
+  entry is gated by its `.read` key (or its only key, e.g. `api_keys.manage`).
+- **Adding one:** a row `(key, Indonesian description)` in `PERMISSIONS`
+  (`src/models/roles.rs`), the check in the controller (`access::authorize(&ctx, &auth,
+  "core.content.media.create")`, or `access::grants` + `require` when the permission
+  depends on the input, as `/api/settings` does per page), the constant in
+  `frontend/src/lib/rbac.ts` if the UI needs it, and a new page's `MENU` entry. Give the
+  demo roles in `src/fixtures/roles.yaml` what they should hold.
+- **Renaming or splitting a key** needs a migration that rewrites the keys stored on
+  `roles.permission_keys` and `api_keys.permission_keys` (with a `down`), as
+  `m20261128_010000_structured_permission_keys` does; otherwise existing roles silently
+  lose access.
+- **Role keys** are not typed by people: the role editor builds them from Kelompok and Nama
+  (`Admin` + `Agen Dukungan` → `admin_agen_dukungan`) and checks they are free before saving.
+
 ## Frontend UI: shadcn/ui only
 
 Every piece of UI in `frontend/` is built from the shadcn/ui components in
