@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, Plus, TriangleAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -10,13 +10,15 @@ import { DataTable } from "@/components/data-table/data-table";
 import { RequiredMark } from "@/components/field-label";
 import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
+import { PermissionCatalog } from "@/components/permission-catalog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/clock";
@@ -29,7 +31,16 @@ const EXPIRY = [
   { value: "365", label: "1 tahun" },
   { value: "never", label: "Tidak kedaluwarsa" },
 ];
+// A key this close to its end gets flagged so it can be replaced before scripts break.
+const SOON_DAYS = 14;
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
+
+function Status({ k }: { k: ApiKeyResponse }) {
+  if (k.expired) return <Badge variant="danger">Kedaluwarsa</Badge>;
+  const days = k.expiresAt ? Math.ceil((new Date(k.expiresAt).getTime() - Date.now()) / 86_400_000) : null;
+  if (days !== null && days <= SOON_DAYS) return <Badge variant="warning">Sisa {days} hari</Badge>;
+  return <Badge variant="success">Aktif</Badge>;
+}
 
 /** Sistem > API keys: the signed-in user's keys for scripts and integrations. */
 export function ApiKeysPage() {
@@ -47,73 +58,92 @@ export function ApiKeysPage() {
       id: "nama",
       header: "Nama",
       cell: ({ row: { original: k } }) => (
-        <>
-          <div className="font-medium">{k.name}</div>
-          <code className="text-xs text-muted-foreground">{k.hint}</code>
-        </>
+        <div className="flex items-center gap-3">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <KeyRound className="size-4" />
+          </span>
+          <div className="grid min-w-0">
+            <span className="truncate font-medium">{k.name}</span>
+            <code className="truncate text-xs text-muted-foreground">{k.hint}</code>
+          </div>
+        </div>
       ),
     },
+    { id: "status", header: "Status", cell: ({ row: { original: k } }) => <Status k={k} /> },
     {
       id: "izin",
       header: "Izin",
       cell: ({ row: { original: k } }) => (
-        <div className="flex max-w-xs flex-wrap gap-1">
-          {k.permissionKeys.map((p) => (
-            <Badge key={p} variant="outline" className="font-mono text-[10px]">
-              {p}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="muted" className="cursor-default tabular-nums">
+              {k.permissionKeys.length} izin
             </Badge>
-          ))}
-        </div>
+          </TooltipTrigger>
+          <TooltipContent className="grid gap-0.5 font-mono text-[11px]">
+            {k.permissionKeys.map((p) => (
+              <span key={p}>{p}</span>
+            ))}
+          </TooltipContent>
+        </Tooltip>
       ),
     },
     {
-      id: "kedaluwarsa",
-      header: "Kedaluwarsa",
-      cell: ({ row: { original: k } }) =>
-        k.expired ? <Badge variant="destructive">Kedaluwarsa</Badge> : k.expiresAt ? formatDateTime(k.expiresAt, false) : "Tidak pernah",
+      id: "berlaku",
+      header: "Berlaku sampai",
+      cell: ({ row: { original: k } }) => (
+        <span className="whitespace-nowrap">{k.expiresAt ? formatDateTime(k.expiresAt, false) : "Selamanya"}</span>
+      ),
     },
     {
       id: "dipakai",
       header: "Terakhir dipakai",
       cell: ({ row: { original: k } }) => (
-        <span className="text-muted-foreground">{k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "Belum pernah"}</span>
+        <span className="whitespace-nowrap text-muted-foreground">
+          {k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "Belum pernah"}
+        </span>
       ),
     },
     {
       id: "aksi",
       header: "",
       cell: ({ row: { original: k } }) => (
-        <Button variant="ghost" size="icon" className="size-8 text-destructive" title="Cabut" onClick={() => setToDelete(k)}>
-          <Trash2 className="size-4" />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          onClick={() => setToDelete(k)}
+        >
+          <Trash2 className="size-4" /> Cabut
         </Button>
       ),
     },
   ];
 
+  const createButton = (
+    <Button onClick={() => setCreating(true)}>
+      <Plus className="size-4" /> Buat key
+    </Button>
+  );
+
   return (
     <PageContainer
       pageTitle="API keys"
-      pageDescription="Untuk skrip dan sistem lain: kirim header Authorization: Bearer <key>. Key bertindak atas nama Anda, hanya dengan izin yang dipilih."
-      pageHeaderAction={
-        <Button onClick={() => setCreating(true)}>
-          <Plus className="mr-2 size-4" /> Buat key
-        </Button>
-      }
+      pageDescription="Akses API untuk skrip dan sistem lain. Key bertindak atas nama Anda, hanya dengan izin yang dipilih."
+      pageHeaderAction={createButton}
     >
-      {!list.isLoading && items.length === 0 && (
+      {!list.isLoading && items.length === 0 ? (
         <EmptyState
           icon={KeyRound}
           title="Belum ada API key"
           description="Buat key untuk integrasi; key hanya ditampilkan sekali saat dibuat."
-          action={
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="mr-2 size-4" /> Buat key
-            </Button>
-          }
+          action={createButton}
         />
-      )}
-      {(list.isLoading || items.length > 0) && (
-        <DataTable columns={columns} data={items} isLoading={list.isLoading} getRowId={(k) => k.id} disableDefaultRecencySort />
+      ) : (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <DataTable columns={columns} data={items} isLoading={list.isLoading} getRowId={(k) => k.id} disableDefaultRecencySort />
+          <UsageCard />
+        </div>
       )}
 
       {creating && (
@@ -127,27 +157,7 @@ export function ApiKeysPage() {
         />
       )}
 
-      <Dialog open={secret !== null} onOpenChange={(o) => !o && setSecret(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Salin key Anda sekarang</DialogTitle>
-            <DialogDescription>Key ini tidak akan ditampilkan lagi. Simpan di tempat aman (mis. secret manager).</DialogDescription>
-          </DialogHeader>
-          <code className="block break-all rounded-md border bg-muted/50 p-3 text-xs">{secret}</code>
-          <DialogFooter>
-            <Button
-              onClick={() =>
-                navigator.clipboard
-                  .writeText(secret ?? "")
-                  .then(() => toast.success("Key disalin."))
-                  .catch(() => toast.error("Gagal menyalin."))
-              }
-            >
-              <Copy className="mr-2 size-4" /> Salin
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SecretDialog secret={secret} onClose={() => setSecret(null)} />
 
       <ConfirmDialog
         open={toDelete !== null}
@@ -175,6 +185,72 @@ export function ApiKeysPage() {
   );
 }
 
+/** How a script uses a key, and what a key can never do. */
+function UsageCard() {
+  return (
+    <Card className="gap-0 py-0 shadow-(--shadow-card) xl:sticky xl:top-20">
+      <CardHeader className="border-b py-4 [.border-b]:pb-4">
+        <CardTitle className="text-sm">Cara memakai</CardTitle>
+        <CardDescription className="text-xs">Kirim key di header setiap permintaan.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 p-5">
+        <pre className="overflow-x-auto rounded-md border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
+          {`curl ${window.location.origin}/api/users \\\n  -H "Authorization: Bearer sk_…"`}
+        </pre>
+        <ul className="grid list-disc gap-2 pl-4 text-xs text-muted-foreground">
+          <li>Izin key tidak bisa melebihi izin Anda sendiri.</li>
+          <li>Profil, kata sandi, dan API key lain tidak bisa diakses lewat key.</li>
+          <li>Key yang dicabut atau kedaluwarsa langsung ditolak.</li>
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SecretDialog({ secret, onClose }: { secret: string | null; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    navigator.clipboard
+      .writeText(secret ?? "")
+      .then(() => setCopied(true))
+      .catch(() => toast.error("Gagal menyalin. Pilih teksnya lalu salin manual."));
+
+  return (
+    <Dialog
+      open={secret !== null}
+      onOpenChange={(o) => {
+        if (o) return;
+        setCopied(false);
+        onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Key siap dipakai</DialogTitle>
+          <DialogDescription>Salin key ini ke sistem yang akan memakainya.</DialogDescription>
+        </DialogHeader>
+        <Alert variant="warning">
+          <TriangleAlert />
+          <AlertTitle>Hanya ditampilkan sekali</AlertTitle>
+          <AlertDescription>Setelah dialog ini ditutup, key tidak bisa dilihat lagi. Kalau hilang, buat key baru.</AlertDescription>
+        </Alert>
+        <div className="flex items-center gap-2 rounded-md border bg-muted/50 p-1.5 pl-3">
+          <code className="min-w-0 flex-1 break-all text-xs">{secret}</code>
+          <Button type="button" size="sm" variant={copied ? "outline" : "default"} onClick={copy}>
+            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            {copied ? "Tersalin" : "Salin"}
+          </Button>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => (setCopied(false), onClose())}>
+            Sudah saya simpan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 const createKeySchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 karakter."),
   expiry: z.string(),
@@ -184,7 +260,7 @@ const createKeySchema = z.object({
 function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (secret: string) => void }) {
   const mine = $api.useQuery("get", "/api/me/permissions");
   const create = $api.useMutation("post", "/api/api-keys");
-  const available = mine.data?.permissions ?? [];
+  const held = new Set(mine.data?.permissions ?? []);
   const form = useAppForm({
     defaultValues: { name: "", expiry: "90", permissionKeys: [] as string[] },
     validators: { onSubmit: createKeySchema },
@@ -209,44 +285,40 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
-        <form noValidate onSubmit={submitHandler(form)} className="grid gap-4">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
+        <form noValidate onSubmit={submitHandler(form)} className="grid gap-5">
           <DialogHeader>
             <DialogTitle>Buat API key</DialogTitle>
             <DialogDescription>Pilih izin seperlunya saja; key tidak bisa melebihi izin Anda sendiri.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
             <form.AppField name="name">
               {(f) => <f.TextField label="Nama" required placeholder="mis. Sinkron HRIS" maxLength={60} />}
             </form.AppField>
             <form.AppField name="expiry">{(f) => <f.SelectField label="Masa berlaku" options={EXPIRY} />}</form.AppField>
-            <form.AppField name="permissionKeys">
-              {(field) => (
-                <div className="grid gap-1.5">
-                  <Label>
-                    Izin{field.state.value.length > 0 ? ` (${field.state.value.length} dipilih)` : ""}
-                    <RequiredMark />
-                  </Label>
-                  <div className="grid max-h-56 gap-1.5 overflow-y-auto rounded-md border p-2.5 sm:grid-cols-2">
-                    {mine.isLoading && <Skeleton className="h-5 w-full" />}
-                    {available.map((p) => (
-                      <Label key={p} className="font-mono text-xs font-normal">
-                        <Checkbox
-                          checked={field.state.value.includes(p)}
-                          onCheckedChange={(c) => {
-                            field.handleChange((s) => (c ? [...s, p] : s.filter((x) => x !== p)));
-                            field.handleBlur();
-                          }}
-                        />
-                        {p}
-                      </Label>
-                    ))}
-                  </div>
-                  <FieldErrors />
-                </div>
-              )}
-            </form.AppField>
           </div>
+          <form.AppField name="permissionKeys">
+            {(field) => (
+              <div className="grid gap-1.5">
+                <Label>
+                  Izin
+                  <RequiredMark />
+                </Label>
+                <PermissionCatalog
+                  selection={{
+                    selected: new Set(field.state.value),
+                    onChange: (next) => {
+                      field.handleChange([...next]);
+                      field.handleBlur();
+                    },
+                    isLocked: (k) => !mine.data?.isSuperAdmin && !held.has(k),
+                    lockedReason: "Anda sendiri tidak punya izin ini.",
+                  }}
+                />
+                <FieldErrors />
+              </div>
+            )}
+          </form.AppField>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Batal
