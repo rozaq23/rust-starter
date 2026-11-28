@@ -7,6 +7,11 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
+const THIS_YEAR = new Date().getFullYear();
+/** Years the month/year dropdowns offer: far enough back for birthdays, ten years ahead. */
+const RANGE_START = new Date(THIS_YEAR - 100, 0);
+const RANGE_END = new Date(THIS_YEAR + 10, 11);
+
 const pad = (n: number) => String(n).padStart(2, "0");
 const HOURS = Array.from({ length: 24 }, (_, h) => pad(h));
 const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
@@ -58,6 +63,9 @@ export function DateTimePicker({
             mode="single"
             locale={localeId}
             captionLayout="dropdown"
+            // DayPicker's dropdown stops at the end of this year by default; schedules need later dates.
+            startMonth={RANGE_START}
+            endMonth={RANGE_END}
             selected={selected}
             defaultMonth={selected}
             onSelect={pick}
