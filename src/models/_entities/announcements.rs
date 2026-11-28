@@ -20,7 +20,17 @@ pub struct Model {
     pub starts_at: Option<DateTimeWithTimeZone>,
     pub ends_at: Option<DateTimeWithTimeZone>,
     pub created_by: Option<String>,
+    pub display: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    #[sea_orm(has_many = "super::announcement_reads::Entity")]
+    AnnouncementReads,
+}
+
+impl Related<super::announcement_reads::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::AnnouncementReads.def()
+    }
+}

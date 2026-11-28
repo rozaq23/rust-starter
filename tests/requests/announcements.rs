@@ -2,7 +2,11 @@ use chrono::{Duration, Utc};
 use loco_rs::testing::prelude::*;
 use serde_json::json;
 use serial_test::serial;
-use starter::{app::App, models::roles, views::announcements::AnnouncementResponse};
+use starter::{
+    app::App,
+    models::roles,
+    views::announcements::{ActiveAnnouncement, AnnouncementResponse},
+};
 
 use super::prepare_data::{self, auth_header};
 
@@ -94,6 +98,7 @@ async fn input_and_permissions_are_checked() {
         let bad = [
             json!({ "title": "x", "level": "info" }),
             json!({ "title": "Judul", "level": "loud" }),
+            json!({ "title": "Judul", "level": "info", "display": "toast" }),
             json!({ "title": "Judul", "level": "info", "roleIds": ["00000000-0000-0000-0000-00000000ffff"] }),
             json!({ "title": "Judul", "level": "info", "startsAt": now.to_rfc3339(), "endsAt": (now - Duration::hours(1)).to_rfc3339() }),
         ];
@@ -102,6 +107,68 @@ async fn input_and_permissions_are_checked() {
         }
         let res = create(&employee.token, json!({ "title": "Judul", "level": "info" })).await;
         assert_eq!(res.status_code(), 403);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn each_user_marks_announcements_read() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let employee = prepare_data::init_employee(&request, &ctx).await;
+        let (k, v) = auth_header(&admin.token);
+        let res = request
+            .post("/api/announcements")
+            .add_header(k, v)
+            .json(&json!({ "title": "Libur nasional", "level": "info", "display": "dialog" }))
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+        let created: AnnouncementResponse = serde_json::from_str(&res.text()).unwrap();
+        assert_eq!(created.display, "dialog");
+
+        let active = |token: String| {
+            let (k, v) = auth_header(&token);
+            let request = &request;
+            async move {
+                let text = request
+                    .get("/api/announcements/active")
+                    .add_header(k, v)
+                    .await
+                    .text();
+                serde_json::from_str::<Vec<ActiveAnnouncement>>(&text).unwrap()
+            }
+        };
+        let read = |token: String, ids: Vec<String>| {
+            let (k, v) = auth_header(&token);
+            request
+                .post("/api/announcements/read")
+                .add_header(k, v)
+                .json(&json!({ "ids": ids }))
+        };
+
+        let list = active(employee.token.clone()).await;
+        assert_eq!(list.len(), 1);
+        assert!(!list[0].is_read);
+        assert_eq!(list[0].announcement.display, "dialog");
+
+        // Reading is per user, and reading twice is fine.
+        for _ in 0..2 {
+            let res = read(employee.token.clone(), vec![created.id.clone()]).await;
+            assert_eq!(res.status_code(), 200, "{}", res.text());
+        }
+        assert!(active(employee.token.clone()).await[0].is_read);
+        assert!(!active(admin.token.clone()).await[0].is_read);
+
+        // An edit makes it new again.
+        let (k, v) = auth_header(&admin.token);
+        let res = request
+            .put(&format!("/api/announcements/{}", created.id))
+            .add_header(k, v)
+            .json(&json!({ "title": "Libur nasional (diganti)", "level": "info", "display": "dialog" }))
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+        assert!(!active(employee.token.clone()).await[0].is_read);
     })
     .await;
 }

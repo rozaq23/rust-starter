@@ -10,6 +10,7 @@ import type { ImpersonationResponse } from "@/bindings/ImpersonationResponse";
 import type { LoginResponse } from "@/bindings/LoginResponse";
 import type { Menu } from "@/bindings/Menu";
 import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
+import type { ActiveAnnouncement } from "@/bindings/ActiveAnnouncement";
 import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
 import type { ApiKeyResponse } from "@/bindings/ApiKeyResponse";
 import type { CreatedApiKey } from "@/bindings/CreatedApiKey";
@@ -61,6 +62,7 @@ type AnnouncementBody = {
   title: string;
   body: string | null;
   level: string;
+  display: string;
   roleIds: string[];
   startsAt: string | null;
   endsAt: string | null;
@@ -101,7 +103,8 @@ export interface paths {
     get: Op<AnnouncementResponse[]>;
     post: Op<AnnouncementResponse, AnnouncementBody>;
   }>;
-  "/api/announcements/active": Item<{ get: Op<AnnouncementResponse[]> }>;
+  "/api/announcements/active": Item<{ get: Op<ActiveAnnouncement[]> }>;
+  "/api/announcements/read": Item<{ post: Op<Empty, { ids: string[] }> }>;
   "/api/api-keys": Item<{
     get: Op<ApiKeyResponse[]>;
     post: Op<CreatedApiKey, { name: string; permissionKeys: string[]; expiresInDays: number | null }>;

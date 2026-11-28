@@ -1,5 +1,6 @@
-//! Announcements: a banner shown to signed-in users, optionally only to some roles
-//! and only between two moments.
+//! Announcements for signed-in users, optionally only to some roles and only between two
+//! moments. Each shows as a dialog on Beranda until read, or only in the header's list; who has
+//! read what is in `announcement_reads`.
 
 use chrono::{DateTime, FixedOffset, Utc};
 use loco_rs::prelude::*;
@@ -8,7 +9,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 pub use super::_entities::announcements::{self, ActiveModel, Entity, Model};
-use super::roles;
+use super::{announcement_reads, roles, users};
 
 pub type Announcements = Entity;
 
@@ -19,6 +20,16 @@ pub const LEVELS: &[(&str, &str)] = &[
     ("danger", "Penting"),
 ];
 
+/// How an announcement shows: `(value, label)`. Every live one is also in the header's list.
+pub const DISPLAYS: &[(&str, &str)] = &[
+    ("dialog", "Dialog di Beranda sampai dibaca"),
+    ("list", "Hanya di daftar pengumuman"),
+];
+
+fn default_display() -> String {
+    "dialog".to_string()
+}
+
 /// Body of create and update.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +37,9 @@ pub struct Params {
     pub title: String,
     pub body: Option<String>,
     pub level: String,
+    /// One of `DISPLAYS`.
+    #[serde(default = "default_display")]
+    pub display: String,
     /// Public ids of the roles that see it; empty = everyone.
     #[serde(default)]
     pub role_ids: Vec<String>,
@@ -50,6 +64,9 @@ impl Params {
         }
         if !LEVELS.iter().any(|(v, _)| *v == self.level) {
             return Err(Error::BadRequest("Jenis pengumuman tidak dikenal.".into()));
+        }
+        if !DISPLAYS.iter().any(|(v, _)| *v == self.display) {
+            return Err(Error::BadRequest("Cara tampil tidak dikenal.".into()));
         }
         if let (Some(start), Some(end)) = (self.starts_at, self.ends_at) {
             if end <= start {
@@ -78,6 +95,7 @@ impl Params {
                 .map(str::to_string),
         );
         model.level = ActiveValue::Set(self.level.clone());
+        model.display = ActiveValue::Set(self.display.clone());
         model.role_ids = ActiveValue::Set(json!(self.role_ids));
         model.starts_at = ActiveValue::Set(self.starts_at);
         model.ends_at = ActiveValue::Set(self.ends_at);
@@ -136,6 +154,38 @@ impl Model {
             .order_by_desc(announcements::Column::Id)
             .all(db)
             .await?)
+    }
+
+    /// Read once `read_at` is at or after the last edit: an edited announcement is new again.
+    #[must_use]
+    pub fn is_read(&self, read_at: Option<&DateTimeWithTimeZone>) -> bool {
+        read_at.is_some_and(|at| *at >= self.updated_at)
+    }
+
+    /// What `user` sees now, each with whether they have read it.
+    ///
+    /// # Errors
+    /// Database failure.
+    pub async fn active_for_user(
+        db: &DatabaseConnection,
+        user: &users::Model,
+    ) -> ModelResult<Vec<(Self, bool)>> {
+        let role_pids: Vec<String> = user
+            .roles(db)
+            .await?
+            .iter()
+            .map(|r| r.pid.to_string())
+            .collect();
+        let live = Self::active_for(db, &role_pids).await?;
+        let ids: Vec<i64> = live.iter().map(|a| a.id).collect();
+        let read = announcement_reads::Model::read_at(db, user.id, &ids).await?;
+        Ok(live
+            .into_iter()
+            .map(|a| {
+                let is_read = a.is_read(read.get(&a.id));
+                (a, is_read)
+            })
+            .collect())
     }
 
     /// What a user with these role pids sees now.

@@ -12,6 +12,8 @@ pub struct AnnouncementResponse {
     pub body: Option<String>,
     /// `info` | `warning` | `danger`
     pub level: String,
+    /// `dialog` | `list`
+    pub display: String,
     /// Role public ids; empty = everyone.
     pub role_ids: Vec<String>,
     pub starts_at: Option<String>,
@@ -27,6 +29,7 @@ impl From<&announcements::Model> for AnnouncementResponse {
             title: a.title.clone(),
             body: a.body.clone(),
             level: a.level.clone(),
+            display: a.display.clone(),
             role_ids: a.role_pids(),
             starts_at: a.starts_at.map(|d| d.to_rfc3339()),
             ends_at: a.ends_at.map(|d| d.to_rfc3339()),
@@ -34,4 +37,14 @@ impl From<&announcements::Model> for AnnouncementResponse {
             updated_at: a.updated_at.to_rfc3339(),
         }
     }
+}
+
+/// `GET /api/announcements/active` item: an announcement plus whether the user has read it.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct ActiveAnnouncement {
+    #[serde(flatten)]
+    pub announcement: AnnouncementResponse,
+    pub is_read: bool,
 }

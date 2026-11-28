@@ -1,12 +1,18 @@
-//! Announcements (`/api/announcements`): managed by admins, shown as a banner.
+//! Announcements (`/api/announcements`): managed by admins; users see the live ones and mark
+//! them read.
 
 use loco_rs::prelude::*;
 use serde_json::json;
 
+use serde::Deserialize;
+
 use crate::{
     controllers::access,
-    models::announcements::{self, Params},
-    views::announcements::AnnouncementResponse,
+    models::{
+        announcement_reads,
+        announcements::{self, Params},
+    },
+    views::announcements::{ActiveAnnouncement, AnnouncementResponse},
 };
 
 fn render(list: &[announcements::Model]) -> Result<Response> {
@@ -17,17 +23,43 @@ fn render(list: &[announcements::Model]) -> Result<Response> {
     )
 }
 
-/// What the signed-in user should see right now.
+/// What the signed-in user should see right now, and which of it they have read.
 #[debug_handler]
 async fn active(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
     let user = access::current_user(&ctx, &auth).await?;
-    let role_pids: Vec<String> = user
-        .roles(&ctx.db)
+    let live = announcements::Model::active_for_user(&ctx.db, &user).await?;
+    format::json(
+        live.iter()
+            .map(|(a, is_read)| ActiveAnnouncement {
+                announcement: AnnouncementResponse::from(a),
+                is_read: *is_read,
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReadParams {
+    /// Announcement public ids.
+    pub ids: Vec<Uuid>,
+}
+
+/// Mark announcements read for the signed-in user. Only ones they can see now count.
+#[debug_handler]
+async fn read(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    Json(params): Json<ReadParams>,
+) -> Result<Response> {
+    let user = access::current_user(&ctx, &auth).await?;
+    let ids: Vec<i64> = announcements::Model::active_for_user(&ctx.db, &user)
         .await?
         .iter()
-        .map(|r| r.pid.to_string())
+        .filter(|(a, _)| params.ids.contains(&a.pid))
+        .map(|(a, _)| a.id)
         .collect();
-    render(&announcements::Model::active_for(&ctx.db, &role_pids).await?)
+    announcement_reads::Model::mark(&ctx.db, user.id, &ids).await?;
+    format::json(json!({}))
 }
 
 #[debug_handler]
@@ -109,6 +141,7 @@ pub fn routes() -> Routes {
         .add("/", get(list))
         .add("/", post(create))
         .add("/active", get(active))
+        .add("/read", post(read))
         .add("/{id}", put(update))
         .add("/{id}", delete(remove))
 }

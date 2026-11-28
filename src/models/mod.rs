@@ -1,4 +1,5 @@
 pub mod _entities;
+pub mod announcement_reads;
 pub mod announcements;
 pub mod api_keys;
 pub mod app_settings;

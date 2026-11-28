@@ -29,6 +29,13 @@ const LEVELS = [
   { value: "danger", label: "Penting" },
 ];
 
+/** Mirrors `DISPLAYS` in src/models/announcements.rs. */
+const DISPLAYS = [
+  { value: "dialog", label: "Dialog di Beranda sampai dibaca" },
+  { value: "list", label: "Hanya di daftar pengumuman" },
+];
+const DISPLAY_SHORT: Record<string, string> = { dialog: "Dialog", list: "Daftar" };
+
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
 
 /** ISO timestamp → the `yyyy-MM-ddTHH:mm` value DateTimePicker holds, in the browser's zone. */
@@ -73,7 +80,7 @@ export function AnnouncementsPage() {
         <>
           <div className="font-medium">{a.title}</div>
           <div className="text-xs text-muted-foreground">
-            {LEVELS.find((l) => l.value === a.level)?.label}
+            {LEVELS.find((l) => l.value === a.level)?.label} · {DISPLAY_SHORT[a.display] ?? a.display}
             {a.createdBy ? `, oleh ${a.createdBy}` : ""}
           </div>
         </>
@@ -193,6 +200,7 @@ const announcementSchema = z.object({
   title: z.string().trim().min(3, "Judul minimal 3 karakter."),
   body: z.string(),
   level: z.string(),
+  display: z.string(),
   roleIds: z.array(z.string()),
   startsAt: z.string(),
   endsAt: z.string(),
@@ -217,6 +225,7 @@ function AnnouncementDialog({
       title: initial?.title ?? "",
       body: initial?.body ?? "",
       level: initial?.level ?? "info",
+      display: initial?.display ?? "dialog",
       roleIds: initial?.roleIds ?? [],
       startsAt: toLocalInput(initial?.startsAt ?? null),
       endsAt: toLocalInput(initial?.endsAt ?? null),
@@ -227,6 +236,7 @@ function AnnouncementDialog({
         title: value.title,
         body: value.body || null,
         level: value.level,
+        display: value.display,
         roleIds: value.roleIds,
         startsAt: fromLocalInput(value.startsAt),
         endsAt: fromLocalInput(value.endsAt),
@@ -255,7 +265,12 @@ function AnnouncementDialog({
             <form.AppField name="body">
               {(f) => <f.TextareaField label="Isi (opsional)" rows={3} maxLength={2000} />}
             </form.AppField>
-            <form.AppField name="level">{(f) => <f.SelectField label="Jenis" options={LEVELS} />}</form.AppField>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <form.AppField name="level">{(f) => <f.SelectField label="Jenis" options={LEVELS} />}</form.AppField>
+              <form.AppField name="display">
+                {(f) => <f.SelectField label="Tampilkan sebagai" options={DISPLAYS} />}
+              </form.AppField>
+            </div>
             <form.AppField name="roleIds">
               {(field) => (
                 <div className="grid gap-1.5">

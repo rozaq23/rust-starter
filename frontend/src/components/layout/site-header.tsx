@@ -18,6 +18,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import { bestMenuMatch, useActivePanelSectionKey } from '@/hooks/use-active-panel-section'
 import { useBreadcrumbDetail } from '@/lib/breadcrumb-detail'
 import { useMenu } from '@/hooks/use-menu'
+import { AnnouncementMenu } from '@/modules/core/announcements/announcement-menu'
 import { openCommandPalette } from '@/modules/core/search/command-palette'
 
 export function SiteHeader() {
@@ -93,6 +94,7 @@ export function SiteHeader() {
           <div className="hidden md:block">
             <ThemeModeToggle />
           </div>
+          <AnnouncementMenu />
           <NotificationBell />
           <UserNav />
         </div>

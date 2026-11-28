@@ -6,6 +6,10 @@ export type AnnouncementResponse = { id: string, title: string, body: string | n
  */
 level: string, 
 /**
+ * `dialog` | `list`
+ */
+display: string, 
+/**
  * Role public ids; empty = everyone.
  */
 roleIds: Array<string>, startsAt: string | null, endsAt: string | null, createdBy: string | null, updatedAt: string, };
