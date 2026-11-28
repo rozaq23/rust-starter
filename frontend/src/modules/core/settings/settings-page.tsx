@@ -25,6 +25,7 @@ import { cn, rangeKeys } from "@/lib/utils";
 import type { SettingField } from "@/bindings/SettingField";
 import { BrandPreview } from "./brand-preview";
 import { MediaPicker } from "./media-picker";
+import { SecuritySummary } from "./security-summary";
 import { ThemeGallery } from "./theme-gallery";
 import type { Look } from "./theme-gallery";
 
@@ -99,6 +100,25 @@ export function SettingsPage({ section }: { section: string }) {
   };
 
   const changed = (group?.fields ?? []).filter((f) => isChanged(draft, f.id));
+
+  // What the drafted values mean, redrawn as the admin edits: Umum previews the brand,
+  // Keamanan reads the policy back in plain words.
+  const aside =
+    group?.key === "general" ? (
+      <BrandPreview
+        name={String(draft[key("general.app_name")] ?? "")}
+        logoId={String(draft[key("general.logo")] ?? "")}
+        faviconId={String(draft[key("general.favicon")] ?? "")}
+      />
+    ) : group?.key === "security" ? (
+      <SecuritySummary
+        sessionDays={draft[key("security.session_days")]}
+        impersonationMinutes={draft[key("security.impersonation_minutes")]}
+        maxAttempts={draft[key("security.max_login_attempts")]}
+        lockoutMinutes={draft[key("security.lockout_minutes")]}
+        require2fa={draft[key("security.require_2fa")]}
+      />
+    ) : null;
 
   const testAction =
     group?.key === "email" && canUpdate ? (
@@ -219,8 +239,8 @@ export function SettingsPage({ section }: { section: string }) {
             onSubmit={submitHandler(form)}
             className={cn(
               "flex flex-col gap-3",
-              // Umum: the brand fields beside a live preview of where they show.
-              group.key === "general" && "gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start",
+              // A page with an aside shows it beside the fields (below them under xl).
+              aside && "gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start",
             )}
           >
             <div className="divide-y rounded-lg border bg-card shadow-(--shadow-card)">
@@ -248,15 +268,7 @@ export function SettingsPage({ section }: { section: string }) {
                 </form.Field>
               ))}
             </div>
-            {group.key === "general" && (
-              <div>
-                <BrandPreview
-                  name={String(draft[key("general.app_name")] ?? "")}
-                  logoId={String(draft[key("general.logo")] ?? "")}
-                  faviconId={String(draft[key("general.favicon")] ?? "")}
-                />
-              </div>
-            )}
+            {aside}
             {testAction && (
               <div className="flex flex-wrap items-center gap-3">
                 {testAction}
