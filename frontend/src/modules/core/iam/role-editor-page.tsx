@@ -17,20 +17,14 @@ import { Input } from '@/components/ui/input'
 import { useMe } from '@/hooks/use-me'
 import { $api } from '@/lib/api'
 import { ApiClientError } from '@/lib/api-error'
-import { cn } from '@/lib/utils'
 
-import { roleKeyPrefix, roleKeyWithGroup } from './role-key'
+import { roleKey } from './role-key'
 
 import type { components } from '@/lib/api-types'
 
 type Role = components['schemas']['RoleResponseDto']
 
-const KEY_PATTERN = /^[a-z][a-z0-9_]*$/
 const FORM_ID = 'role-editor-form'
-
-/** A new role's key: the typed part (2+ characters) plus the group prefix must be a valid key. */
-const keyValid = (groupName: string, typed: string) =>
-  KEY_PATTERN.test(roleKeyWithGroup(groupName, typed)) && typed.trim().length >= 2
 
 /** Loads a role by id for the edit page: skeleton, not-found, then the form. */
 export function RoleEditorLoader({ roleId }: { roleId: string }) {
@@ -85,9 +79,11 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
 
   const goBack = () => void navigate({ to: '/core/roles' })
 
+  const roles = $api.useQuery('get', '/api/roles')
+
+  // Checked before saving: a name, and (new roles) a key that is valid and still free.
   const schema = z
     .object({
-      key: z.string(),
       name: z.string().trim().min(1, 'Nama peran wajib diisi.'),
       description: z.string(),
       groupName: z.string(),
@@ -95,18 +91,27 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
       permissionKeys: z.array(z.string()),
     })
     .superRefine((v, ctx) => {
-      // The key is fixed after creation, so only a new role's key is checked.
-      if (!isEdit && !keyValid(v.groupName, v.key))
+      if (isEdit || !v.name.trim()) return
+      const key = roleKey(v.groupName, v.name)
+      if (key.length < 2) {
         ctx.addIssue({
           code: 'custom',
-          path: ['key'],
-          message: 'Kunci tidak valid (huruf kecil, angka, garis bawah; minimal 2 karakter).',
+          path: ['name'],
+          message: 'Nama harus berisi huruf, karena kunci peran dibuat dari nama.',
+        })
+        return
+      }
+      const taken = roles.data?.find((r) => r.key === key)
+      if (taken)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['name'],
+          message: `Kunci ${key} sudah dipakai peran "${taken.name}". Ganti nama atau kelompoknya.`,
         })
     })
 
   const form = useAppForm({
     defaultValues: {
-      key: role?.key ?? '',
       name: role?.name ?? '',
       description: role?.description ?? '',
       groupName: role?.groupName ?? '',
@@ -131,7 +136,7 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
         } else {
           await create.mutateAsync({
             body: {
-              key: roleKeyWithGroup(value.groupName, value.key),
+              key: roleKey(value.groupName, value.name),
               name: value.name.trim(),
               description: value.description.trim() || undefined,
               groupName: value.groupName.trim() || undefined,
@@ -152,7 +157,7 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
   })
 
   const groupName = useStore(form.store, (s) => s.values.groupName)
-  const roles = $api.useQuery('get', '/api/roles')
+  const name = useStore(form.store, (s) => s.values.name)
   const groupSuggestions = useMemo(() => {
     const typed = groupName.trim().toLowerCase()
     const groups = new Set((roles.data ?? []).flatMap((r) => (r.groupName ? [r.groupName] : [])))
@@ -170,7 +175,7 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
   const isLocked = (permKey: string) => !heldKeys.has(permKey) && !initiallyGranted.has(permKey)
 
   const busy = create.isPending || update.isPending
-  const keyPrefix = isEdit ? '' : roleKeyPrefix(groupName)
+  const key = isEdit ? role.key : roleKey(groupName, name)
 
   return (
     <PageContainer
@@ -193,54 +198,15 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
         </div>
       }
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
-        <SectionCard icon={ShieldCheck} title="Detail" className="self-start lg:sticky lg:top-4">
+      <div className="grid min-w-0 gap-6">
+        <SectionCard icon={ShieldCheck} title="Detail">
           {/* Only the details are in the <form>, so Enter in the permission search does not save. */}
-          <form id={FORM_ID} noValidate onSubmit={submitHandler(form)} className="space-y-4">
-            <form.AppField name="key">
-              {(field) => {
-                const invalid = field.state.value.length > 0 && !keyValid(groupName, field.state.value)
-                return (
-                  <div className="grid gap-1.5">
-                    {/* CreateRoleDto marks key required; the schema blocks create while it is invalid. */}
-                    <FieldLabel htmlFor="role-key" required={!isEdit}>
-                      Kunci
-                    </FieldLabel>
-                    {isEdit ? (
-                      <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 font-mono text-sm text-muted-foreground">
-                        {field.state.value}
-                      </div>
-                    ) : (
-                      <>
-                        <div className="flex items-center">
-                          {keyPrefix && (
-                            <span className="flex h-9 items-center rounded-l-md border border-r-0 bg-muted/40 px-2 font-mono text-sm text-muted-foreground">
-                              {keyPrefix}_
-                            </span>
-                          )}
-                          <Input
-                            id="role-key"
-                            name={field.name}
-                            placeholder="support_agent"
-                            value={field.state.value}
-                            onChange={(e) => field.handleChange(e.target.value)}
-                            onBlur={field.handleBlur}
-                            aria-invalid={invalid}
-                            className={cn('font-mono', keyPrefix && 'rounded-l-none')}
-                          />
-                        </div>
-                        <p className={cn('text-xs', invalid ? 'text-destructive' : 'text-muted-foreground')}>
-                          Huruf kecil, angka, dan garis bawah. Diawali nama Kelompok dan ikut berganti bila
-                          Kelompok diubah.
-                        </p>
-                        <FieldErrors />
-                      </>
-                    )}
-                  </div>
-                )
-              }}
-            </form.AppField>
-
+          <form
+            id={FORM_ID}
+            noValidate
+            onSubmit={submitHandler(form)}
+            className="grid gap-4 md:grid-cols-3 md:items-start"
+          >
             {/* UpdateRoleDto marks name optional, but the schema rejects an empty one. */}
             <form.AppField name="name">
               {(f) => <f.TextField label="Nama" required placeholder="Agen Dukungan" />}
@@ -268,8 +234,33 @@ export function RoleEditorPage({ role }: { role: Role | null }) {
               )}
             </div>
 
+            {/* Not a field: the key is made from Kelompok and Nama, and fixed once the role exists. */}
+            <div className="grid gap-1.5">
+              <FieldLabel htmlFor="role-key">Kunci</FieldLabel>
+              <Input
+                id="role-key"
+                readOnly
+                tabIndex={-1}
+                value={key}
+                placeholder="dibuat dari kelompok dan nama"
+                className="bg-muted/40 font-mono text-muted-foreground"
+              />
+              <p className="text-xs text-muted-foreground">
+                {isEdit
+                  ? 'Kunci tidak berubah setelah peran dibuat.'
+                  : 'Dibuat otomatis dari Kelompok dan Nama.'}
+              </p>
+            </div>
+
             <form.AppField name="description">
-              {(f) => <f.TextareaField label="Deskripsi" placeholder="Menangani tiket dukungan pelanggan…" rows={3} />}
+              {(f) => (
+                <f.TextareaField
+                  label="Deskripsi"
+                  placeholder="Menangani tiket dukungan pelanggan…"
+                  rows={2}
+                  className="md:col-span-2"
+                />
+              )}
             </form.AppField>
 
             {isEdit && !role.isSystem && (
