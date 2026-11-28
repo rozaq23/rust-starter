@@ -1,9 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="App">
-  <rect width="64" height="64" rx="14" fill="#0f172a"/>
-  <g fill="#ffffff">
-    <rect x="15" y="15" width="15" height="15" rx="3"/>
-    <rect x="34" y="15" width="15" height="15" rx="3" fill-opacity="0.6"/>
-    <rect x="15" y="34" width="15" height="15" rx="3" fill-opacity="0.6"/>
-    <rect x="34" y="34" width="15" height="15" rx="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Logo">
+  <rect width="64" height="64" rx="16" fill="#5b3fa0"/>
+  <g transform="translate(9 9) scale(1.9)" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 20a10 10 0 0010-10 25.9 25.9 0 00-1.04-7.281 1 1 0 00-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0011 20"/>
+    <path d="M2 21a5 5 0 012.911-4.544C7.613 15.212 8.351 15.24 11 13"/>
   </g>
 </svg>

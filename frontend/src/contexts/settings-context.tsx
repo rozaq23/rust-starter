@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { $api } from '@/lib/api';
 import { configureClock } from '@/lib/clock';
+import { setFavicon, themedFavicon } from '@/lib/favicon';
 
 /** Public settings (Pengaturan Sistem): `GET /api/settings/public`, no login needed. */
 interface Settings {
@@ -32,7 +33,6 @@ const DEFAULTS: Settings = {
     primary_color: null,
 };
 
-const DEFAULT_FAVICON = '/logo.svg';
 /** Theme variables that follow the brand colour. */
 const BRAND_VARS = ['--primary', '--ring', '--sidebar-primary'];
 const BRAND_FOREGROUND_VARS = ['--primary-foreground', '--sidebar-primary-foreground'];
@@ -55,15 +55,6 @@ function applyBrand(settings: Settings) {
         for (const name of BRAND_VARS) root.setProperty(name, settings.primary_color);
         for (const name of BRAND_FOREGROUND_VARS) root.setProperty(name, foreground);
     }
-
-    let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!icon) {
-        icon = document.createElement('link');
-        icon.rel = 'icon';
-        document.head.appendChild(icon);
-    }
-    icon.removeAttribute('type');
-    icon.href = settings.favicon_url ?? DEFAULT_FAVICON;
 }
 
 interface SettingsContextType {
@@ -98,6 +89,24 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         document.title = settings.app_name;
         configureClock({ timeZone: settings.timezone, dateFormat: settings.date_format });
         applyBrand(settings);
+    }, [settings]);
+
+    // The tab icon: the chosen favicon, else the logo, else the Leaf drawn in the current
+    // theme, redrawn whenever the colour theme, style, dark mode or brand colour changes.
+    useEffect(() => {
+        const chosen = settings.favicon_url ?? settings.logo_url;
+        if (chosen) {
+            setFavicon(chosen);
+            return;
+        }
+        const draw = () => setFavicon(themedFavicon());
+        draw();
+        const observer = new MutationObserver(draw);
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class', 'style', 'data-theme', 'data-style'],
+        });
+        return () => observer.disconnect();
     }, [settings]);
 
     const value = useMemo(
