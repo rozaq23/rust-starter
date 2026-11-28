@@ -1,7 +1,7 @@
 import { createRootRouteWithContext, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/themes/theme-provider";
 import { ActiveThemeProvider } from "@/components/themes/active-theme";
@@ -25,7 +25,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 							<RouteLoader />
 							<Outlet />
 						</MotionConfig>
-						<Toaster richColors position="top-right" closeButton duration={4000} />
+						<Toaster position="top-right" closeButton duration={4000} />
 					</TooltipProvider>
 				</ActiveThemeProvider>
 			</ThemeProvider>
