@@ -125,12 +125,27 @@ Migrasi database berjalan otomatis saat app start (`DB_AUTO_MIGRATE`, default `t
 
 ## Auth & Akses
 
-- **Login** → access token JWT (15 menit, di memori) + refresh token di cookie httpOnly `/api/auth` (30 hari, sekali pakai, dirotasi). Reload halaman memulihkan sesi lewat `POST /api/auth/refresh-token`.
+- **Login** → access token JWT (15 menit, di memori) + refresh token di cookie httpOnly `/api/internal/auth` (30 hari, sekali pakai, dirotasi). Reload halaman memulihkan sesi lewat `POST /api/internal/auth/refresh-token`.
 - **Sesi** tercatat di tabel `sessions`; mencabut sesi, ganti password, atau menonaktifkan user langsung mematikan access token-nya.
 - **2FA** (TOTP + 10 recovery code) diatur user sendiri di Akun → Keamanan.
 - **RBAC**: permission `module.group.menu.action` (mis. `core.iam.users.read`; bagian sebelum aksi = key menu di sidebar) didaftarkan di `PERMISSIONS` (`src/models/roles.rs`), dicek di controller lewat `access::authorize`. Role `super_admin` (`*`) dan `employee` dibuat oleh migrasi.
 - **Menu sidebar** didefinisikan di `MENU` (`src/views/me.rs`) dan difilter sesuai permission.
 - **Impersonation** (`core.iam.users.impersonate`): token 30 menit tanpa refresh; super admin tidak bisa di-impersonate.
+- **Dua API**: `/api/internal/...` untuk SPA ini (boleh berubah kapan saja) dan `/api/v1/...` untuk sistem lain seperti HRIS (stabil, hanya menerima API key). Lihat bagian "API surfaces" di `AGENTS.md`.
+- **API key** (Pengaturan → API keys, izin `core.settings.api_keys.manage`): hanya berlaku di `/api/v1`, dengan akses terbatas (`users.read`, `users.status`) yang tidak melebihi izin pemiliknya.
+
+## API publik `/api/v1`
+
+Kirim key di header `Authorization: Bearer sk_…`. Respons memakai snake_case; error berbentuk `{ "error", "description" }`.
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/v1/users` | `users.read` | Daftar pengguna, urut `updated_at, id`. Filter: `updated_since` (RFC 3339), `active`, `archived`, `invite_pending`, `email`; `page`, `per_page` (default 100, maks 500). |
+| `GET /api/v1/users/{id}` | `users.read` | Satu pengguna. |
+| `POST /api/v1/users/{id}/deactivate` | `users.status` | Menonaktifkan dan mengakhiri semua sesinya. Idempoten. |
+| `POST /api/v1/users/{id}/activate` | `users.status` | Mengaktifkan kembali. Idempoten. |
+
+Super admin dan pemilik key tidak bisa diubah lewat API (403); pengguna yang diarsipkan dijawab 409. Untuk sinkronisasi, ambil berkala dengan `updated_since` = waktu sinkron terakhir; pengguna yang dihapus permanen tidak muncul, jadi lakukan sinkron penuh sesekali.
 
 ## Pengaturan Sistem
 

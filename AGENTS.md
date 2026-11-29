@@ -79,15 +79,47 @@ Every permission key says where it lives in the sidebar, in English:
 - **Adding one:** a row `(key, Indonesian description)` in `PERMISSIONS`
   (`src/models/roles.rs`), the check in the controller (`access::authorize(&ctx, &auth,
   "core.content.media.create")`, or `access::grants` + `require` when the permission
-  depends on the input, as `/api/settings` does per page), the constant in
+  depends on the input, as `/api/internal/settings` does per page), the constant in
   `frontend/src/lib/rbac.ts` if the UI needs it, and a new page's `MENU` entry. Give the
   demo roles in `src/fixtures/roles.yaml` what they should hold.
 - **Renaming or splitting a key** needs a migration that rewrites the keys stored on
-  `roles.permission_keys` and `api_keys.permission_keys` (with a `down`), as
-  `m20261128_010000_structured_permission_keys` does; otherwise existing roles silently
-  lose access.
+  `roles.permission_keys` (with a `down`), as `m20261128_010000_structured_permission_keys`
+  does; otherwise existing roles silently lose access. API keys do not store permission keys
+  (they carry scopes, see "API surfaces"), but `SCOPES` names the permission behind each
+  scope, so update it too.
 - **Role keys** are not typed by people: the role editor builds them from Kelompok and Nama
   (`Admin` + `Agen Dukungan` → `admin_agen_dukungan`) and checks they are free before saving.
+
+## API surfaces: `/api/internal` and `/api/v1`
+
+The SPA and the backend ship together, so the API the SPA calls changes freely. Other systems
+(an HRIS, scripts) need an API that stays put. So there are two, with a wall between them:
+
+| Prefix | Who calls it | Accepts | Promise |
+|---|---|---|---|
+| `/api/internal/<resource>/` | this SPA | login tokens (or none, for sign-in endpoints) | none |
+| `/api/v1/<resource>/` | other systems | API keys (`Bearer sk_…`) only | stable |
+
+- **The wall** is `access::api_key_auth` (middleware): a key outside `/api/v1` gets 403, and
+  `/api/v1` refuses login tokens with 401. `access::current_user` / `authorize` also refuse a
+  token minted from a key. Do not add a second way in.
+- **Pick the prefix when you add an endpoint.** `cargo loco generate controller` writes
+  `api/<name>`; edit it to `api/internal/<name>/` (or `api/v1/<name>/`). The route test
+  (`tests/requests/routes.rs`) fails for anything else. Media files are served outside both,
+  at `/files/{id}`, so copied links survive API changes.
+- **`/api/v1` has its own views** (`src/views/v1_*.rs`, plain serde, snake_case, not exported
+  to the SPA). Never return an internal view there: the next SPA change would silently break
+  integrations. Fields are only added; renaming or removing one, or changing what it means,
+  is `/api/v2`. Errors keep the `{ error, description }` body, in English.
+- **Scopes, not permissions.** A key carries public scopes from `SCOPES`
+  (`src/models/api_keys.rs`), each naming the internal permission its owner must hold. A v1
+  handler starts with `access::api_client(&ctx, &auth, "<scope>")`, which also checks that the
+  owner still holds that permission and `core.settings.api_keys.manage`. A new public endpoint
+  adds its scope there (with its Indonesian description for the create dialog).
+- **Business rules stay on the model**, shared by both controllers (`users::Model::set_status`);
+  each controller keeps its own guards (v1 refuses super admins and the key's owner).
+- **Anything v1 shows must move `updated_at`** when it changes (integrations sync by
+  `updated_since`), including changes made elsewhere, as role renames do for their users.
 
 ## Frontend UI: shadcn/ui only
 
