@@ -13,6 +13,7 @@ import type { MfaEnrollment } from "@/bindings/MfaEnrollment";
 import type { ActiveAnnouncement } from "@/bindings/ActiveAnnouncement";
 import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
 import type { ApiKeyResponse } from "@/bindings/ApiKeyResponse";
+import type { ApiScope } from "@/bindings/ApiScope";
 import type { CreatedApiKey } from "@/bindings/CreatedApiKey";
 import type { AuditAction } from "@/bindings/AuditAction";
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
@@ -107,8 +108,9 @@ export interface paths {
   "/api/internal/announcements/read": Item<{ post: Op<Empty, { ids: string[] }> }>;
   "/api/internal/api-keys": Item<{
     get: Op<ApiKeyResponse[]>;
-    post: Op<CreatedApiKey, { name: string; permissionKeys: string[]; expiresInDays: number | null }>;
+    post: Op<CreatedApiKey, { name: string; scopes: string[]; expiresInDays: number | null }>;
   }>;
+  "/api/internal/api-keys/scopes": Item<{ get: Op<ApiScope[]> }>;
   "/api/internal/api-keys/{id}": Item<{ delete: Op<Empty, never, Id> }>;
   "/api/internal/announcements/{id}": Item<{
     put: Op<AnnouncementResponse, AnnouncementBody, Id>;

@@ -1,6 +1,4 @@
 use loco_rs::testing::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue};
-use serde_json::json;
 use serial_test::serial;
 use starter::{app::App, models::roles, views::me::PermissionModule};
 
@@ -24,31 +22,6 @@ async fn catalog_needs_a_permission() {
                 .await
                 .status_code(),
             403
-        );
-
-        // Creating an API key picks permissions from the catalog too.
-        roles::ActiveModel {
-            key: ActiveValue::Set("integrasi".into()),
-            name: ActiveValue::Set("Integrasi".into()),
-            is_active: ActiveValue::Set(true),
-            is_system: ActiveValue::Set(false),
-            permission_keys: ActiveValue::Set(json!(["core.settings.api_keys.manage"])),
-            ..Default::default()
-        }
-        .insert(&ctx.db)
-        .await
-        .unwrap();
-        let integrator =
-            prepare_data::init_user_login(&request, &ctx, "integrasi@example.com", "integrasi")
-                .await;
-        let (k, v) = auth_header(&integrator.token);
-        assert_eq!(
-            request
-                .get("/api/internal/permissions")
-                .add_header(k, v)
-                .await
-                .status_code(),
-            200
         );
 
         let admin = prepare_data::init_admin(&request, &ctx).await;

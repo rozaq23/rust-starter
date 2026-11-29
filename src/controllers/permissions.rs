@@ -4,16 +4,12 @@ use loco_rs::prelude::*;
 
 use crate::{controllers::access, views::me::PermissionModule};
 
-/// The catalog is needed to browse permissions, to edit roles, and to pick an API key's
-/// permissions by name. It only lists keys and their descriptions.
+/// The catalog is needed both to browse permissions and to edit roles.
 async fn allow(ctx: &AppContext, auth: &auth::JWT) -> Result<()> {
     let user = access::current_user(ctx, auth).await?;
     let permissions = user.permissions(&ctx.db).await?;
     access::ensure_2fa(ctx, auth, &user, &permissions).await?;
-    if permissions.can("core.iam.permissions.read")
-        || permissions.can("core.iam.roles.read")
-        || permissions.can("core.settings.api_keys.manage")
-    {
+    if permissions.can("core.iam.permissions.read") || permissions.can("core.iam.roles.read") {
         Ok(())
     } else {
         access::forbidden("You do not have permission to do this.")

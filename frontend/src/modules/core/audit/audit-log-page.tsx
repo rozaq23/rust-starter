@@ -256,6 +256,8 @@ const DETAIL_LABELS: Record<string, string> = {
   changed: "Yang diubah",
   roles: "Peran",
   permissions: "Izin",
+  scopes: "Akses",
+  apiKey: "Lewat API key",
   to: "Ke",
   files: "Jumlah file",
   step: "Tahap",

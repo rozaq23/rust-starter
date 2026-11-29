@@ -10,12 +10,12 @@ import { DataTable } from "@/components/data-table/data-table";
 import { RequiredMark } from "@/components/field-label";
 import { FieldErrors, submitHandler, useAppForm } from "@/components/form";
 import { PageContainer } from "@/components/layout/page-container";
-import { PermissionCatalog } from "@/components/permission-catalog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -24,6 +24,7 @@ import { ApiClientError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/clock";
 
 import type { ApiKeyResponse } from "@/bindings/ApiKeyResponse";
+import type { ApiScope } from "@/bindings/ApiScope";
 
 const EXPIRY = [
   { value: "30", label: "30 hari" },
@@ -46,6 +47,8 @@ function Status({ k }: { k: ApiKeyResponse }) {
 export function ApiKeysPage() {
   const queryClient = useQueryClient();
   const list = $api.useQuery("get", "/api/internal/api-keys");
+  const scopes = $api.useQuery("get", "/api/internal/api-keys/scopes");
+  const describe = (s: string) => scopes.data?.find((x) => x.scope === s)?.description ?? s;
   const remove = $api.useMutation("delete", "/api/internal/api-keys/{id}");
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
@@ -71,22 +74,32 @@ export function ApiKeysPage() {
     },
     { id: "status", header: "Status", cell: ({ row: { original: k } }) => <Status k={k} /> },
     {
-      id: "izin",
-      header: "Izin",
-      cell: ({ row: { original: k } }) => (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Badge variant="muted" className="cursor-default tabular-nums">
-              {k.permissionKeys.length} izin
-            </Badge>
-          </TooltipTrigger>
-          <TooltipContent className="grid gap-0.5 font-mono text-[11px]">
-            {k.permissionKeys.map((p) => (
-              <span key={p}>{p}</span>
+      id: "akses",
+      header: "Akses",
+      cell: ({ row: { original: k } }) =>
+        k.scopes.length === 0 ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant="danger" className="cursor-default">
+                Tidak ada akses
+              </Badge>
+            </TooltipTrigger>
+            <TooltipContent>Izin lama key ini tidak berlaku di API publik. Cabut lalu buat key baru.</TooltipContent>
+          </Tooltip>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {k.scopes.map((s) => (
+              <Tooltip key={s}>
+                <TooltipTrigger asChild>
+                  <Badge variant="muted" className="cursor-default font-mono">
+                    {s}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>{describe(s)}</TooltipContent>
+              </Tooltip>
             ))}
-          </TooltipContent>
-        </Tooltip>
-      ),
+          </div>
+        ),
     },
     {
       id: "berlaku",
@@ -129,7 +142,7 @@ export function ApiKeysPage() {
   return (
     <PageContainer
       pageTitle="API keys"
-      pageDescription="Akses API untuk skrip dan sistem lain. Key bertindak atas nama Anda, hanya dengan izin yang dipilih."
+      pageDescription="Akses ke API publik untuk sistem lain, seperti HRIS. Key bertindak atas nama Anda, hanya dengan akses yang dipilih."
       pageHeaderAction={createButton}
     >
       {!list.isLoading && items.length === 0 ? (
@@ -142,7 +155,7 @@ export function ApiKeysPage() {
       ) : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <DataTable columns={columns} data={items} isLoading={list.isLoading} getRowId={(k) => k.id} disableDefaultRecencySort />
-          <UsageCard />
+          <UsageCard scopes={scopes.data ?? []} />
         </div>
       )}
 
@@ -185,8 +198,8 @@ export function ApiKeysPage() {
   );
 }
 
-/** How a script uses a key, and what a key can never do. */
-function UsageCard() {
+/** How another system uses a key, and what a key can never do. */
+function UsageCard({ scopes }: { scopes: ApiScope[] }) {
   return (
     <Card className="gap-0 py-0 shadow-(--shadow-card) xl:sticky xl:top-20">
       <CardHeader className="border-b py-4 [.border-b]:pb-4">
@@ -195,11 +208,23 @@ function UsageCard() {
       </CardHeader>
       <CardContent className="grid gap-4 p-5">
         <pre className="overflow-x-auto rounded-md border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
-          {`curl ${window.location.origin}/api/internal/users \\\n  -H "Authorization: Bearer sk_…"`}
+          {`curl ${window.location.origin}/api/v1/users \\\n  -H "Authorization: Bearer sk_…"`}
         </pre>
+        {scopes.length > 0 && (
+          <dl className="grid gap-2 text-xs">
+            {scopes.map((s) => (
+              <div key={s.scope} className="grid gap-0.5">
+                <dt>
+                  <code className="font-mono">{s.scope}</code>
+                </dt>
+                <dd className="text-muted-foreground">{s.description}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <ul className="grid list-disc gap-2 pl-4 text-xs text-muted-foreground">
-          <li>Izin key tidak bisa melebihi izin Anda sendiri.</li>
-          <li>Profil, kata sandi, dan API key lain tidak bisa diakses lewat key.</li>
+          <li>Key hanya berlaku di alamat /api/v1, tidak untuk halaman aplikasi ini.</li>
+          <li>Akses key tidak bisa melebihi izin Anda sendiri.</li>
           <li>Key yang dicabut atau kedaluwarsa langsung ditolak.</li>
         </ul>
       </CardContent>
@@ -254,15 +279,14 @@ function SecretDialog({ secret, onClose }: { secret: string | null; onClose: () 
 const createKeySchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 karakter."),
   expiry: z.string(),
-  permissionKeys: z.array(z.string()).min(1, "Pilih minimal satu izin."),
+  scopes: z.array(z.string()).min(1, "Pilih minimal satu akses."),
 });
 
 function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (secret: string) => void }) {
-  const mine = $api.useQuery("get", "/api/internal/me/permissions");
+  const scopes = $api.useQuery("get", "/api/internal/api-keys/scopes");
   const create = $api.useMutation("post", "/api/internal/api-keys");
-  const held = new Set(mine.data?.permissions ?? []);
   const form = useAppForm({
-    defaultValues: { name: "", expiry: "90", permissionKeys: [] as string[] },
+    defaultValues: { name: "", expiry: "90", scopes: [] as string[] },
     validators: { onSubmit: createKeySchema },
     onSubmit: async ({ value }) => {
       let secret: string;
@@ -270,7 +294,7 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
         const data = await create.mutateAsync({
           body: {
             name: value.name,
-            permissionKeys: value.permissionKeys,
+            scopes: value.scopes,
             expiresInDays: value.expiry === "never" ? null : Number(value.expiry),
           },
         });
@@ -285,11 +309,11 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <form noValidate onSubmit={submitHandler(form)} className="grid gap-5">
           <DialogHeader>
             <DialogTitle>Buat API key</DialogTitle>
-            <DialogDescription>Pilih izin seperlunya saja; key tidak bisa melebihi izin Anda sendiri.</DialogDescription>
+            <DialogDescription>Pilih akses seperlunya saja; key tidak bisa melebihi izin Anda sendiri.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
             <form.AppField name="name">
@@ -297,24 +321,40 @@ function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; onCreate
             </form.AppField>
             <form.AppField name="expiry">{(f) => <f.SelectField label="Masa berlaku" options={EXPIRY} />}</form.AppField>
           </div>
-          <form.AppField name="permissionKeys">
+          <form.AppField name="scopes">
             {(field) => (
               <div className="grid gap-1.5">
                 <Label>
-                  Izin
+                  Akses
                   <RequiredMark />
                 </Label>
-                <PermissionCatalog
-                  selection={{
-                    selected: new Set(field.state.value),
-                    onChange: (next) => {
-                      field.handleChange([...next]);
-                      field.handleBlur();
-                    },
-                    isLocked: (k) => !mine.data?.isSuperAdmin && !held.has(k),
-                    lockedReason: "Anda sendiri tidak punya izin ini.",
-                  }}
-                />
+                <div className="grid divide-y rounded-md border">
+                  {(scopes.data ?? []).map((s) => {
+                    const id = `scope-${s.scope}`;
+                    return (
+                      <div key={s.scope} className="flex items-start gap-3 p-3">
+                        <Checkbox
+                          id={id}
+                          className="mt-0.5"
+                          checked={field.state.value.includes(s.scope)}
+                          disabled={!s.allowed}
+                          onCheckedChange={(on) => {
+                            const rest = field.state.value.filter((x) => x !== s.scope);
+                            field.handleChange(on === true ? [...rest, s.scope] : rest);
+                            field.handleBlur();
+                          }}
+                        />
+                        <Label htmlFor={id} className="grid gap-0.5 font-normal">
+                          <span className={s.allowed ? undefined : "text-muted-foreground"}>{s.description}</span>
+                          <span className="text-xs text-muted-foreground">
+                            <code className="font-mono">{s.scope}</code>
+                            {!s.allowed && ", Anda sendiri tidak punya izin ini."}
+                          </span>
+                        </Label>
+                      </div>
+                    );
+                  })}
+                </div>
                 <FieldErrors />
               </div>
             )}

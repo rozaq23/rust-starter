@@ -64,8 +64,17 @@ pub fn api_key_pid(claims: &UserClaims) -> Option<Uuid> {
     claim(claims, API_KEY_CLAIM).and_then(|s| Uuid::parse_str(s).ok())
 }
 
-/// The signed-in user. 401 when the account is gone or disabled, or its session was revoked.
+/// The signed-in user. 401 when the account is gone or disabled, or its session was revoked;
+/// 403 for a token minted from an API key (those only work on `/api/v1`, see `api_client`).
 pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::Model> {
+    if api_key_pid(&auth.claims).is_some() {
+        return forbidden("API keys only work on /api/v1.");
+    }
+    token_owner(ctx, auth).await
+}
+
+/// Whoever the token belongs to, signed in or calling with an API key.
+async fn token_owner(ctx: &AppContext, auth: &auth::JWT) -> Result<users::Model> {
     let Ok(user) = users::Model::find_by_pid(&ctx.db, &auth.claims.pid).await else {
         return unauthorized("unknown user");
     };
@@ -92,30 +101,21 @@ pub async fn current_user(ctx: &AppContext, auth: &auth::JWT) -> Result<users::M
     Ok(user)
 }
 
-/// What a request may do: the user's permissions, narrowed to an API key's own when it was made
-/// with one (a key still needs its user to hold what it carries).
+/// What a request may do: the signed-in user's permissions.
 pub struct Grants {
     permissions: users::Permissions,
-    api_key: Option<Vec<String>>,
 }
 
 impl Grants {
     #[must_use]
     pub fn can(&self, permission: &str) -> bool {
         self.permissions.can(permission)
-            && self
-                .api_key
-                .as_ref()
-                .is_none_or(|keys| keys.iter().any(|k| k == permission))
     }
 
     /// 403 unless the request may use `permission`.
     pub fn require(&self, permission: &str) -> Result<()> {
-        if !self.permissions.can(permission) {
-            return forbidden("You do not have permission to do this.");
-        }
         if !self.can(permission) {
-            return forbidden("This API key does not have this permission.");
+            return forbidden("You do not have permission to do this.");
         }
         Ok(())
     }
@@ -127,21 +127,33 @@ pub async fn grants(ctx: &AppContext, auth: &auth::JWT) -> Result<(users::Model,
     let user = current_user(ctx, auth).await?;
     let permissions = user.permissions(&ctx.db).await?;
     ensure_2fa(ctx, auth, &user, &permissions).await?;
-    let api_key = match api_key_pid(&auth.claims) {
-        Some(pid) => Some(
-            api_keys::Model::find_by_pid(&ctx.db, &pid)
-                .await?
-                .permissions(),
-        ),
-        None => None,
+    Ok((user, Grants { permissions }))
+}
+
+/// For `/api/v1` endpoints: the API key behind the request and its owner, provided the key
+/// carries `scope` and its owner still holds both the permission behind that scope and the
+/// right to keep API keys (`core.settings.api_keys.manage`), so taking either away from
+/// someone cuts off their integrations at once. The 2FA policy guards interactive sign-in
+/// and does not apply here: a key is its own revocable credential.
+pub async fn api_client(
+    ctx: &AppContext,
+    auth: &auth::JWT,
+    scope: &str,
+) -> Result<(users::Model, api_keys::Model)> {
+    let Some(pid) = api_key_pid(&auth.claims) else {
+        return unauthenticated("Use an API key.");
     };
-    Ok((
-        user,
-        Grants {
-            permissions,
-            api_key,
-        },
-    ))
+    let owner = token_owner(ctx, auth).await?;
+    let key = api_keys::Model::find_by_pid(&ctx.db, &pid).await?;
+    if !key.scopes().iter().any(|s| s == scope) {
+        return forbidden(&format!("This API key lacks the `{scope}` scope."));
+    }
+    let held = owner.permissions(&ctx.db).await?;
+    let permission = api_keys::scope_permission(scope).unwrap_or_default();
+    if !held.can(permission) || !held.can("core.settings.api_keys.manage") {
+        return forbidden("The owner of this API key may no longer do this.");
+    }
+    Ok((owner, key))
 }
 
 /// The signed-in user, provided they hold `permission`; 403 otherwise.
@@ -256,10 +268,10 @@ fn json_error(status: StatusCode, error: &str, description: &str) -> axum::respo
         .into_response()
 }
 
-/// Middleware: `Authorization: Bearer sk_…` becomes a one-minute access token for the
-/// key's owner carrying the key's id, so every handler keeps using `auth::JWT` and
-/// `authorize` (which then also checks the key's own permission list). Account
-/// endpoints (`/api/internal/auth`, `/api/internal/me`) never accept a key.
+/// Middleware, the wall between the two API surfaces: API keys work on `/api/v1` and
+/// nowhere else, and `/api/v1` takes nothing but API keys. There,
+/// `Authorization: Bearer sk_…` becomes a one-minute access token for the key's owner
+/// carrying the key's id, so handlers keep using `auth::JWT`.
 pub async fn api_key_auth(
     axum::extract::State(ctx): axum::extract::State<AppContext>,
     mut request: axum::extract::Request,
@@ -272,17 +284,25 @@ pub async fn api_key_auth(
         .and_then(|v| v.strip_prefix("Bearer "))
         .filter(|token| token.starts_with(api_keys::KEY_PREFIX))
         .map(str::to_string);
-    let Some(presented) = presented else {
-        return next.run(request).await;
+    let public = request.uri().path().starts_with("/api/v1/");
+    let presented = match (presented, public) {
+        (Some(presented), true) => presented,
+        (None, false) => return next.run(request).await,
+        (Some(_), false) => {
+            return json_error(
+                StatusCode::FORBIDDEN,
+                "forbidden",
+                "API keys only work on /api/v1.",
+            )
+        }
+        (None, true) => {
+            return json_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthorized",
+                "Use an API key: Authorization: Bearer sk_...",
+            )
+        }
     };
-    let path = request.uri().path();
-    if path.starts_with("/api/internal/auth") || path.starts_with("/api/internal/me") {
-        return json_error(
-            StatusCode::FORBIDDEN,
-            "forbidden",
-            "API keys cannot be used for account endpoints.",
-        );
-    }
     let found = match api_keys::Model::authenticate(&ctx.db, &presented).await {
         Ok(Some(found)) => found,
         Ok(None) => {

@@ -1,5 +1,5 @@
-//! API keys: let scripts and other systems call the API as a user, limited to a
-//! chosen subset of that user's permissions and optionally expiring.
+//! API keys: let other systems (an HRIS, scripts) call the public API (`/api/v1`) as a
+//! user, limited to the scopes chosen on the key and optionally expiring.
 //!
 //! A key looks like `sk_<prefix>_<secret>`. Only its SHA-256 hash is stored (the key
 //! is long and random, so a slow password hash adds nothing); the prefix finds the
@@ -13,7 +13,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 pub use super::_entities::api_keys::{self, ActiveModel, Entity, Model};
-use super::{roles, users};
+use super::users;
 
 pub type ApiKeys = Entity;
 
@@ -25,19 +25,46 @@ fn digest(key: &str) -> String {
     format!("{:x}", Sha256::digest(key.as_bytes()))
 }
 
+/// What a key may do on `/api/v1`: `(scope, Indonesian description, the internal permission
+/// its owner must hold)`. A key carries scopes, never internal permission keys, so the public
+/// API stays small and stable whatever the SPA's permissions become. New public endpoints add
+/// their scope here.
+pub const SCOPES: &[(&str, &str, &str)] = &[
+    (
+        "users.read",
+        "Membaca daftar dan detail pengguna",
+        "core.iam.users.read",
+    ),
+    (
+        "users.status",
+        "Menonaktifkan dan mengaktifkan kembali pengguna",
+        "core.iam.users.update",
+    ),
+];
+
+/// The internal permission behind a scope; `None` for an unknown scope.
+#[must_use]
+pub fn scope_permission(scope: &str) -> Option<&'static str> {
+    SCOPES
+        .iter()
+        .find(|(s, _, _)| *s == scope)
+        .map(|(_, _, permission)| *permission)
+}
+
 /// Body of `POST /api/internal/api-keys`.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateParams {
     pub name: String,
-    pub permission_keys: Vec<String>,
+    pub scopes: Vec<String>,
     /// `None` = never expires.
     pub expires_in_days: Option<u32>,
 }
 
 impl Model {
+    /// The scopes on this key (stored in the `permission_keys` column).
     #[must_use]
-    pub fn permissions(&self) -> Vec<String> {
+    pub fn scopes(&self) -> Vec<String> {
         serde_json::from_value(self.permission_keys.clone()).unwrap_or_default()
     }
 
@@ -49,7 +76,7 @@ impl Model {
     /// Create a key for `owner`; returns it with the full key, shown only this once.
     ///
     /// # Errors
-    /// `BadRequest` for invalid input or permissions the owner does not hold.
+    /// `BadRequest` for invalid input or scopes the owner may not grant.
     pub async fn create(
         db: &DatabaseConnection,
         owner: &users::Model,
@@ -59,15 +86,14 @@ impl Model {
         if !(2..=60).contains(&name.chars().count()) {
             return Err(Error::BadRequest("Nama key 2–60 karakter.".into()));
         }
-        if params.permission_keys.is_empty() {
-            return Err(Error::BadRequest("Pilih minimal satu izin.".into()));
+        if params.scopes.is_empty() {
+            return Err(Error::BadRequest("Pilih minimal satu akses.".into()));
         }
         let held = owner.permissions(db).await?;
-        for key in &params.permission_keys {
-            let known = roles::PERMISSIONS.iter().any(|(k, _)| k == key);
-            if !known || !held.can(key) {
+        for scope in &params.scopes {
+            if !scope_permission(scope).is_some_and(|p| held.can(p)) {
                 return Err(Error::BadRequest(format!(
-                    "Izin `{key}` tidak dikenal atau tidak Anda miliki."
+                    "Akses `{scope}` tidak dikenal atau tidak Anda miliki."
                 )));
             }
         }
@@ -85,7 +111,7 @@ impl Model {
             name: ActiveValue::Set(name.to_string()),
             prefix: ActiveValue::Set(prefix),
             key_hash: ActiveValue::Set(digest(&key)),
-            permission_keys: ActiveValue::Set(json!(params.permission_keys)),
+            permission_keys: ActiveValue::Set(json!(params.scopes)),
             expires_at: ActiveValue::Set(
                 params
                     .expires_in_days

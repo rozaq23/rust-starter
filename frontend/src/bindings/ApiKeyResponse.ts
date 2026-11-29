@@ -4,4 +4,9 @@ export type ApiKeyResponse = { id: string, name: string,
 /**
  * The start of the key (`sk_abcd1234_…`), to tell keys apart.
  */
-hint: string, permissionKeys: Array<string>, expiresAt: string | null, expired: boolean, lastUsedAt: string | null, createdAt: string, };
+hint: string, 
+/**
+ * What the key may do on `/api/v1` (see `GET /api/internal/api-keys/scopes`). Empty for
+ * a key whose old permissions had no public scope: it can do nothing and should be revoked.
+ */
+scopes: Array<string>, expiresAt: string | null, expired: boolean, lastUsedAt: string | null, createdAt: string, };

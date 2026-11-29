@@ -18,6 +18,7 @@ mod m20261126_082247_api_keys;
 mod m20261128_010000_structured_permission_keys;
 mod m20261128_024013_add_display_to_announcements;
 mod m20261128_024110_announcement_reads;
+mod m20261128_110500_api_key_scopes;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -40,6 +41,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261128_010000_structured_permission_keys::Migration),
             Box::new(m20261128_024013_add_display_to_announcements::Migration),
             Box::new(m20261128_024110_announcement_reads::Migration),
+            Box::new(m20261128_110500_api_key_scopes::Migration),
             // inject-above (do not remove this comment)
         ]
     }
