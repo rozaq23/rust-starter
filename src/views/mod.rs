@@ -8,3 +8,4 @@ pub mod media;
 pub mod notifications;
 pub mod roles;
 pub mod users;
+pub mod v1_users;

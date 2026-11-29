@@ -13,7 +13,7 @@ use totp_rs::{Builder, Secret, Totp};
 use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
-use super::{_entities::user_roles, roles};
+use super::{_entities::user_roles, roles, sessions};
 
 /// Number of one-time recovery codes issued when 2FA is enabled.
 const RECOVERY_CODE_COUNT: usize = 10;
@@ -62,6 +62,32 @@ pub struct CreateParams {
     pub email: String,
     pub password: String,
     pub name: Option<String>,
+}
+
+/// Query of `GET /api/v1/users`. Every filter is optional.
+#[derive(Debug, Default, Deserialize)]
+pub struct PublicListParams {
+    /// Changed at or after this moment (RFC 3339).
+    pub updated_since: Option<DateTimeWithTimeZone>,
+    pub active: Option<bool>,
+    pub archived: Option<bool>,
+    pub invite_pending: Option<bool>,
+    /// Exact address, any case.
+    pub email: Option<String>,
+    pub page: Option<u64>,
+    pub per_page: Option<u64>,
+}
+
+impl PublicListParams {
+    #[must_use]
+    pub fn page(&self) -> u64 {
+        std::cmp::max(self.page.unwrap_or(1), 1)
+    }
+
+    #[must_use]
+    pub fn per_page(&self) -> u64 {
+        self.per_page.unwrap_or(100).clamp(1, 500)
+    }
 }
 
 /// What a user may do, resolved from their active roles.
@@ -130,6 +156,10 @@ impl ActiveModelBehavior for super::_entities::users::ActiveModel {
             let mut this = self;
             this.pid = ActiveValue::Set(Uuid::new_v4());
             this.api_key = ActiveValue::Set(format!("lo-{}", Uuid::new_v4()));
+            Ok(this)
+        } else if self.updated_at.is_unchanged() {
+            let mut this = self;
+            this.updated_at = ActiveValue::Set(Utc::now().into());
             Ok(this)
         } else {
             Ok(self)
@@ -455,6 +485,88 @@ impl Model {
         Ok((users.into_iter().zip(roles).collect(), total))
     }
 
+    /// One page for `/api/v1/users`, archived users included, ordered by `(updated_at, id)` so
+    /// a client can page through changes since its last sync; plus the total matching count.
+    ///
+    /// # Errors
+    /// DB query error.
+    pub async fn public_list(
+        db: &DatabaseConnection,
+        params: &PublicListParams,
+    ) -> ModelResult<(Vec<(Self, Vec<roles::Model>)>, u64)> {
+        let mut query = Entity::find()
+            .order_by_asc(users::Column::UpdatedAt)
+            .order_by_asc(users::Column::Id);
+        if let Some(since) = params.updated_since {
+            // Stored in UTC; comparing in UTC keeps SQLite's text timestamps in order.
+            let since: DateTimeWithTimeZone = since.with_timezone(&Utc).into();
+            query = query.filter(users::Column::UpdatedAt.gte(since));
+        }
+        if let Some(active) = params.active {
+            query = query.filter(users::Column::IsActive.eq(active));
+        }
+        if let Some(archived) = params.archived {
+            query = query.filter(if archived {
+                users::Column::DeletedAt.is_not_null()
+            } else {
+                users::Column::DeletedAt.is_null()
+            });
+        }
+        if let Some(pending) = params.invite_pending {
+            let is_pending = Condition::all()
+                .add(users::Column::EmailVerificationToken.is_not_null())
+                .add(users::Column::EmailVerifiedAt.is_null());
+            query = query.filter(if pending {
+                is_pending
+            } else {
+                is_pending.not()
+            });
+        }
+        if let Some(email) = params.email.as_deref().map(str::trim) {
+            query = query.filter(
+                Expr::expr(Func::lower(Expr::col((
+                    users::Entity,
+                    users::Column::Email,
+                ))))
+                .eq(email.to_lowercase()),
+            );
+        }
+        let paginator = query.paginate(db, params.per_page());
+        let total = paginator.num_items().await?;
+        let users = paginator.fetch_page(params.page() - 1).await?;
+        let roles = users.load_many(roles::Entity, db).await?;
+        Ok((users.into_iter().zip(roles).collect(), total))
+    }
+
+    /// Activate or deactivate; deactivating also ends every session of the user. Shared by the
+    /// SPA's endpoint and `/api/v1`, which each keep their own checks.
+    ///
+    /// # Errors
+    /// DB error.
+    pub async fn set_status(self, db: &DatabaseConnection, active: bool) -> ModelResult<Self> {
+        let user = self.into_active_model().set_active(db, active).await?;
+        if !active {
+            sessions::Model::revoke_all_for_user(db, user.id, None).await?;
+        }
+        Ok(user)
+    }
+
+    /// Marks these users changed (their roles changed), for `/api/v1` syncs.
+    ///
+    /// # Errors
+    /// DB error.
+    pub async fn touch<C: ConnectionTrait>(db: &C, ids: Vec<i64>) -> ModelResult<()> {
+        Entity::update_many()
+            .col_expr(
+                users::Column::UpdatedAt,
+                Expr::value(DateTimeWithTimeZone::from(Utc::now())),
+            )
+            .filter(users::Column::Id.is_in(ids))
+            .exec(db)
+            .await?;
+        Ok(())
+    }
+
     /// `(total, active)` user counts.
     ///
     /// # Errors
@@ -599,6 +711,7 @@ impl Model {
             .insert(&txn)
             .await?;
         }
+        Self::touch(&txn, vec![self.id]).await?;
         txn.commit().await?;
         Ok(())
     }

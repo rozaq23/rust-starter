@@ -169,7 +169,7 @@ async fn activate(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
-    let user = user.into_active_model().set_active(&ctx.db, true).await?;
+    let user = user.set_status(&ctx.db, true).await?;
     client
         .audit(
             &ctx,
@@ -192,8 +192,7 @@ async fn deactivate(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
-    let user = user.into_active_model().set_active(&ctx.db, false).await?;
-    sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
+    let user = user.set_status(&ctx.db, false).await?;
     client
         .audit(
             &ctx,

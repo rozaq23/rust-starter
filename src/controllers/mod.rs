@@ -22,3 +22,4 @@ pub mod notifications;
 pub mod announcements;
 
 pub mod api_keys;
+pub mod v1_users;

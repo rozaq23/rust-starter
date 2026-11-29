@@ -5,6 +5,8 @@ use regex::Regex;
 use serde::Deserialize;
 use validator::ValidationError;
 
+use super::_entities::user_roles;
+
 pub use super::_entities::roles::{self, ActiveModel, Entity, Model};
 
 /// Built-in role holding every permission. Cannot be edited or deleted.
@@ -279,6 +281,7 @@ impl ActiveModel {
         db: &DatabaseConnection,
         params: UpdateParams,
     ) -> ModelResult<Model> {
+        let renamed = params.name.is_some();
         if let Some(name) = params.name {
             self.name = ActiveValue::set(name);
         }
@@ -295,6 +298,15 @@ impl ActiveModel {
             self.permission_keys = ActiveValue::set(serde_json::json!(keys));
         }
         self.validate()?;
-        Ok(self.update(db).await?)
+        let role = self.update(db).await?;
+        if renamed {
+            // `/api/v1/users` shows role names: their users changed too.
+            let members = user_roles::Entity::find()
+                .filter(user_roles::Column::RoleId.eq(role.id))
+                .all(db)
+                .await?;
+            super::users::Model::touch(db, members.iter().map(|m| m.user_id).collect()).await?;
+        }
+        Ok(role)
     }
 }

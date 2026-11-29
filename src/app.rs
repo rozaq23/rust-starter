@@ -79,6 +79,7 @@ impl Hooks for App {
     fn routes(ctx: &AppContext) -> AppRoutes {
         let routes = AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::api_keys::routes())
+            .add_route(controllers::v1_users::routes())
             .add_route(controllers::announcements::routes())
             .add_route(controllers::notifications::routes())
             .add_route(controllers::media::routes())

@@ -24,3 +24,4 @@ pub mod announcements;
 pub mod api_keys;
 
 mod routes;
+mod v1_users;
