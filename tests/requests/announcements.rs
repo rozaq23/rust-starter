@@ -174,3 +174,44 @@ async fn each_user_marks_announcements_read() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn dialogs_carry_a_youtube_video_and_strips_can_be_pinned() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let create = |body: serde_json::Value| {
+            let (k, v) = auth_header(&admin.token);
+            request.post("/api/internal/announcements").add_header(k, v).json(&body)
+        };
+
+        let res = create(json!({
+            "title": "Video pelatihan",
+            "level": "info",
+            "youtubeUrl": "https://youtu.be/dQw4w9WgXcQ?si=x",
+        }))
+        .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+        let video: AnnouncementResponse = serde_json::from_str(&res.text()).unwrap();
+        assert_eq!(video.youtube_id.as_deref(), Some("dQw4w9WgXcQ"));
+        assert_eq!(video.media_url, None);
+
+        let res = create(json!({ "title": "Server dimatikan", "level": "danger", "display": "pinned" })).await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+
+        let bad = [
+            json!({ "title": "Judul", "level": "info", "youtubeUrl": "https://vimeo.com/1" }),
+            json!({ "title": "Judul", "level": "info", "mediaId": "00000000-0000-0000-0000-00000000ffff" }),
+            json!({
+                "title": "Judul",
+                "level": "info",
+                "mediaId": "00000000-0000-0000-0000-00000000ffff",
+                "youtubeUrl": "https://youtu.be/dQw4w9WgXcQ",
+            }),
+        ];
+        for body in bad {
+            assert_eq!(create(body.clone()).await.status_code(), 400, "{body}");
+        }
+    })
+    .await;
+}

@@ -21,6 +21,9 @@ pub struct Model {
     pub ends_at: Option<DateTimeWithTimeZone>,
     pub created_by: Option<String>,
     pub display: String,
+    pub media_id: Option<String>,
+    pub media_kind: Option<String>,
+    pub youtube_id: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

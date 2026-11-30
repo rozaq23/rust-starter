@@ -17,7 +17,9 @@ import type { ApiScope } from "@/bindings/ApiScope";
 import type { CreatedApiKey } from "@/bindings/CreatedApiKey";
 import type { AuditAction } from "@/bindings/AuditAction";
 import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
+import type { MediaPath } from "@/bindings/MediaPath";
 import type { MediaResponse } from "@/bindings/MediaResponse";
+import type { MediaTree } from "@/bindings/MediaTree";
 import type { ChannelResult } from "@/bindings/ChannelResult";
 import type { MfaStatus } from "@/bindings/MfaStatus";
 import type { NotificationFeed } from "@/bindings/NotificationFeed";
@@ -30,6 +32,7 @@ import type { RecoveryCodes } from "@/bindings/RecoveryCodes";
 import type { RoleResponse } from "@/bindings/RoleResponse";
 import type { SessionList } from "@/bindings/SessionList";
 import type { SettingsPage } from "@/bindings/SettingsPage";
+import type { StorageUsage } from "@/bindings/StorageUsage";
 import type { TokenResponse } from "@/bindings/TokenResponse";
 import type { UserInfo } from "@/bindings/UserInfo";
 import type { UserList } from "@/bindings/UserList";
@@ -67,6 +70,8 @@ type AnnouncementBody = {
   roleIds: string[];
   startsAt: string | null;
   endsAt: string | null;
+  mediaId: string | null;
+  youtubeUrl: string | null;
 };
 
 export interface paths {
@@ -148,7 +153,12 @@ export interface paths {
     get: Op<Page<MediaResponse>, never, never, { page?: number; pageSize?: number; search?: string }>;
     post: Op<MediaResponse, FormData>;
   }>;
-  "/api/internal/media/{id}": Item<{ delete: Op<Empty, never, Id> }>;
+  "/api/internal/media/tree": Item<{ get: Op<MediaTree> }>;
+  "/api/internal/media/folders": Item<{ post: Op<MediaPath, { parent: string; name: string }> }>;
+  "/api/internal/media/rename": Item<{ post: Op<MediaPath, { path: string; name: string }> }>;
+  "/api/internal/media/move": Item<{ post: Op<Empty, { paths: string[]; target: string }> }>;
+  "/api/internal/media/copy": Item<{ post: Op<Empty, { paths: string[]; target: string }> }>;
+  "/api/internal/media/delete": Item<{ post: Op<Empty, { paths: string[] }> }>;
   "/api/internal/users/invite": Item<{
     post: Op<Created, { email: string; name: string; roleIds?: string[] }>;
   }>;
@@ -203,6 +213,8 @@ export interface paths {
   "/api/internal/settings/public": Item<{ get: Op<PublicSettings> }>;
   "/api/internal/settings/email/test": Item<{ post: Op<{ sentTo: string }> }>;
   "/api/internal/settings/storage/test": Item<{ post: Op<{ driver: string }> }>;
+  "/api/internal/settings/storage/usage": Item<{ get: Op<StorageUsage> }>;
+  "/api/internal/settings/storage/migrate": Item<{ post: Op<{ queued: number }> }>;
   "/api/internal/settings/notifications/test": Item<{ post: Op<ChannelResult[]> }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──

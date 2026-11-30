@@ -634,16 +634,27 @@ impl Values {
         })
     }
 
-    /// S3 settings when uploads go to S3; `None` for the server disk.
+    /// Where new uploads go: `s3` or `local` (the server disk).
     #[must_use]
-    pub fn s3(&self) -> Option<S3Settings> {
-        (self.text("storage.driver") == "s3").then(|| S3Settings {
+    pub fn storage_driver(&self) -> &'static str {
+        if self.text("storage.driver") == "s3" {
+            "s3"
+        } else {
+            "local"
+        }
+    }
+
+    /// The stored S3 connection, whichever storage is active: files already in the
+    /// bucket are still read and deleted through it after switching back to `local`.
+    #[must_use]
+    pub fn s3(&self) -> S3Settings {
+        S3Settings {
             endpoint: self.text("storage.s3_endpoint"),
             region: self.text("storage.s3_region"),
             bucket: self.text("storage.s3_bucket"),
             access_key: self.text("storage.s3_access_key"),
             secret_key: self.text("storage.s3_secret_key"),
-        })
+        }
     }
 
     /// Notifications also go out by email.
@@ -735,6 +746,34 @@ pub async fn verify_media(db: &DatabaseConnection, changes: &[Change]) -> Result
         if !ok {
             return Err(format!("{}: gambar tidak ditemukan di Media.", def.label));
         }
+    }
+    Ok(())
+}
+
+/// A new S3 bucket or endpoint would cut off the files still kept in the current one.
+///
+/// # Errors
+/// A message for the admin saying how many files are in the way.
+pub async fn verify_storage(
+    db: &DatabaseConnection,
+    current: &Values,
+    changes: &[Change],
+) -> Result<(), String> {
+    let moves_bucket = changes.iter().any(|(def, value)| {
+        let id = def.id();
+        matches!(id.as_str(), "storage.s3_bucket" | "storage.s3_endpoint")
+            && *value != current.get(&id)
+    });
+    if !moves_bucket {
+        return Ok(());
+    }
+    let (_, in_s3) = super::medias::Model::count_by_driver(db)
+        .await
+        .map_err(|e| e.to_string())?;
+    if in_s3 > 0 {
+        return Err(format!(
+            "Masih ada {in_s3} file Media di bucket S3 sekarang. Ubah lokasi penyimpanan ke Server dan pindahkan file-nya dulu, baru ganti bucket atau endpoint."
+        ));
     }
     Ok(())
 }

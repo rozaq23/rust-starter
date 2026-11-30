@@ -25,3 +25,5 @@ pub mod api_keys;
 
 mod routes;
 mod v1_users;
+
+mod notify;

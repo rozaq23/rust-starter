@@ -49,6 +49,10 @@ axum-extra = { version = "0.10", features = ["cookie", "form"] }
 totp-rs = { version = "6.0.0", features = ["otpauth", "gen_secret"] }
 base64 = "0.23.1"
 time = "0.3"
+# Media: decode uploads, resize them, and write WebP versions (lossy for photos, lossless
+# for transparent PNGs). `image` alone only encodes lossless WebP.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+webp = "0.3"
 
 [[bin]]
 name = "starter-cli"
@@ -65,3 +69,18 @@ serial_test = { version = "3.1.1" }
 rstest = { version = "0.25" }
 insta = { version = "1.34", features = ["redactions", "yaml", "filters"] }
 axum-test = "17.3.0"
+
+# Image decoding and WebP encoding run ~10x slower unoptimised; optimise just those in dev
+# so uploading a photo in `just dev` does not take seconds.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.image-webp]
+opt-level = 3
+[profile.dev.package.libwebp-sys]
+opt-level = 3

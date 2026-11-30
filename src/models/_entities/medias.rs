@@ -12,12 +12,17 @@ pub struct Model {
     pub id: i64,
     #[sea_orm(unique)]
     pub pid: Uuid,
+    #[sea_orm(unique_key = "name")]
     pub name: String,
     pub storage_key: String,
     pub content_type: String,
     pub size_bytes: i64,
     pub driver: String,
     pub uploaded_by: Option<String>,
+    #[sea_orm(unique_key = "name")]
+    pub folder: String,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

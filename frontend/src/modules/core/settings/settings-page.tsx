@@ -28,6 +28,7 @@ import { EmailPreview } from "./email-preview";
 import { MediaPicker } from "./media-picker";
 import { SecuritySummary } from "./security-summary";
 import { StoragePreview } from "./storage-preview";
+import { StorageUsage } from "./storage-usage";
 import { ThemeGallery } from "./theme-gallery";
 import type { Look } from "./theme-gallery";
 
@@ -244,6 +245,7 @@ export function SettingsPage({ section }: { section: string }) {
           )
         }
       >
+        <StorageUsage canMove={canUpdate && changed.length === 0} />
       </StoragePreview>
     ) : null;
 

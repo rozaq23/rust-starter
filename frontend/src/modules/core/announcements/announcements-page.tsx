@@ -20,6 +20,9 @@ import { $api } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/clock";
 import { PERMISSIONS } from "@/lib/rbac";
+import { MediaPicker } from "@/modules/core/settings/media-picker";
+
+import type { MediaKind } from "@/modules/core/settings/media-picker";
 
 import type { AnnouncementResponse } from "@/bindings/AnnouncementResponse";
 
@@ -32,9 +35,17 @@ const LEVELS = [
 /** Mirrors `DISPLAYS` in src/models/announcements.rs. */
 const DISPLAYS = [
   { value: "dialog", label: "Dialog di Beranda" },
+  { value: "pinned", label: "Menetap di atas halaman" },
   { value: "list", label: "Hanya di daftar" },
 ];
-const DISPLAY_SHORT: Record<string, string> = { dialog: "Dialog", list: "Daftar" };
+const DISPLAY_SHORT: Record<string, string> = { dialog: "Dialog", pinned: "Menetap", list: "Daftar" };
+
+/** What a dialog shows above its text. */
+const ATTACHMENTS = [
+  { value: "none", label: "Tanpa gambar atau video" },
+  { value: "media", label: "Gambar atau video dari Media" },
+  { value: "youtube", label: "Video YouTube" },
+];
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiClientError ? e.userMessage : fallback);
 
@@ -196,15 +207,27 @@ export function AnnouncementsPage() {
   );
 }
 
-const announcementSchema = z.object({
-  title: z.string().trim().min(3, "Judul minimal 3 karakter."),
-  body: z.string(),
-  level: z.string(),
-  display: z.string(),
-  roleIds: z.array(z.string()),
-  startsAt: z.string(),
-  endsAt: z.string(),
-});
+const announcementSchema = z
+  .object({
+    title: z.string().trim().min(3, "Judul minimal 3 karakter."),
+    body: z.string(),
+    level: z.string(),
+    display: z.string(),
+    roleIds: z.array(z.string()),
+    startsAt: z.string(),
+    endsAt: z.string(),
+    attach: z.string(),
+    mediaId: z.string(),
+    mediaKind: z.string(),
+    youtubeUrl: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.display !== "dialog") return;
+    if (v.attach === "media" && !v.mediaId)
+      ctx.addIssue({ code: "custom", path: ["mediaId"], message: "Pilih gambar atau video dari Media." });
+    if (v.attach === "youtube" && !v.youtubeUrl.trim())
+      ctx.addIssue({ code: "custom", path: ["youtubeUrl"], message: "Tempel link video YouTube." });
+  });
 
 function AnnouncementDialog({
   initial,
@@ -229,6 +252,10 @@ function AnnouncementDialog({
       roleIds: initial?.roleIds ?? [],
       startsAt: toLocalInput(initial?.startsAt ?? null),
       endsAt: toLocalInput(initial?.endsAt ?? null),
+      attach: initial?.youtubeId ? "youtube" : initial?.mediaId ? "media" : "none",
+      mediaId: initial?.mediaId ?? "",
+      mediaKind: initial?.mediaKind ?? "image",
+      youtubeUrl: initial?.youtubeId ? `https://youtu.be/${initial.youtubeId}` : "",
     },
     validators: { onSubmit: announcementSchema },
     onSubmit: async ({ value }) => {
@@ -240,6 +267,9 @@ function AnnouncementDialog({
         roleIds: value.roleIds,
         startsAt: fromLocalInput(value.startsAt),
         endsAt: fromLocalInput(value.endsAt),
+        // Only a dialog shows media; the other displays drop it.
+        mediaId: value.display === "dialog" && value.attach === "media" ? value.mediaId : null,
+        youtubeUrl: value.display === "dialog" && value.attach === "youtube" ? value.youtubeUrl.trim() : null,
       };
       try {
         if (initial) await update.mutateAsync({ params: { path: { id: initial.id } }, body: payload });
@@ -255,7 +285,7 @@ function AnnouncementDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90svh] max-w-lg overflow-y-auto">
         <form noValidate onSubmit={submitHandler(form)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{initial ? "Ubah pengumuman" : "Pengumuman baru"}</DialogTitle>
@@ -271,6 +301,48 @@ function AnnouncementDialog({
                 {(f) => <f.SelectField label="Tampilkan sebagai" options={DISPLAYS} />}
               </form.AppField>
             </div>
+            <form.Subscribe selector={(s) => [s.values.display, s.values.attach, s.values.mediaKind] as const}>
+              {([display, attach, mediaKind]) =>
+                display === "dialog" && (
+                  <div className="grid gap-3 rounded-md border p-3">
+                    <form.AppField name="attach">
+                      {(f) => <f.SelectField label="Di dalam dialog" options={ATTACHMENTS} />}
+                    </form.AppField>
+                    {attach === "media" && (
+                      <form.AppField name="mediaId">
+                        {(field) => (
+                          <div className="grid gap-1.5">
+                            <MediaPicker
+                              id="announcement-media"
+                              value={field.state.value}
+                              kind={mediaKind as MediaKind}
+                              video
+                              disabled={false}
+                              onChange={(id, kind) => {
+                                field.handleChange(id);
+                                form.setFieldValue("mediaKind", kind ?? "image");
+                              }}
+                            />
+                            <FieldErrors />
+                          </div>
+                        )}
+                      </form.AppField>
+                    )}
+                    {attach === "youtube" && (
+                      <form.AppField name="youtubeUrl">
+                        {(f) => (
+                          <f.TextField
+                            label="Link YouTube"
+                            placeholder="https://www.youtube.com/watch?v=…"
+                            description="Video diputar di dalam dialog."
+                          />
+                        )}
+                      </form.AppField>
+                    )}
+                  </div>
+                )
+              }
+            </form.Subscribe>
             <form.AppField name="roleIds">
               {(field) => (
                 <div className="grid gap-1.5">

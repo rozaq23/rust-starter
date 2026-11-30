@@ -10,30 +10,43 @@ import { $api, apiClient } from "@/lib/api";
 import { ApiClientError } from "@/lib/api-error";
 import { cn, rangeKeys } from "@/lib/utils";
 
-/** A setting that holds the id of an image in Media (`""` = none). */
+export type MediaKind = "image" | "video";
+
+const kindOf = (contentType: string): MediaKind | null =>
+  contentType.startsWith("image/") ? "image" : contentType.startsWith("video/") ? "video" : null;
+
+/** The id of an image in Media (`""` = none); with `video`, a video file may be picked too. */
 export function MediaPicker({
   id,
   value,
   disabled,
+  video = false,
+  kind = "image",
   onChange,
 }: {
   id: string;
   value: string;
   disabled: boolean;
-  onChange: (value: string) => void;
+  /** Also offer video files (mp4, webm). */
+  video?: boolean;
+  /** What `value` is, for the preview. */
+  kind?: MediaKind;
+  onChange: (value: string, kind?: MediaKind) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-center gap-2">
       <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
-        {value ? (
-          <img src={`/files/${value}`} alt="" className="size-full object-contain" />
+        {value && kind === "video" ? (
+          <video src={`/files/${value}`} muted preload="metadata" className="size-full object-cover" />
+        ) : value ? (
+          <img src={`/files/${value}?w=320`} alt="" className="size-full object-contain" />
         ) : (
           <ImageIcon className="size-5 text-muted-foreground" />
         )}
       </div>
       <Button id={id} type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setOpen(true)}>
-        {value ? "Ganti" : "Pilih gambar"}
+        {value ? "Ganti" : video ? "Pilih gambar atau video" : "Pilih gambar"}
       </Button>
       {value && !disabled && (
         <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
@@ -42,9 +55,10 @@ export function MediaPicker({
       )}
       {open && (
         <PickerDialog
+          video={video}
           onClose={() => setOpen(false)}
-          onPick={(picked) => {
-            onChange(picked);
+          onPick={(picked, pickedKind) => {
+            onChange(picked, pickedKind);
             setOpen(false);
           }}
         />
@@ -53,13 +67,23 @@ export function MediaPicker({
   );
 }
 
-function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: string) => void }) {
+function PickerDialog({
+  video,
+  onClose,
+  onPick,
+}: {
+  video: boolean;
+  onClose: () => void;
+  onPick: (id: string, kind: MediaKind) => void;
+}) {
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   // ponytail: first 100 files only; add search/paging here when libraries grow past that.
   const list = $api.useQuery("get", "/api/internal/media", { params: { query: { pageSize: 100 } } });
-  const images = (list.data?.items ?? []).filter((m) => m.isImage);
+  const usable = (kind: MediaKind | null): kind is MediaKind => kind === "image" || (video && kind === "video");
+  const images = (list.data?.items ?? []).filter((m) => usable(kindOf(m.contentType)));
+  const noun = video ? "gambar atau video" : "gambar";
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -70,7 +94,8 @@ function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: s
       const { data, error } = await apiClient.POST("/api/internal/media", { body });
       if (error) throw error;
       void queryClient.invalidateQueries({ queryKey: ["get", "/api/internal/media"] });
-      if (data?.isImage) onPick(data.id);
+      const kind = data ? kindOf(data.contentType) : null;
+      if (data && usable(kind)) onPick(data.id, kind);
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.userMessage : "Gagal mengunggah.");
     } finally {
@@ -82,18 +107,20 @@ function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: s
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Pilih gambar</DialogTitle>
-          <DialogDescription>Dari Media, atau unggah gambar baru (JPG, PNG, WebP, GIF).</DialogDescription>
+          <DialogTitle>Pilih {noun}</DialogTitle>
+          <DialogDescription>
+            Dari Media, atau unggah {noun} baru (JPG, PNG, WebP, GIF{video ? ", MP4, WebM" : ""}).
+          </DialogDescription>
         </DialogHeader>
         <input
           ref={fileInput}
           type="file"
-          accept=".jpg,.jpeg,.png,.webp,.gif"
+          accept={video ? ".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm" : ".jpg,.jpeg,.png,.webp,.gif"}
           className="hidden"
           onChange={(e) => void upload(e.target.files?.[0])}
         />
         <Button variant="outline" className="justify-self-start" disabled={uploading} onClick={() => fileInput.current?.click()}>
-          <Upload className="mr-2 size-4" /> {uploading ? "Mengunggah…" : "Unggah gambar"}
+          <Upload className="mr-2 size-4" /> {uploading ? "Mengunggah…" : `Unggah ${noun}`}
         </Button>
         {list.isError && (
           <p className="text-sm text-destructive">Media tidak bisa dimuat. Pastikan Anda punya izin melihat Media.</p>
@@ -106,15 +133,19 @@ function PickerDialog({ onClose, onPick }: { onClose: () => void; onPick: (id: s
               type="button"
               variant="outline"
               title={m.name}
-              onClick={() => onPick(m.id)}
+              onClick={() => onPick(m.id, kindOf(m.contentType) ?? "image")}
               className="aspect-square h-auto overflow-hidden bg-muted/40 p-0 hover:ring-2 hover:ring-primary"
             >
-              <img src={m.url} alt={m.name} loading="lazy" className="size-full object-contain" />
+              {kindOf(m.contentType) === "video" ? (
+                <video src={m.url} muted preload="metadata" className="size-full object-cover" />
+              ) : (
+                <img src={`${m.url}?w=320`} alt={m.name} loading="lazy" className="size-full object-contain" />
+              )}
             </Button>
           ))}
         </div>
         {!list.isLoading && !list.isError && images.length === 0 && (
-          <p className="text-sm text-muted-foreground">Belum ada gambar di Media.</p>
+          <p className="text-sm text-muted-foreground">Belum ada {noun} di Media.</p>
         )}
       </DialogContent>
     </Dialog>

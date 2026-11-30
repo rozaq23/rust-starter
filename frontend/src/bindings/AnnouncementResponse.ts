@@ -6,10 +6,22 @@ export type AnnouncementResponse = { id: string, title: string, body: string | n
  */
 level: string, 
 /**
- * `dialog` | `list`
+ * `dialog` | `pinned` | `list`
  */
 display: string, 
 /**
  * Role public ids; empty = everyone.
  */
-roleIds: Array<string>, startsAt: string | null, endsAt: string | null, createdBy: string | null, updatedAt: string, };
+roleIds: Array<string>, startsAt: string | null, endsAt: string | null, createdBy: string | null, updatedAt: string, 
+/**
+ * Media file shown in the dialog: its public id, and `image` or `video`.
+ */
+mediaId: string | null, mediaKind: string | null, 
+/**
+ * Where to load that file.
+ */
+mediaUrl: string | null, 
+/**
+ * YouTube video shown in the dialog.
+ */
+youtubeId: string | null, };

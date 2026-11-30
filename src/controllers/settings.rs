@@ -11,10 +11,10 @@ use crate::{
     mailers::account::{Account, Template},
     models::{app_settings, medias, notifications},
     views::{
-        app_settings::{PublicSettings, SettingsPage},
+        app_settings::{PublicSettings, SettingsPage, StorageUsage},
         notifications::ChannelResult,
     },
-    workers::outbound_message,
+    workers::{media_migrate, outbound_message},
 };
 
 /// The permission for one settings page (`GROUPS` key): `core.settings.<group>.<action>`.
@@ -55,6 +55,10 @@ async fn update(
         grants.require(&permission(def.group, "update"))?;
     }
     app_settings::verify_media(&ctx.db, &changes)
+        .await
+        .map_err(Error::BadRequest)?;
+    let current = app_settings::Model::current(&ctx).await?;
+    app_settings::verify_storage(&ctx.db, &current, &changes)
         .await
         .map_err(Error::BadRequest)?;
     // Which settings changed, never their values (some are secrets).
@@ -101,6 +105,46 @@ async fn test_storage(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<
     access::authorize(&ctx, &auth, "core.settings.storage.update").await?;
     let driver = medias::check_storage(&ctx).await?;
     format::json(json!({ "driver": driver }))
+}
+
+/// How many Media files each storage holds.
+#[debug_handler]
+async fn storage_usage(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    access::authorize(&ctx, &auth, "core.settings.storage.read").await?;
+    let values = app_settings::Model::current(&ctx).await?;
+    let (local, s3) = medias::Model::count_by_driver(&ctx.db).await?;
+    format::json(StorageUsage {
+        local,
+        s3,
+        active: values.storage_driver().to_string(),
+    })
+}
+
+/// Move every Media file to the active storage, in the background. The active storage
+/// is probed first, so a wrong setting is reported here instead of in a worker log.
+#[debug_handler]
+async fn migrate_storage(
+    auth: auth::JWT,
+    State(ctx): State<AppContext>,
+    client: access::Client,
+) -> Result<Response> {
+    let actor = access::authorize(&ctx, &auth, "core.settings.storage.update").await?;
+    let driver = medias::check_storage(&ctx).await?;
+    let (local, s3) = medias::Model::count_by_driver(&ctx.db).await?;
+    let queued = if driver == "s3" { local } else { s3 };
+    if queued > 0 {
+        media_migrate::Worker::perform_later(&ctx, media_migrate::WorkerArgs {}).await?;
+        client
+            .audit(
+                &ctx,
+                Some(&actor.email),
+                "media.storage_moved",
+                None,
+                Some(json!({ "to": driver, "files": queued })),
+            )
+            .await?;
+    }
+    format::json(json!({ "queued": queued }))
 }
 
 /// Notify the signed-in admin on every channel right now and report each result,
@@ -185,5 +229,7 @@ pub fn routes() -> Routes {
         .add("/public", get(public))
         .add("/email/test", post(test_email))
         .add("/storage/test", post(test_storage))
+        .add("/storage/usage", get(storage_usage))
+        .add("/storage/migrate", post(migrate_storage))
         .add("/notifications/test", post(test_notifications))
 }

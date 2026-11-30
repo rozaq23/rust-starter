@@ -37,7 +37,7 @@ server:
       # `empty` + the headers below = the github preset minus HSTS (this runs over plain http).
       preset: empty
       overrides:
-        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         "X-Frame-Options": "deny"
         "Referrer-Policy": "strict-origin-when-cross-origin"
         "X-Content-Type-Options": "nosniff"

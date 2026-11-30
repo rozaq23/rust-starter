@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDateTime } from "@/lib/clock";
 import { cn } from "@/lib/utils";
 
-import { levelStyle, useActiveAnnouncements } from "./use-announcements";
+import { levelStyle, showAnnouncement, useActiveAnnouncements } from "./use-announcements";
 
 import type { ActiveAnnouncement } from "@/bindings/ActiveAnnouncement";
 
@@ -52,7 +52,10 @@ export function AnnouncementMenu() {
                 key={a.id}
                 type="button"
                 variant="ghost"
-                onClick={() => !a.isRead && markRead([a.id])}
+                onClick={() => {
+                  if (!a.isRead) markRead([a.id]);
+                  showAnnouncement(a.id);
+                }}
                 className={cn(
                   "flex h-auto w-full items-start justify-start gap-3 rounded-none border-b px-3 py-3 text-left font-normal whitespace-normal last:border-0 motion-safe:hover:scale-100 motion-safe:active:scale-100",
                   !a.isRead && "bg-primary/5",

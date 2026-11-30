@@ -154,3 +154,15 @@ impl From<&Values> for PublicSettings {
         }
     }
 }
+
+/// Where Media files live (`/api/internal/settings/storage/usage`).
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct StorageUsage {
+    #[ts(type = "number")]
+    pub local: u64,
+    #[ts(type = "number")]
+    pub s3: u64,
+    /// Where new uploads go: `local` or `s3`.
+    pub active: String,
+}

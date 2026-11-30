@@ -10,7 +10,9 @@ pub struct Model {
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(primary_key)]
     pub id: i64,
+    #[sea_orm(unique_key = "idx_announcement_reads_user_announcement")]
     pub user_id: i64,
+    #[sea_orm(unique_key = "idx_announcement_reads_user_announcement")]
     pub announcement_id: i64,
 }
 

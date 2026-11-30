@@ -100,6 +100,9 @@ impl Hooks for App {
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue
+            .register(crate::workers::media_migrate::Worker::build(ctx))
+            .await?;
+        queue
             .register(crate::workers::outbound_message::Worker::build(ctx))
             .await?;
         queue
