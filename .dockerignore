@@ -1,11 +1,31 @@
+# Build output and deps (rebuilt inside the image)
 target
-Dockerfile
-.dockerignore
-.git
-.gitignore
-.env
 **/node_modules
 frontend/dist
+frontend/.tanstack
+
+# Local data and secrets
+.env
 *.sqlite
 *.sqlite-*
 storage
+**/config/local.yaml
+**/config/*.local.yaml
+
+# Not needed to build
+.git
+.github
+.claude
+.superpowers
+.vscode
+.idea
+docs
+Dockerfile
+.dockerignore
+.gitignore
+compose.yaml
+justfile
+*.md
+**/*.log
+.DS_Store
+Thumbs.db

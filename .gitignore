@@ -22,3 +22,19 @@ target/
 
 # Uploaded files (avatars), see after_context in src/app.rs
 storage/
+
+# Frontend (frontend/.gitignore covers the rest)
+node_modules/
+frontend/dist/
+
+# Agent/editor local state
+.superpowers/
+.claude/settings.local.json
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log
