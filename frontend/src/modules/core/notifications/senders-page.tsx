@@ -179,11 +179,28 @@ const senderSchema = (hasSecret: boolean) =>
       if (v.provider === "meta" && !v.phoneNumberId.trim()) {
         ctx.addIssue({ code: "custom", path: ["phoneNumberId"], message: "Phone number ID wajib diisi." });
       }
+      // Only fields the chosen provider shows are checked (and sent, see `onlyFor`).
       const url = v.baseUrl.trim();
-      if ((v.provider === "gowa" || url) && !/^https?:\/\//.test(url)) {
+      const urlShown = v.provider === "gowa" || v.provider === "telegram";
+      if (urlShown && (v.provider === "gowa" || url) && !/^https?:\/\//.test(url)) {
         ctx.addIssue({ code: "custom", path: ["baseUrl"], message: "Diawali http:// atau https://." });
       }
     });
+
+/** The form's values with the fields another provider would use emptied. */
+function onlyFor<T extends { provider: string; phoneNumberId: string; baseUrl: string; username: string; deviceId: string; secret: string }>(
+  v: T,
+): T {
+  const p = v.provider;
+  return {
+    ...v,
+    phoneNumberId: p === "meta" ? v.phoneNumberId : "",
+    baseUrl: p === "gowa" || p === "telegram" ? v.baseUrl : "",
+    username: p === "gowa" ? v.username : "",
+    deviceId: p === "gowa" ? v.deviceId : "",
+    secret: p === "smtp" ? "" : v.secret,
+  };
+}
 
 function SenderDialog({
   sender,
@@ -210,7 +227,8 @@ function SenderDialog({
       active: sender?.active ?? true,
     },
     validators: { onSubmit: senderSchema(sender?.hasSecret ?? false) },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value: raw }) => {
+      const value = onlyFor(raw);
       try {
         if (sender) {
           await update.mutateAsync({ params: { path: { id: sender.id } }, body: value });

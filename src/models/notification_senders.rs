@@ -132,9 +132,16 @@ impl Model {
         let Some(channel) = channel_of(&params.provider) else {
             return bad("Penyedia tidak dikenal.");
         };
-        let was_smtp = existing.as_ref().is_some_and(|s| s.provider == "smtp");
-        if was_smtp != (params.provider == "smtp") {
-            return bad("Pengirim email hanya satu (memakai Pengaturan › Email) dan tidak bisa diganti penyedianya.");
+        // A provider change would send the stored token to another host and could turn a team
+        // sender into Meta; a different provider is a new sender.
+        if existing
+            .as_ref()
+            .is_some_and(|s| s.provider != params.provider)
+        {
+            return bad("Penyedia tidak bisa diganti. Buat pengirim baru.");
+        }
+        if existing.is_none() && params.provider == "smtp" {
+            return bad("Pengirim email hanya satu (memakai Pengaturan › Email).");
         }
         let secret = if params.secret.is_empty() {
             existing

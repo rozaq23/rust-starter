@@ -25,9 +25,28 @@ use crate::{
 /// The key a test send is logged under (not an event: nothing routes it).
 const TEST_EVENT: &str = "core.notifications.test";
 
+/// 403 unless the user holds one of `permissions`: a list another page picks from is readable
+/// with that page's permission too.
+async fn read_any(ctx: &AppContext, auth: &auth::JWT, permissions: &[&str]) -> Result<()> {
+    let (_, grants) = access::grants(ctx, auth).await?;
+    match permissions.iter().find(|p| grants.can(p)) {
+        Some(_) => Ok(()),
+        None => access::forbidden("You do not have permission to do this."),
+    }
+}
+
 #[debug_handler]
 async fn senders(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.notifications.senders.read").await?;
+    // The address form picks a sender from this list.
+    read_any(
+        &ctx,
+        &auth,
+        &[
+            "core.notifications.senders.read",
+            "core.notifications.addresses.update",
+        ],
+    )
+    .await?;
     let mut out = Vec::new();
     for sender in notification_senders::Model::all(&ctx.db).await? {
         let count = sender.address_count(&ctx.db).await?;
@@ -113,7 +132,16 @@ async fn delete_sender(
 
 #[debug_handler]
 async fn addresses(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    access::authorize(&ctx, &auth, "core.notifications.addresses.read").await?;
+    // Aturan picks addresses from this list.
+    read_any(
+        &ctx,
+        &auth,
+        &[
+            "core.notifications.addresses.read",
+            "core.notifications.routes.read",
+        ],
+    )
+    .await?;
     let rows = notification_addresses::Model::all_with_routes(&ctx.db).await?;
     format::json(
         rows.into_iter()

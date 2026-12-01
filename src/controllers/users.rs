@@ -170,6 +170,7 @@ async fn activate(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
+    let changed = !user.is_active;
     let user = user.set_status(&ctx.db, true).await?;
     client
         .audit(
@@ -180,7 +181,9 @@ async fn activate(
             None,
         )
         .await?;
-    user.announce_status(&ctx, &actor.name).await?;
+    if changed {
+        user.announce_status(&ctx, &actor.name).await?;
+    }
     format::json(json!({}))
 }
 
@@ -194,6 +197,7 @@ async fn deactivate(
 ) -> Result<Response> {
     let actor = access::authorize(&ctx, &auth, "core.iam.users.update").await?;
     let user = load_other(&ctx, &actor, &id).await?;
+    let changed = user.is_active;
     let user = user.set_status(&ctx.db, false).await?;
     client
         .audit(
@@ -204,7 +208,9 @@ async fn deactivate(
             None,
         )
         .await?;
-    user.announce_status(&ctx, &actor.name).await?;
+    if changed {
+        user.announce_status(&ctx, &actor.name).await?;
+    }
     format::json(json!({}))
 }
 

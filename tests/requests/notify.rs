@@ -585,3 +585,179 @@ async fn deliveries_filter_by_range_and_status() {
     })
     .await;
 }
+
+/// A wrong server that answers 404 and echoes the path it was asked for, as many do.
+async fn echoing_404() -> String {
+    let app = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+        (
+            axum::http::StatusCode::NOT_FOUND,
+            format!("Cannot POST {}", uri.path()),
+        )
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
+#[tokio::test]
+#[serial]
+async fn a_refusal_that_echoes_the_token_does_not_show_it() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let employee =
+            prepare_data::create_user(&ctx, "budi@example.com", roles::DEFAULT_ROLE).await;
+        let url = echoing_404().await;
+        let bot = add_sender(
+            &ctx,
+            "telegram",
+            json!({ "base_url": url }),
+            "999:SECRET",
+            true,
+        )
+        .await;
+        add_address(
+            &ctx,
+            &bot,
+            "Grup",
+            "-100200",
+            true,
+            "core.iam.users.deactivated",
+        )
+        .await;
+
+        deactivate(&request, &admin.token, &employee).await;
+
+        let rows = deliveries(&ctx).await;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].status, notification_deliveries::FAILED);
+        let error = rows[0].error.clone().unwrap();
+        assert!(error.contains("Cannot POST"), "{error}");
+        assert!(!error.contains("SECRET"), "{error}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_sender_keeps_its_provider() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let fonnte = add_sender(&ctx, "fonnte", json!({}), "tok", true).await;
+        // Switching providers would send the stored token to another host, and could turn a
+        // team sender into Meta.
+        for provider in ["meta", "telegram", "gowa"] {
+            let res = call(
+                &request,
+                &admin.token,
+                "PUT",
+                &format!("/senders/{}", fonnte.pid),
+                Some(json!({
+                    "name": "x", "provider": provider, "phoneNumberId": "1", "baseUrl": "http://x",
+                    "secret": "", "personal": false, "active": true,
+                })),
+            )
+            .await;
+            assert_eq!(res.status_code(), 400, "{provider}: {}", res.text());
+        }
+        let stored = notification_senders::Model::find_by_pid(&ctx.db, &fonnte.pid)
+            .await
+            .unwrap();
+        assert_eq!(stored.provider, "fonnte");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn pages_load_what_they_show_with_their_own_permission() {
+    request::<App, _, _>(|request, ctx| async move {
+        for (key, perms) in [
+            ("hanya_aturan", vec!["core.notifications.routes.read"]),
+            (
+                "hanya_alamat",
+                vec![
+                    "core.notifications.addresses.read",
+                    "core.notifications.addresses.update",
+                ],
+            ),
+        ] {
+            roles::Model::create(
+                &ctx.db,
+                &roles::CreateParams {
+                    key: key.into(),
+                    name: key.into(),
+                    description: None,
+                    group_name: None,
+                    permission_keys: perms.into_iter().map(String::from).collect(),
+                },
+            )
+            .await
+            .unwrap();
+        }
+        let rules =
+            prepare_data::init_user_login(&request, &ctx, "aturan@example.com", "hanya_aturan")
+                .await;
+        let addr =
+            prepare_data::init_user_login(&request, &ctx, "alamat@example.com", "hanya_alamat")
+                .await;
+        // Aturan lists the addresses to pick from; the address form lists the senders.
+        assert_eq!(
+            call(&request, &rules.token, "GET", "/addresses", None)
+                .await
+                .status_code(),
+            200
+        );
+        assert_eq!(
+            call(&request, &addr.token, "GET", "/senders", None)
+                .await
+                .status_code(),
+            200
+        );
+        // Neither can change what they only pick from.
+        let res = call(
+            &request,
+            &rules.token,
+            "POST",
+            "/addresses",
+            Some(json!({
+                "name": "x", "senderId": uuid::Uuid::new_v4(), "target": "1@g.us", "active": true,
+            })),
+        )
+        .await;
+        assert_eq!(res.status_code(), 403);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn activating_an_active_user_tells_nobody() {
+    request::<App, _, _>(|request, ctx| async move {
+        let admin = prepare_data::init_admin(&request, &ctx).await;
+        let employee =
+            prepare_data::create_user(&ctx, "budi@example.com", roles::DEFAULT_ROLE).await;
+        let (url, seen) = mock_gateway().await;
+        let gowa = add_sender(&ctx, "gowa", json!({ "base_url": url }), "", true).await;
+        add_address(
+            &ctx,
+            &gowa,
+            "Dev",
+            "1@g.us",
+            true,
+            "core.iam.users.activated",
+        )
+        .await;
+
+        let (k, v) = auth_header(&admin.token);
+        let res = request
+            .post(&format!("/api/internal/users/{}/activate", employee.pid))
+            .add_header(k, v)
+            .await;
+        assert_eq!(res.status_code(), 200, "{}", res.text());
+
+        assert!(seen.lock().unwrap().is_empty());
+        assert!(deliveries(&ctx).await.is_empty());
+    })
+    .await;
+}

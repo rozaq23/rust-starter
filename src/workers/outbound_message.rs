@@ -147,6 +147,12 @@ async fn send(
     let status = response.status();
     let body = response.text().await.unwrap_or_default();
     if is_refused(status.as_u16(), &body) {
+        // Some servers echo the request path, which holds the Telegram token.
+        let body = if sender.secret.is_empty() {
+            body
+        } else {
+            body.replace(&sender.secret, "•••")
+        };
         let detail: String = body.chars().take(300).collect();
         return Err(format!("{name} menolak pesan ({status}): {detail}"));
     }
