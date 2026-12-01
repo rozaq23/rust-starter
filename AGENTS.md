@@ -121,6 +121,34 @@ The SPA and the backend ship together, so the API the SPA calls changes freely. 
 - **Anything v1 shows must move `updated_at`** when it changes (integrations sync by
   `updated_since`), including changes made elsewhere, as role renames do for their users.
 
+## Notifications: emit an event, the admin routes it
+
+Anything a module wants to tell goes through one call; never send Telegram/WhatsApp/email
+yourself, and never add a gateway setting to `app_settings`.
+
+```rust
+notifications::emit(&ctx, "core.iam.users.deactivated", &notifications::Message {
+    title: "Pengguna dinonaktifkan",
+    body: Some(&body),
+    url: Some("/core/users"),
+}, None).await?;
+```
+
+- **Declare the event** in `EVENTS` (`src/models/notifications.rs`): `(key, kind, Indonesian
+  description)`. Keys are `module.group.menu.event` (the module groups them on Aturan; unlike
+  permissions the prefix need not be a menu). An unknown key is an error, not a silent no-op.
+- **Personal or team, never both.** A personal event speaks to "you" and needs a `recipient`:
+  it lands in the bell and goes to the user's own email/Telegram/WhatsApp through the senders
+  marked Pribadi. A team event ignores `recipient` and goes to the addresses routed to it on
+  Notifikasi › Aturan. Something both the user and a team should hear is two events.
+- **Never fails the caller** on a gateway: each destination is a `notification_deliveries` row
+  sent by the `outbound_message` worker and marked `sent`/`failed` (Notifikasi › Riwayat).
+  Errors shown there must not contain a token (`reqwest::Error::without_url`).
+- **Team keys are stored on routes**, so renaming one needs a migration, as permission keys do.
+- **Providers** live in `outbound_message::request`: Telegram (topics via
+  `message_thread_id`), Fonnte, Meta (personal only: it cannot start a conversation), GOWA
+  (`POST {base}/send/message`, basic auth, `X-Device-Id`), SMTP (Pengaturan › Email).
+
 ## Frontend UI: shadcn/ui only
 
 Every piece of UI in `frontend/` is built from the shadcn/ui components in

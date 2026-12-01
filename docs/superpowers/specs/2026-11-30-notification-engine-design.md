@@ -136,3 +136,19 @@ All of it under `/api/internal/notifications/...`; nothing on `/api/v1` yet.
   `users::normalize_whatsapp`, group id formats).
 - Whether deliveries are pruned after N days (a scheduler job), and N.
 - Table/column details, indexes, view shapes, UI layout within the AGENTS.md rules.
+
+## As built (2026-12-01)
+
+- Commits: tables and data migration (inside a6fffd2), engine + admin API (622c171), pages
+  (c9ead35), docs.
+- The engine is `notifications::emit` in `src/models/notifications.rs` (not a separate
+  `notification_events.rs`); events are in `EVENTS` there.
+- Email is a sender too: one `smtp` row (cannot be deleted or re-provided). Its Pribadi flag
+  replaces the old "send by email" switch.
+- The API is `/api/internal/notify/...` (`/api/internal/notifications` stays the bell).
+- Deliveries keep sender/address/user as plain ids plus a `recipient` name, so the log reads
+  the same after a sender or address is deleted.
+- Telegram senders take an optional `base_url` (self-hosted Bot API server).
+- The personal-notification settings are the Pribadi flag on each sender, not a separate card.
+- Alamat has no bulk delete; each delete is confirmed per row.
+- Deliveries are never pruned yet (`ponytail:` note on the model).

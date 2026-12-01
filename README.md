@@ -147,6 +147,19 @@ Kirim key di header `Authorization: Bearer sk_…`. Respons memakai snake_case; 
 
 Super admin dan pemilik key tidak bisa diubah lewat API (403); pengguna yang diarsipkan dijawab 409. Untuk sinkronisasi, ambil berkala dengan `updated_since` = waktu sinkron terakhir; pengguna yang dihapus permanen tidak muncul, jadi lakukan sinkron penuh sesekali.
 
+## Notifikasi
+
+Menu **Notifikasi** mengatur semua pesan yang keluar dari aplikasi:
+
+| Halaman | Isi | Izin |
+|---|---|---|
+| Pengirim | Bot Telegram, akun WhatsApp (Fonnte, Meta, GOWA), dan pengirim email (SMTP dari Pengaturan → Email). Yang bertanda **Pribadi** mengirim notifikasi untuk satu pengguna ke kontaknya sendiri (Profil). | `core.notifications.senders.*` |
+| Alamat | Tujuan notifikasi tim: chat/grup/topik/channel Telegram, nomor/grup WhatsApp, email. Ada tombol **Uji kirim**. | `core.notifications.addresses.*` |
+| Aturan | Untuk tiap kejadian tim (mis. pengguna dinonaktifkan), ke alamat mana dikirim. | `core.notifications.routes.*` |
+| Riwayat | Setiap pesan yang dikirim beserta hasilnya (terkirim/gagal dan alasannya). | `core.notifications.deliveries.read` |
+
+Modul memanggil `notifications::emit(&ctx, "<kunci kejadian>", &pesan, penerima)`; daftar kejadian ada di `EVENTS` (`src/models/notifications.rs`). Lihat bagian "Notifications" di `AGENTS.md`.
+
 ## Pengaturan Sistem
 
 Halaman **Pengaturan Sistem** (`/core/settings`, izin per halaman `core.settings.<grup>.read`/`update`, mis. `core.settings.email.update`) menyimpan nilai di tabel `app_settings` (`group`, `key`, `value`). Daftar pengaturan — grup, tipe, default, validasi — ada di `CATALOG` (`src/models/app_settings.rs`); tabel hanya berisi nilai yang diubah admin. Dibaca lewat `app_settings::Model::current(&ctx)` (di-cache: memori saat dev, Redis di production).
