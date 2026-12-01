@@ -87,6 +87,8 @@ async fn set_active(
                 Some(json!({ "apiKey": key.name })),
             )
             .await?;
+        user.announce_status(&ctx, &format!("{} (API key {})", owner.name, key.name))
+            .await?;
         user
     };
     let roles = user.roles(&ctx.db).await?;

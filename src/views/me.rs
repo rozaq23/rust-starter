@@ -34,6 +34,8 @@ const fn entry(
 
 const IAM: Option<&str> = Some("Identity & Access");
 const CONTENT: Option<&str> = Some("Konten");
+/// Notification senders, addresses, rules and history.
+const NOTIFY: Option<&str> = Some("Notifikasi");
 /// System configuration and the tools that watch over it (API keys, audit log). The frontend
 /// always puts this group last in a section.
 const SETTINGS: Option<&str> = Some("Pengaturan");
@@ -87,6 +89,38 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             Some("core.content.announcements.read"),
         ),
         entry(
+            "core.notifications.senders",
+            "Pengirim",
+            "/core/notifications/senders",
+            "send",
+            NOTIFY,
+            Some("core.notifications.senders.read"),
+        ),
+        entry(
+            "core.notifications.addresses",
+            "Alamat",
+            "/core/notifications/addresses",
+            "at-sign",
+            NOTIFY,
+            Some("core.notifications.addresses.read"),
+        ),
+        entry(
+            "core.notifications.routes",
+            "Aturan",
+            "/core/notifications/routes",
+            "route",
+            NOTIFY,
+            Some("core.notifications.routes.read"),
+        ),
+        entry(
+            "core.notifications.deliveries",
+            "Riwayat",
+            "/core/notifications/deliveries",
+            "history",
+            NOTIFY,
+            Some("core.notifications.deliveries.read"),
+        ),
+        entry(
             "core.settings.general",
             "Umum",
             "/core/settings/general",
@@ -125,14 +159,6 @@ const MENU: &[(&str, &str, &[MenuEntry])] = &[(
             "hard-drive",
             SETTINGS,
             Some("core.settings.storage.read"),
-        ),
-        entry(
-            "core.settings.notifications",
-            "Notifikasi",
-            "/core/settings/notifications",
-            "bell",
-            SETTINGS,
-            Some("core.settings.notifications.read"),
         ),
         entry(
             "core.settings.api_keys",

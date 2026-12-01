@@ -128,8 +128,8 @@ async fn insert_sender(
             secret.into(),
             personal.into(),
             true.into(),
-            Expr::current_timestamp().into(),
-            Expr::current_timestamp().into(),
+            Expr::current_timestamp(),
+            Expr::current_timestamp(),
         ])
         .to_owned();
     m.exec_stmt(insert).await
@@ -149,8 +149,8 @@ async fn insert_setting(m: &SchemaManager<'_>, key: &str, value: JsonValue) -> R
             "notifications".into(),
             key.into(),
             value.into(),
-            Expr::current_timestamp().into(),
-            Expr::current_timestamp().into(),
+            Expr::current_timestamp(),
+            Expr::current_timestamp(),
         ])
         .to_owned();
     m.exec_stmt(insert).await
@@ -172,7 +172,16 @@ impl MigrationTrait for Migration {
             .get("email_enabled")
             .and_then(JsonValue::as_bool)
             .unwrap_or(true);
-        insert_sender(m, "Email", "email", "smtp", JsonValue::Object(Default::default()), "", email).await?;
+        insert_sender(
+            m,
+            "Email",
+            "email",
+            "smtp",
+            JsonValue::Object(Default::default()),
+            "",
+            email,
+        )
+        .await?;
 
         let telegram = text(&old, "telegram_bot_token");
         if !telegram.is_empty() {
@@ -191,8 +200,13 @@ impl MigrationTrait for Migration {
         let provider = text(&old, "whatsapp_provider");
         let token = text(&old, "whatsapp_token");
         if matches!(provider.as_str(), "fonnte" | "meta") && !token.is_empty() {
-            let config = serde_json::json!({ "phone_number_id": text(&old, "whatsapp_phone_number_id") });
-            let name = if provider == "meta" { "WhatsApp (Meta)" } else { "WhatsApp (Fonnte)" };
+            let config =
+                serde_json::json!({ "phone_number_id": text(&old, "whatsapp_phone_number_id") });
+            let name = if provider == "meta" {
+                "WhatsApp (Meta)"
+            } else {
+                "WhatsApp (Fonnte)"
+            };
             insert_sender(m, name, "whatsapp", &provider, config, &token, true).await?;
         }
 
@@ -224,7 +238,9 @@ impl MigrationTrait for Migration {
             let personal: bool = row.try_get("", "personal")?;
             match (channel.as_str(), personal) {
                 ("email", _) => insert_setting(m, "email_enabled", personal.into()).await?,
-                ("telegram", true) => insert_setting(m, "telegram_bot_token", secret.into()).await?,
+                ("telegram", true) => {
+                    insert_setting(m, "telegram_bot_token", secret.into()).await?
+                }
                 ("whatsapp", true) if provider != "gowa" => {
                     insert_setting(m, "whatsapp_provider", provider.into()).await?;
                     insert_setting(m, "whatsapp_token", secret.into()).await?;

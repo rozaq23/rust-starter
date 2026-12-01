@@ -1,9 +1,9 @@
-//! Sends chat notifications (Telegram, WhatsApp) in the background, so a slow or
-//! unreachable gateway never blocks the request that triggered them.
+//! Sends one queued notification delivery (Telegram, WhatsApp or email) in the background,
+//! so a slow or unreachable gateway never blocks the request that emitted the event, and
+//! records how it went on the delivery row (Notifikasi › Riwayat).
 //!
-//! Not on `loco_rs::notifications`: its channels are Slack, a webhook and the
-//! YAML-configured mailer, while these gateways (and the SMTP server) are configured
-//! by an admin in Pengaturan and read when the job runs.
+//! Not on `loco_rs::notifications`: its channels are Slack, a webhook and the YAML-configured
+//! mailer, while these senders are set up by an admin in Notifikasi › Pengirim.
 
 use std::time::Duration;
 
@@ -11,106 +11,169 @@ use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::models::{app_settings, users};
+use crate::{
+    mailers::account::{Account, Template},
+    models::{notification_deliveries, notification_senders},
+};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Chat {
-    Telegram,
-    WhatsApp,
-}
+const TELEGRAM_API: &str = "https://api.telegram.org";
 
-impl Chat {
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Telegram => "Telegram",
-            Self::WhatsApp => "WhatsApp",
-        }
+/// The gateway's name in messages.
+fn label(provider: &str) -> &'static str {
+    match provider {
+        "telegram" => "Telegram",
+        "fonnte" => "Fonnte",
+        "meta" => "WhatsApp Cloud API",
+        "gowa" => "GOWA",
+        _ => "Email",
     }
 }
 
-/// The chats a user gets notifications on: the gateway is set up and the user gave
-/// an address for it.
+/// GOWA addresses people as `<number>@s.whatsapp.net`; groups (`…@g.us`) stay as they are.
+fn gowa_jid(target: &str) -> String {
+    if target.contains('@') {
+        target.to_string()
+    } else {
+        format!("{target}@s.whatsapp.net")
+    }
+}
+
+/// The HTTP request that sends `text` to `target` through a chat sender (not smtp).
+pub fn request(
+    client: &reqwest::Client,
+    sender: &notification_senders::Model,
+    target: &str,
+    thread_id: Option<&str>,
+    text: &str,
+) -> reqwest::RequestBuilder {
+    let config = sender.config();
+    let base = config.base_url.trim_end_matches('/');
+    match sender.provider.as_str() {
+        "telegram" => {
+            let base = if base.is_empty() { TELEGRAM_API } else { base };
+            let mut body = json!({ "chat_id": target, "text": text });
+            if let Some(thread) = thread_id.and_then(|t| t.parse::<i64>().ok()) {
+                body["message_thread_id"] = thread.into();
+            }
+            client
+                .post(format!("{base}/bot{}/sendMessage", sender.secret))
+                .json(&body)
+        }
+        "meta" => client
+            .post(format!(
+                "https://graph.facebook.com/v21.0/{}/messages",
+                config.phone_number_id
+            ))
+            .bearer_auth(&sender.secret)
+            .json(&json!({
+                "messaging_product": "whatsapp",
+                "to": target,
+                "type": "text",
+                "text": { "body": text },
+            })),
+        "gowa" => {
+            let mut req = client
+                .post(format!("{base}/send/message"))
+                .json(&json!({ "phone": gowa_jid(target), "message": text }));
+            if !config.username.is_empty() {
+                req = req.basic_auth(&config.username, Some(&sender.secret));
+            }
+            if !config.device_id.is_empty() {
+                req = req.header("X-Device-Id", &config.device_id);
+            }
+            req
+        }
+        _ => client
+            .post("https://api.fonnte.com/send")
+            .header("Authorization", &sender.secret)
+            .form(&[("target", target), ("message", text)]),
+    }
+}
+
+/// The gateway did not take the message: a non-2xx answer, or Fonnte's 200 with
+/// `"status": false`.
 #[must_use]
-pub fn chats_for(values: &app_settings::Values, user: &users::Model) -> Vec<(Chat, String)> {
-    let mut chats = Vec::new();
-    if values.telegram_token().is_some() {
-        if let Some(chat_id) = user.telegram_chat_id.clone().filter(|c| !c.is_empty()) {
-            chats.push((Chat::Telegram, chat_id));
-        }
-    }
-    if values.whatsapp().is_some() {
-        if let Some(number) = user.whatsapp_number.clone().filter(|n| !n.is_empty()) {
-            chats.push((Chat::WhatsApp, number));
-        }
-    }
-    chats
+pub fn is_refused(status: u16, body: &str) -> bool {
+    !(200..300).contains(&status)
+        || body.contains("\"status\":false")
+        || body.contains("\"status\": false")
 }
 
-/// Send one message now.
-///
-/// # Errors
-/// The gateway is not set up, unreachable, or refused the message.
-pub async fn send(ctx: &AppContext, chat: Chat, to: &str, text: &str) -> Result<()> {
-    let values = app_settings::Model::current(ctx).await?;
+/// The plain-text message for chats.
+fn chat_text(delivery: &notification_deliveries::Model) -> String {
+    let mut text = delivery.title.clone();
+    for part in [delivery.body.as_deref(), delivery.link.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        text.push_str("\n\n");
+        text.push_str(part);
+    }
+    text
+}
+
+/// Send one delivery through its sender. The error is shown to admins, so it never holds a
+/// token (the Telegram URL does, hence `without_url`).
+async fn send(
+    ctx: &AppContext,
+    sender: &notification_senders::Model,
+    delivery: &notification_deliveries::Model,
+) -> std::result::Result<(), String> {
+    if sender.provider == "smtp" {
+        return Account::send_now(
+            ctx,
+            Template::Notification,
+            &delivery.target,
+            json!({ "title": delivery.title, "body": delivery.body, "link": delivery.link }),
+        )
+        .await
+        .map_err(|e| format!("Email gagal dikirim: {e}"));
+    }
+    let name = label(&sender.provider);
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .build()
-        .map_err(|e| Error::Any(e.into()))?;
-    let request = match chat {
-        Chat::Telegram => {
-            let token = values
-                .telegram_token()
-                .ok_or_else(|| Error::BadRequest("Token bot Telegram belum diisi.".into()))?;
-            client
-                .post(format!("https://api.telegram.org/bot{token}/sendMessage"))
-                .json(&json!({ "chat_id": to, "text": text }))
-        }
-        Chat::WhatsApp => {
-            let wa = values
-                .whatsapp()
-                .ok_or_else(|| Error::BadRequest("Penyedia WhatsApp belum diatur.".into()))?;
-            if wa.provider == "meta" {
-                client
-                    .post(format!(
-                        "https://graph.facebook.com/v21.0/{}/messages",
-                        wa.phone_number_id
-                    ))
-                    .bearer_auth(&wa.token)
-                    .json(&json!({
-                        "messaging_product": "whatsapp",
-                        "to": to,
-                        "type": "text",
-                        "text": { "body": text },
-                    }))
-            } else {
-                client
-                    .post("https://api.fonnte.com/send")
-                    .header("Authorization", &wa.token)
-                    .form(&[("target", to), ("message", text)])
-            }
-        }
-    };
-    let response = request.send().await.map_err(|e| {
-        // The URL can carry the Telegram token; never log or show it.
-        Error::BadRequest(format!(
-            "{} tidak bisa dihubungi: {}",
-            chat.label(),
-            e.without_url()
-        ))
-    })?;
+        .map_err(|e| e.without_url().to_string())?;
+    let response = request(
+        &client,
+        sender,
+        &delivery.target,
+        delivery.thread_id.as_deref(),
+        &chat_text(delivery),
+    )
+    .send()
+    .await
+    .map_err(|e| format!("{name} tidak bisa dihubungi: {}", e.without_url()))?;
     let status = response.status();
     let body = response.text().await.unwrap_or_default();
-    // Fonnte answers 200 with `"status": false` when it refuses a message.
-    let refused = body.contains("\"status\":false") || body.contains("\"status\": false");
-    if !status.is_success() || refused {
+    if is_refused(status.as_u16(), &body) {
         let detail: String = body.chars().take(300).collect();
-        return Err(Error::BadRequest(format!(
-            "{} menolak pesan ({status}): {detail}",
-            chat.label()
-        )));
+        return Err(format!("{name} menolak pesan ({status}): {detail}"));
     }
     Ok(())
+}
+
+/// Send a delivery now and record the outcome on it.
+///
+/// # Errors
+/// Database failure (a refused message is recorded, not returned).
+pub async fn deliver(
+    ctx: &AppContext,
+    delivery: notification_deliveries::Model,
+) -> Result<notification_deliveries::Model> {
+    let sender = match delivery.sender_id {
+        Some(id) => {
+            notification_senders::Entity::find_by_id(id)
+                .one(&ctx.db)
+                .await?
+        }
+        None => None,
+    };
+    let outcome = match sender {
+        Some(sender) => send(ctx, &sender, &delivery).await,
+        None => Err("Pengirim sudah dihapus.".to_string()),
+    };
+    Ok(delivery.mark(&ctx.db, outcome).await?)
 }
 
 pub struct Worker {
@@ -119,9 +182,8 @@ pub struct Worker {
 
 #[derive(Deserialize, Debug, Serialize)]
 pub struct WorkerArgs {
-    pub chat: Chat,
-    pub to: String,
-    pub text: String,
+    /// The delivery's `pid`.
+    pub delivery: Uuid,
 }
 
 #[async_trait]
@@ -138,7 +200,11 @@ impl BackgroundWorker<WorkerArgs> for Worker {
         Vec::new()
     }
 
+    /// A refused message is recorded on the row and not retried.
     async fn perform(&self, args: WorkerArgs) -> Result<()> {
-        send(&self.ctx, args.chat, &args.to, &args.text).await
+        let delivery =
+            notification_deliveries::Model::find_by_pid(&self.ctx.db, &args.delivery).await?;
+        deliver(&self.ctx, delivery).await?;
+        Ok(())
     }
 }

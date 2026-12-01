@@ -50,7 +50,7 @@ async fn menu_and_permissions_follow_roles() {
         )
         .unwrap();
         let items = &menu.sections[0].items;
-        assert_eq!(items.len(), 13);
+        assert_eq!(items.len(), 16);
         let iam = items
             .iter()
             .filter(|i| i.group_label.as_deref() == Some("Identity & Access"));
@@ -58,8 +58,12 @@ async fn menu_and_permissions_follow_roles() {
         let settings = items
             .iter()
             .filter(|i| i.group_label.as_deref() == Some("Pengaturan"));
-        // The six settings pages plus API keys and the audit log.
-        assert_eq!(settings.count(), 8);
+        // The five settings pages plus API keys and the audit log.
+        assert_eq!(settings.count(), 7);
+        let notify = items
+            .iter()
+            .filter(|i| i.group_label.as_deref() == Some("Notifikasi"));
+        assert_eq!(notify.count(), 4);
         let (k, v) = auth_header(&admin.token);
         let perms: PermissionSet = serde_json::from_str(
             &request

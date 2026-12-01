@@ -4,8 +4,9 @@
 //! ponytail: rows are never pruned; add a scheduler job deleting old ones when the table grows.
 
 use chrono::Utc;
-use loco_rs::prelude::*;
-use sea_orm::ActiveValue;
+use loco_rs::{model::query, prelude::*};
+use sea_orm::{ActiveValue, Condition, QueryOrder};
+use serde::Deserialize;
 
 pub use super::_entities::notification_deliveries::{self, ActiveModel, Column, Entity, Model};
 
@@ -14,6 +15,22 @@ pub type NotificationDeliveries = Entity;
 pub const QUEUED: &str = "queued";
 pub const SENT: &str = "sent";
 pub const FAILED: &str = "failed";
+
+/// `GET /api/internal/notify/deliveries` query.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListParams {
+    pub page: Option<u64>,
+    pub page_size: Option<u64>,
+    /// `queued`, `sent` or `failed`.
+    pub status: Option<String>,
+    pub channel: Option<String>,
+    pub event: Option<String>,
+    /// Created at or after this instant (RFC 3339).
+    pub from: Option<DateTimeWithTimeZone>,
+    /// Created before this instant (RFC 3339).
+    pub to: Option<DateTimeWithTimeZone>,
+}
 
 /// What to send, and where.
 pub struct NewDelivery {
@@ -96,6 +113,40 @@ impl Model {
             }
         }
         Ok(row.update(db).await?)
+    }
+
+    /// Newest first, filtered like the audit log.
+    ///
+    /// # Errors
+    /// Database failure.
+    pub async fn list(
+        db: &DatabaseConnection,
+        params: &ListParams,
+    ) -> Result<query::PageResponse<Self>> {
+        let mut condition = Condition::all();
+        let filled =
+            |v: &Option<String>| v.as_deref().filter(|s| !s.is_empty()).map(str::to_string);
+        if let Some(status) = filled(&params.status) {
+            condition = condition.add(Column::Status.eq(status));
+        }
+        if let Some(channel) = filled(&params.channel) {
+            condition = condition.add(Column::Channel.eq(channel));
+        }
+        if let Some(event) = filled(&params.event) {
+            condition = condition.add(Column::EventKey.eq(event));
+        }
+        if let Some(from) = params.from {
+            condition = condition.add(Column::CreatedAt.gte(from));
+        }
+        if let Some(to) = params.to {
+            condition = condition.add(Column::CreatedAt.lt(to));
+        }
+        let pagination = query::PaginationQuery {
+            page_size: params.page_size.unwrap_or(50).clamp(1, 100),
+            page: std::cmp::max(params.page.unwrap_or(1), 1),
+        };
+        let select = Entity::find().order_by_desc(Column::Id);
+        query::paginate(db, select, Some(condition), &pagination).await
     }
 
     /// # Errors

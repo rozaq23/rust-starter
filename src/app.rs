@@ -82,6 +82,7 @@ impl Hooks for App {
             .add_route(controllers::v1_users::routes())
             .add_route(controllers::announcements::routes())
             .add_route(controllers::notifications::routes())
+            .add_route(controllers::notify::routes())
             .add_route(controllers::media::routes())
             .add_route(controllers::media::file_routes())
             .add_route(controllers::audit_logs::routes())

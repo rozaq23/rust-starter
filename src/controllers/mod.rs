@@ -18,6 +18,7 @@ pub mod audit_logs;
 pub mod media;
 
 pub mod notifications;
+pub mod notify;
 
 pub mod announcements;
 

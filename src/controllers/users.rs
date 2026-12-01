@@ -118,10 +118,10 @@ async fn set_roles(
         .into_iter()
         .map(|r| r.key)
         .collect();
-    notifications::Model::send(
+    notifications::emit(
         &ctx,
-        &user,
-        &notifications::Notice {
+        "core.iam.users.roles_changed",
+        &notifications::Message {
             title: "Peran Anda diubah",
             body: Some(&format!(
                 "Peran Anda sekarang: {}.",
@@ -133,6 +133,7 @@ async fn set_roles(
             )),
             url: Some("/dashboard"),
         },
+        Some(&user),
     )
     .await?;
     client
@@ -179,6 +180,7 @@ async fn activate(
             None,
         )
         .await?;
+    user.announce_status(&ctx, &actor.name).await?;
     format::json(json!({}))
 }
 
@@ -202,6 +204,7 @@ async fn deactivate(
             None,
         )
         .await?;
+    user.announce_status(&ctx, &actor.name).await?;
     format::json(json!({}))
 }
 
@@ -223,14 +226,15 @@ async fn reset_password(
         .reset_password(&ctx.db, &params.new_password)
         .await?;
     sessions::Model::revoke_all_for_user(&ctx.db, user.id, None).await?;
-    notifications::Model::send(
+    notifications::emit(
         &ctx,
-        &user,
-        &notifications::Notice {
+        "core.iam.users.password_reset",
+        &notifications::Message {
             title: "Kata sandi Anda diatur ulang oleh admin",
             body: Some("Gunakan kata sandi baru dari admin, lalu gantilah di halaman Keamanan."),
             url: Some("/account/security"),
         },
+        Some(&user),
     )
     .await?;
     client

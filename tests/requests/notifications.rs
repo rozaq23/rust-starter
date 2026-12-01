@@ -1,11 +1,7 @@
 use loco_rs::testing::prelude::*;
 use serde_json::json;
 use serial_test::serial;
-use starter::{
-    app::App,
-    models::roles,
-    views::notifications::{ChannelResult, NotificationFeed},
-};
+use starter::{app::App, models::roles, views::notifications::NotificationFeed};
 
 use super::prepare_data::{self, auth_header};
 
@@ -54,7 +50,7 @@ async fn a_role_change_notifies_the_user_in_app_and_by_email() {
 
 #[tokio::test]
 #[serial]
-async fn contacts_are_validated_and_the_test_button_reports_each_channel() {
+async fn contacts_are_validated() {
     request::<App, _, _>(|request, ctx| async move {
         let admin = prepare_data::init_admin(&request, &ctx).await;
         let contacts = |whatsapp: &str| {
@@ -68,18 +64,6 @@ async fn contacts_are_validated_and_the_test_button_reports_each_channel() {
         let res = contacts("+62 812-3456-7890").await;
         assert_eq!(res.status_code(), 200, "{}", res.text());
         assert!(res.text().contains("\"whatsappNumber\":\"6281234567890\""));
-
-        let (k, v) = auth_header(&admin.token);
-        let res = request
-            .post("/api/internal/settings/notifications/test")
-            .add_header(k, v)
-            .await;
-        assert_eq!(res.status_code(), 200, "{}", res.text());
-        let results: Vec<ChannelResult> = serde_json::from_str(&res.text()).unwrap();
-        let channels: Vec<&str> = results.iter().map(|r| r.channel.as_str()).collect();
-        // No Telegram/WhatsApp gateway is set up, so only these two run.
-        assert_eq!(channels, ["In-app", "Email"]);
-        assert!(results.iter().all(|r| r.ok));
     })
     .await;
 }

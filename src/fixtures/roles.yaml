@@ -27,13 +27,18 @@
     - core.settings.display.read
     - core.settings.email.read
     - core.settings.storage.read
-    - core.settings.notifications.read
+    - core.notifications.senders.read
+    - core.notifications.addresses.read
+    - core.notifications.routes.read
+    - core.notifications.deliveries.read
     - core.settings.general.update
     - core.settings.security.update
     - core.settings.display.update
     - core.settings.email.update
     - core.settings.storage.update
-    - core.settings.notifications.update
+    - core.notifications.senders.update
+    - core.notifications.addresses.update
+    - core.notifications.routes.update
     - core.settings.audit_log.read
     - core.content.media.read
     - core.content.media.create
@@ -76,6 +81,9 @@
     - core.settings.display.read
     - core.settings.email.read
     - core.settings.storage.read
-    - core.settings.notifications.read
+    - core.notifications.senders.read
+    - core.notifications.addresses.read
+    - core.notifications.routes.read
+    - core.notifications.deliveries.read
   created_at: "2026-01-01T00:00:00Z"
   updated_at: "2026-01-01T00:00:00Z"

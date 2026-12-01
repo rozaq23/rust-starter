@@ -6,6 +6,7 @@ pub mod auth;
 pub mod me;
 pub mod media;
 pub mod notifications;
+pub mod notify;
 pub mod roles;
 pub mod users;
 pub mod v1_users;

@@ -1,91 +1,182 @@
-//! Notifications to a user: always in-app (the bell), and also by email, Telegram
-//! and WhatsApp when those are set up in Pengaturan > Notifikasi and the user gave
-//! an address for them.
+//! The notification engine. A module that has something to tell calls [`emit`] with an event
+//! key from [`EVENTS`]:
+//!
+//! - a **personal** event goes to one user: the bell, plus each personal sender (Notifikasi ›
+//!   Pengirim) the user has an address for (email, Telegram chat id, WhatsApp number);
+//! - a **team** event goes wherever the admin routed it (Notifikasi › Aturan).
+//!
+//! Everything outside the bell is a delivery row sent by the `outbound_message` worker, so a
+//! broken gateway never fails the caller and every send shows in Notifikasi › Riwayat.
 
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue, QueryOrder, QuerySelect};
-use serde_json::json;
 
 pub use super::_entities::notifications::{self, ActiveModel, Entity, Model};
-use super::{app_settings, users};
-use crate::{
-    mailers::account::{Account, Template},
-    workers::outbound_message::{self, chats_for},
+use super::{
+    notification_addresses,
+    notification_deliveries::{self, NewDelivery},
+    notification_senders, users,
 };
+use crate::workers::outbound_message;
 
 pub type Notifications = Entity;
 
 /// How many notifications the bell shows.
 pub const RECENT: u64 = 20;
 
-/// What to tell the user.
-pub struct Notice<'a> {
+/// Who an event is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// One user, who reads "you": never routed to a team.
+    Personal,
+    /// The addresses the admin routed it to.
+    Team,
+}
+
+/// Every event the app emits: `(key, kind, Indonesian description)`. Keys are
+/// `module.group.menu.event`; the module (first part) groups them on the Aturan page. Team keys
+/// are stored on routes, so renaming one needs a migration, as permission keys do.
+pub const EVENTS: &[(&str, Kind, &str)] = &[
+    (
+        "core.account.security.password_changed",
+        Kind::Personal,
+        "Kata sandi diganti",
+    ),
+    (
+        "core.account.security.mfa_disabled",
+        Kind::Personal,
+        "Verifikasi dua langkah dimatikan",
+    ),
+    (
+        "core.iam.users.roles_changed",
+        Kind::Personal,
+        "Peran pengguna diubah",
+    ),
+    (
+        "core.iam.users.password_reset",
+        Kind::Personal,
+        "Kata sandi diatur ulang admin",
+    ),
+    (
+        "core.iam.users.deactivated",
+        Kind::Team,
+        "Pengguna dinonaktifkan",
+    ),
+    (
+        "core.iam.users.activated",
+        Kind::Team,
+        "Pengguna diaktifkan kembali",
+    ),
+];
+
+/// The kind of an event key; `None` when it is not in [`EVENTS`].
+#[must_use]
+pub fn kind_of(key: &str) -> Option<Kind> {
+    EVENTS
+        .iter()
+        .find(|(k, ..)| *k == key)
+        .map(|(_, kind, _)| *kind)
+}
+
+/// What to tell.
+pub struct Message<'a> {
     pub title: &'a str,
     pub body: Option<&'a str>,
     /// A route in the SPA, e.g. `/account/security`.
     pub url: Option<&'a str>,
 }
 
-impl Notice<'_> {
-    /// Plain-text version for chats and email.
-    fn text(&self, link: Option<&str>) -> String {
-        let mut text = self.title.to_string();
-        if let Some(body) = self.body {
-            text.push_str("\n\n");
-            text.push_str(body);
+/// Emit an event. A personal event needs `recipient`; a team event ignores it.
+///
+/// # Errors
+/// Unknown key, a personal event without a recipient, database failure, or the job queue is
+/// unreachable. Never a gateway failure: those are recorded on the delivery.
+pub async fn emit(
+    ctx: &AppContext,
+    key: &str,
+    message: &Message<'_>,
+    recipient: Option<&users::Model>,
+) -> Result<()> {
+    let link = message
+        .url
+        .map(|url| format!("{}{url}", ctx.config.server.full_url()));
+    let new = |channel: &str, recipient: String, target: String| NewDelivery {
+        event_key: key.to_string(),
+        channel: channel.to_string(),
+        recipient,
+        target,
+        thread_id: None,
+        title: message.title.to_string(),
+        body: message.body.map(str::to_string),
+        link: link.clone(),
+        sender_id: 0,
+        address_id: None,
+        user_id: None,
+    };
+    let mut queued = Vec::new();
+    match kind_of(key) {
+        None => {
+            return Err(Error::Message(format!(
+                "unknown notification event `{key}`"
+            )))
         }
-        if let Some(link) = link {
-            text.push_str("\n\n");
-            text.push_str(link);
+        Some(Kind::Personal) => {
+            let user = recipient.ok_or_else(|| {
+                Error::Message(format!("notification event `{key}` needs a recipient"))
+            })?;
+            ActiveModel {
+                user_id: ActiveValue::Set(user.id),
+                title: ActiveValue::Set(message.title.to_string()),
+                body: ActiveValue::Set(message.body.map(str::to_string)),
+                url: ActiveValue::Set(message.url.map(str::to_string)),
+                ..Default::default()
+            }
+            .insert(&ctx.db)
+            .await?;
+            let contacts = [
+                ("email", Some(user.email.clone())),
+                ("telegram", user.telegram_chat_id.clone()),
+                ("whatsapp", user.whatsapp_number.clone()),
+            ];
+            for (channel, target) in contacts {
+                let Some(target) = target.filter(|t| !t.is_empty()) else {
+                    continue;
+                };
+                let Some(sender) =
+                    notification_senders::Model::personal_for(&ctx.db, channel).await?
+                else {
+                    continue;
+                };
+                queued.push(NewDelivery {
+                    sender_id: sender.id,
+                    user_id: Some(user.id),
+                    ..new(channel, user.name.clone(), target)
+                });
+            }
         }
-        text
+        Some(Kind::Team) => {
+            for (address, sender) in notification_addresses::Model::routed(&ctx.db, key).await? {
+                queued.push(NewDelivery {
+                    sender_id: sender.id,
+                    address_id: Some(address.id),
+                    thread_id: address.thread_id.clone(),
+                    ..new(&sender.channel, address.name, address.target)
+                });
+            }
+        }
     }
+    for delivery in queued {
+        let row = notification_deliveries::ActiveModel::queue(&ctx.db, delivery).await?;
+        outbound_message::Worker::perform_later(
+            ctx,
+            outbound_message::WorkerArgs { delivery: row.pid },
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 impl Model {
-    /// Notify a user on every channel available to them. The in-app row is written
-    /// now; email and chats are queued, so a broken gateway never fails the caller.
-    ///
-    /// # Errors
-    /// Database failure, or the job queue is unreachable.
-    pub async fn send(ctx: &AppContext, user: &users::Model, notice: &Notice<'_>) -> Result<Self> {
-        let row = ActiveModel {
-            user_id: ActiveValue::Set(user.id),
-            title: ActiveValue::Set(notice.title.to_string()),
-            body: ActiveValue::Set(notice.body.map(str::to_string)),
-            url: ActiveValue::Set(notice.url.map(str::to_string)),
-            ..Default::default()
-        }
-        .insert(&ctx.db)
-        .await?;
-
-        let values = app_settings::Model::current(ctx).await?;
-        let link = notice
-            .url
-            .map(|url| format!("{}{url}", ctx.config.server.full_url()));
-        if values.notify_by_email() {
-            Account::deliver_later(
-                ctx,
-                Template::Notification,
-                &user.email,
-                json!({ "title": notice.title, "body": notice.body, "link": link }),
-            )
-            .await?;
-        }
-        for (chat, to) in chats_for(&values, user) {
-            outbound_message::Worker::perform_later(
-                ctx,
-                outbound_message::WorkerArgs {
-                    chat,
-                    to,
-                    text: notice.text(link.as_deref()),
-                },
-            )
-            .await?;
-        }
-        Ok(row)
-    }
-
     /// The newest notifications of a user, and how many are unread.
     ///
     /// # Errors

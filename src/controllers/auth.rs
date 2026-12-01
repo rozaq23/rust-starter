@@ -323,14 +323,15 @@ async fn change_password(
     client
         .audit(&ctx, Some(&user.email), "auth.password_changed", None, None)
         .await?;
-    notifications::Model::send(
+    notifications::emit(
         &ctx,
-        &user,
-        &notifications::Notice {
+        "core.account.security.password_changed",
+        &notifications::Message {
             title: "Kata sandi Anda diganti",
             body: Some("Semua sesi telah dikeluarkan. Bila ini bukan Anda, segera hubungi admin."),
             url: Some("/account/security"),
         },
+        Some(&user),
     )
     .await?;
     format::json(json!({}))
@@ -409,14 +410,15 @@ async fn mfa_disable(
     client
         .audit(&ctx, Some(&user.email), "auth.mfa_disabled", None, None)
         .await?;
-    notifications::Model::send(
+    notifications::emit(
         &ctx,
-        &user,
-        &notifications::Notice {
+        "core.account.security.mfa_disabled",
+        &notifications::Message {
             title: "Verifikasi dua langkah dimatikan",
             body: Some("Akun Anda kini hanya dilindungi kata sandi. Bila ini bukan Anda, segera hubungi admin."),
             url: Some("/account/security"),
         },
+        Some(&user),
     )
     .await?;
     user.into_active_model().disable_mfa(&ctx.db).await?;

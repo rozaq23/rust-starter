@@ -139,7 +139,6 @@ pub const GROUPS: &[(&str, &str)] = &[
     ("display", "Tampilan"),
     ("email", "Email (SMTP)"),
     ("storage", "Penyimpanan"),
-    ("notifications", "Notifikasi"),
 ];
 
 /// SMTP transport security: `(value, label)`.
@@ -190,13 +189,6 @@ pub const THEMES: &[(&str, &str)] = &[
     ("limau", "Limau"),
     ("jambu", "Jambu"),
     ("batu", "Batu"),
-];
-
-/// WhatsApp gateway: `(value, label)`.
-pub const WHATSAPP_PROVIDERS: &[(&str, &str)] = &[
-    ("off", "Tidak dipakai"),
-    ("fonnte", "Fonnte"),
-    ("meta", "Meta WhatsApp Cloud API"),
 ];
 
 pub const STORAGE_DRIVERS: &[(&str, &str)] = &[
@@ -450,46 +442,6 @@ pub const CATALOG: &[Definition] = &[
         kind: Kind::Secret { max_len: 200 },
         default: DefaultValue::Text(""),
     },
-    Definition {
-        group: "notifications",
-        key: "email_enabled",
-        label: "Kirim lewat email",
-        description: "Notifikasi juga dikirim ke email pengguna (memakai pengaturan Email).",
-        kind: Kind::Bool,
-        default: DefaultValue::Bool(true),
-    },
-    Definition {
-        group: "notifications",
-        key: "telegram_bot_token",
-        label: "Token bot Telegram",
-        description: "Dari @BotFather. Kosongkan untuk mematikan Telegram. Pengguna mengisi chat ID-nya sendiri di Profil.",
-        kind: Kind::Secret { max_len: 200 },
-        default: DefaultValue::Text(""),
-    },
-    Definition {
-        group: "notifications",
-        key: "whatsapp_provider",
-        label: "Penyedia WhatsApp",
-        description: "Fonnte memakai nomor WhatsApp biasa (tidak resmi). Meta Cloud API resmi; pesan bebas hanya sampai 24 jam setelah pengguna terakhir membalas.",
-        kind: Kind::Select(WHATSAPP_PROVIDERS),
-        default: DefaultValue::Text("off"),
-    },
-    Definition {
-        group: "notifications",
-        key: "whatsapp_token",
-        label: "Token WhatsApp",
-        description: "Token perangkat Fonnte, atau access token Meta. Disimpan di server dan tidak ditampilkan lagi.",
-        kind: Kind::Secret { max_len: 500 },
-        default: DefaultValue::Text(""),
-    },
-    Definition {
-        group: "notifications",
-        key: "whatsapp_phone_number_id",
-        label: "Phone number ID (Meta)",
-        description: "Hanya untuk Meta Cloud API: ID nomor pengirim dari WhatsApp Manager.",
-        kind: Kind::Text { max_len: 50, required: false },
-        default: DefaultValue::Text(""),
-    },
 ];
 
 fn definition(id: &str) -> Option<&'static Definition> {
@@ -499,15 +451,6 @@ fn definition(id: &str) -> Option<&'static Definition> {
 /// Every setting's current value (stored or default), keyed by `group.key`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Values(BTreeMap<String, Value>);
-
-/// A WhatsApp gateway (`fonnte` or `meta`).
-#[derive(Debug, Clone)]
-pub struct WhatsApp {
-    pub provider: String,
-    pub token: String,
-    /// Meta only.
-    pub phone_number_id: String,
-}
 
 /// Connection to an S3-compatible bucket.
 #[derive(Debug, Clone)]
@@ -655,32 +598,6 @@ impl Values {
             access_key: self.text("storage.s3_access_key"),
             secret_key: self.text("storage.s3_secret_key"),
         }
-    }
-
-    /// Notifications also go out by email.
-    #[must_use]
-    pub fn notify_by_email(&self) -> bool {
-        self.get("notifications.email_enabled")
-            .as_bool()
-            .unwrap_or(true)
-    }
-
-    /// Telegram bot token, when Telegram is on.
-    #[must_use]
-    pub fn telegram_token(&self) -> Option<String> {
-        Some(self.text("notifications.telegram_bot_token")).filter(|t| !t.is_empty())
-    }
-
-    /// WhatsApp gateway, when one is chosen and has a token.
-    #[must_use]
-    pub fn whatsapp(&self) -> Option<WhatsApp> {
-        let token = self.text("notifications.whatsapp_token");
-        let provider = self.text("notifications.whatsapp_provider");
-        (provider != "off" && !token.is_empty()).then(|| WhatsApp {
-            provider,
-            token,
-            phone_number_id: self.text("notifications.whatsapp_phone_number_id"),
-        })
     }
 
     /// Largest accepted upload, in bytes.

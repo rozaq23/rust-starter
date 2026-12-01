@@ -69,12 +69,32 @@ pub const PERMISSIONS: &[(&str, &str)] = &[
         "Mengubah pengaturan Penyimpanan",
     ),
     (
-        "core.settings.notifications.read",
-        "Melihat pengaturan Notifikasi",
+        "core.notifications.senders.read",
+        "Melihat pengirim notifikasi (bot, akun WhatsApp, email)",
     ),
     (
-        "core.settings.notifications.update",
-        "Mengubah pengaturan Notifikasi",
+        "core.notifications.senders.update",
+        "Mengelola pengirim notifikasi dan tokennya",
+    ),
+    (
+        "core.notifications.addresses.read",
+        "Melihat alamat penerima notifikasi",
+    ),
+    (
+        "core.notifications.addresses.update",
+        "Mengelola alamat penerima notifikasi dan mengirim uji",
+    ),
+    (
+        "core.notifications.routes.read",
+        "Melihat aturan ke mana notifikasi dikirim",
+    ),
+    (
+        "core.notifications.routes.update",
+        "Mengubah aturan ke mana notifikasi dikirim",
+    ),
+    (
+        "core.notifications.deliveries.read",
+        "Melihat riwayat pengiriman notifikasi",
     ),
     (
         "core.settings.api_keys.manage",

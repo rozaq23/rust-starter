@@ -9,12 +9,9 @@ use serde_json::{json, Value};
 use crate::{
     controllers::access,
     mailers::account::{Account, Template},
-    models::{app_settings, medias, notifications},
-    views::{
-        app_settings::{PublicSettings, SettingsPage, StorageUsage},
-        notifications::ChannelResult,
-    },
-    workers::{media_migrate, outbound_message},
+    models::{app_settings, medias},
+    views::app_settings::{PublicSettings, SettingsPage, StorageUsage},
+    workers::media_migrate,
 };
 
 /// The permission for one settings page (`GROUPS` key): `core.settings.<group>.<action>`.
@@ -147,80 +144,6 @@ async fn migrate_storage(
     format::json(json!({ "queued": queued }))
 }
 
-/// Notify the signed-in admin on every channel right now and report each result,
-/// so a wrong token shows up here instead of in a worker log.
-#[debug_handler]
-async fn test_notifications(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let actor = access::authorize(&ctx, &auth, "core.settings.notifications.update").await?;
-    let values = app_settings::Model::current(&ctx).await?;
-    let title = "Notifikasi uji";
-    let body = "Pengaturan notifikasi bekerja.";
-    let mut results = vec![ChannelResult {
-        channel: "In-app".into(),
-        ok: true,
-        message: "Lihat lonceng di kanan atas.".into(),
-    }];
-    notifications::ActiveModel {
-        user_id: sea_orm::ActiveValue::Set(actor.id),
-        title: sea_orm::ActiveValue::Set(title.into()),
-        body: sea_orm::ActiveValue::Set(Some(body.into())),
-        ..Default::default()
-    }
-    .insert(&ctx.db)
-    .await?;
-    if values.notify_by_email() {
-        let sent = Account::send_now(
-            &ctx,
-            Template::Notification,
-            &actor.email,
-            json!({ "title": title, "body": body }),
-        )
-        .await;
-        results.push(result("Email", sent, &actor.email));
-    }
-    let chats = outbound_message::chats_for(&values, &actor);
-    for (chat, to) in chats {
-        let sent = outbound_message::send(&ctx, chat, &to, &format!("{title}\n\n{body}")).await;
-        results.push(result(chat.label(), sent, &to));
-    }
-    if values.telegram_token().is_some() && actor.telegram_chat_id.is_none() {
-        results.push(skipped(
-            "Telegram",
-            "Isi chat ID Telegram Anda di Profil untuk menguji.",
-        ));
-    }
-    if values.whatsapp().is_some() && actor.whatsapp_number.is_none() {
-        results.push(skipped(
-            "WhatsApp",
-            "Isi nomor WhatsApp Anda di Profil untuk menguji.",
-        ));
-    }
-    format::json(results)
-}
-
-fn result(channel: &str, sent: Result<()>, to: &str) -> ChannelResult {
-    match sent {
-        Ok(()) => ChannelResult {
-            channel: channel.into(),
-            ok: true,
-            message: format!("Terkirim ke {to}."),
-        },
-        Err(err) => ChannelResult {
-            channel: channel.into(),
-            ok: false,
-            message: err.to_string(),
-        },
-    }
-}
-
-fn skipped(channel: &str, message: &str) -> ChannelResult {
-    ChannelResult {
-        channel: channel.into(),
-        ok: false,
-        message: message.into(),
-    }
-}
-
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/internal/settings/")
@@ -231,5 +154,4 @@ pub fn routes() -> Routes {
         .add("/storage/test", post(test_storage))
         .add("/storage/usage", get(storage_usage))
         .add("/storage/migrate", post(migrate_storage))
-        .add("/notifications/test", post(test_notifications))
 }

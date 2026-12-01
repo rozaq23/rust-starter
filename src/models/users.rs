@@ -551,6 +551,39 @@ impl Model {
         Ok(user)
     }
 
+    /// Tell the team (Notifikasi › Aturan) that this account was activated or deactivated;
+    /// `by` says who did it. The user is not told: a deactivated account cannot read it.
+    ///
+    /// # Errors
+    /// DB error or the job queue is unreachable.
+    pub async fn announce_status(&self, ctx: &AppContext, by: &str) -> loco_rs::Result<()> {
+        let (key, title, verb) = if self.is_active {
+            (
+                "core.iam.users.activated",
+                "Pengguna diaktifkan kembali",
+                "diaktifkan kembali",
+            )
+        } else {
+            (
+                "core.iam.users.deactivated",
+                "Pengguna dinonaktifkan",
+                "dinonaktifkan",
+            )
+        };
+        let body = format!("{} ({}) {verb} oleh {by}.", self.name, self.email);
+        super::notifications::emit(
+            ctx,
+            key,
+            &super::notifications::Message {
+                title,
+                body: Some(&body),
+                url: Some("/core/users"),
+            },
+            None,
+        )
+        .await
+    }
+
     /// Marks these users changed (their roles changed), for `/api/v1` syncs.
     ///
     /// # Errors
