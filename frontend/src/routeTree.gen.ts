@@ -27,6 +27,10 @@ import { Route as AppCoreRolesIndexRouteImport } from './routes/_app/core/roles/
 import { Route as AppCoreSettingsIndexRouteImport } from './routes/_app/core/settings/index'
 import { Route as AppCoreSettingsSectionRouteImport } from './routes/_app/core/settings/$section'
 import { Route as AppCoreUsersIndexRouteImport } from './routes/_app/core/users/index'
+import { Route as AppCoreNotificationsAddressesIndexRouteImport } from './routes/_app/core/notifications/addresses/index'
+import { Route as AppCoreNotificationsDeliveriesIndexRouteImport } from './routes/_app/core/notifications/deliveries/index'
+import { Route as AppCoreNotificationsRoutesIndexRouteImport } from './routes/_app/core/notifications/routes/index'
+import { Route as AppCoreNotificationsSendersIndexRouteImport } from './routes/_app/core/notifications/senders/index'
 import { Route as AppCoreRolesNewIndexRouteImport } from './routes/_app/core/roles/new/index'
 import { Route as AppCoreRolesRoleIdEditIndexRouteImport } from './routes/_app/core/roles/$roleId/edit/index'
 
@@ -120,6 +124,30 @@ const AppCoreUsersIndexRoute = AppCoreUsersIndexRouteImport.update({
   path: '/core/users/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppCoreNotificationsAddressesIndexRoute =
+  AppCoreNotificationsAddressesIndexRouteImport.update({
+    id: '/core/notifications/addresses/',
+    path: '/core/notifications/addresses/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppCoreNotificationsDeliveriesIndexRoute =
+  AppCoreNotificationsDeliveriesIndexRouteImport.update({
+    id: '/core/notifications/deliveries/',
+    path: '/core/notifications/deliveries/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppCoreNotificationsRoutesIndexRoute =
+  AppCoreNotificationsRoutesIndexRouteImport.update({
+    id: '/core/notifications/routes/',
+    path: '/core/notifications/routes/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppCoreNotificationsSendersIndexRoute =
+  AppCoreNotificationsSendersIndexRouteImport.update({
+    id: '/core/notifications/senders/',
+    path: '/core/notifications/senders/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 const AppCoreRolesNewIndexRoute = AppCoreRolesNewIndexRouteImport.update({
   id: '/core/roles/new/',
   path: '/core/roles/new/',
@@ -150,6 +178,10 @@ export interface FileRoutesByFullPath {
   '/core/roles/': typeof AppCoreRolesIndexRoute
   '/core/settings/': typeof AppCoreSettingsIndexRoute
   '/core/users/': typeof AppCoreUsersIndexRoute
+  '/core/notifications/addresses/': typeof AppCoreNotificationsAddressesIndexRoute
+  '/core/notifications/deliveries/': typeof AppCoreNotificationsDeliveriesIndexRoute
+  '/core/notifications/routes/': typeof AppCoreNotificationsRoutesIndexRoute
+  '/core/notifications/senders/': typeof AppCoreNotificationsSendersIndexRoute
   '/core/roles/new/': typeof AppCoreRolesNewIndexRoute
   '/core/roles/$roleId/edit/': typeof AppCoreRolesRoleIdEditIndexRoute
 }
@@ -171,6 +203,10 @@ export interface FileRoutesByTo {
   '/core/roles': typeof AppCoreRolesIndexRoute
   '/core/settings': typeof AppCoreSettingsIndexRoute
   '/core/users': typeof AppCoreUsersIndexRoute
+  '/core/notifications/addresses': typeof AppCoreNotificationsAddressesIndexRoute
+  '/core/notifications/deliveries': typeof AppCoreNotificationsDeliveriesIndexRoute
+  '/core/notifications/routes': typeof AppCoreNotificationsRoutesIndexRoute
+  '/core/notifications/senders': typeof AppCoreNotificationsSendersIndexRoute
   '/core/roles/new': typeof AppCoreRolesNewIndexRoute
   '/core/roles/$roleId/edit': typeof AppCoreRolesRoleIdEditIndexRoute
 }
@@ -194,6 +230,10 @@ export interface FileRoutesById {
   '/_app/core/roles/': typeof AppCoreRolesIndexRoute
   '/_app/core/settings/': typeof AppCoreSettingsIndexRoute
   '/_app/core/users/': typeof AppCoreUsersIndexRoute
+  '/_app/core/notifications/addresses/': typeof AppCoreNotificationsAddressesIndexRoute
+  '/_app/core/notifications/deliveries/': typeof AppCoreNotificationsDeliveriesIndexRoute
+  '/_app/core/notifications/routes/': typeof AppCoreNotificationsRoutesIndexRoute
+  '/_app/core/notifications/senders/': typeof AppCoreNotificationsSendersIndexRoute
   '/_app/core/roles/new/': typeof AppCoreRolesNewIndexRoute
   '/_app/core/roles/$roleId/edit/': typeof AppCoreRolesRoleIdEditIndexRoute
 }
@@ -217,6 +257,10 @@ export interface FileRouteTypes {
     | '/core/roles/'
     | '/core/settings/'
     | '/core/users/'
+    | '/core/notifications/addresses/'
+    | '/core/notifications/deliveries/'
+    | '/core/notifications/routes/'
+    | '/core/notifications/senders/'
     | '/core/roles/new/'
     | '/core/roles/$roleId/edit/'
   fileRoutesByTo: FileRoutesByTo
@@ -238,6 +282,10 @@ export interface FileRouteTypes {
     | '/core/roles'
     | '/core/settings'
     | '/core/users'
+    | '/core/notifications/addresses'
+    | '/core/notifications/deliveries'
+    | '/core/notifications/routes'
+    | '/core/notifications/senders'
     | '/core/roles/new'
     | '/core/roles/$roleId/edit'
   id:
@@ -260,6 +308,10 @@ export interface FileRouteTypes {
     | '/_app/core/roles/'
     | '/_app/core/settings/'
     | '/_app/core/users/'
+    | '/_app/core/notifications/addresses/'
+    | '/_app/core/notifications/deliveries/'
+    | '/_app/core/notifications/routes/'
+    | '/_app/core/notifications/senders/'
     | '/_app/core/roles/new/'
     | '/_app/core/roles/$roleId/edit/'
   fileRoutesById: FileRoutesById
@@ -400,6 +452,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoreUsersIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/core/notifications/addresses/': {
+      id: '/_app/core/notifications/addresses/'
+      path: '/core/notifications/addresses'
+      fullPath: '/core/notifications/addresses/'
+      preLoaderRoute: typeof AppCoreNotificationsAddressesIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/core/notifications/deliveries/': {
+      id: '/_app/core/notifications/deliveries/'
+      path: '/core/notifications/deliveries'
+      fullPath: '/core/notifications/deliveries/'
+      preLoaderRoute: typeof AppCoreNotificationsDeliveriesIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/core/notifications/routes/': {
+      id: '/_app/core/notifications/routes/'
+      path: '/core/notifications/routes'
+      fullPath: '/core/notifications/routes/'
+      preLoaderRoute: typeof AppCoreNotificationsRoutesIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/core/notifications/senders/': {
+      id: '/_app/core/notifications/senders/'
+      path: '/core/notifications/senders'
+      fullPath: '/core/notifications/senders/'
+      preLoaderRoute: typeof AppCoreNotificationsSendersIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/core/roles/new/': {
       id: '/_app/core/roles/new/'
       path: '/core/roles/new'
@@ -431,6 +511,10 @@ interface AppRouteRouteChildren {
   AppCoreRolesIndexRoute: typeof AppCoreRolesIndexRoute
   AppCoreSettingsIndexRoute: typeof AppCoreSettingsIndexRoute
   AppCoreUsersIndexRoute: typeof AppCoreUsersIndexRoute
+  AppCoreNotificationsAddressesIndexRoute: typeof AppCoreNotificationsAddressesIndexRoute
+  AppCoreNotificationsDeliveriesIndexRoute: typeof AppCoreNotificationsDeliveriesIndexRoute
+  AppCoreNotificationsRoutesIndexRoute: typeof AppCoreNotificationsRoutesIndexRoute
+  AppCoreNotificationsSendersIndexRoute: typeof AppCoreNotificationsSendersIndexRoute
   AppCoreRolesNewIndexRoute: typeof AppCoreRolesNewIndexRoute
   AppCoreRolesRoleIdEditIndexRoute: typeof AppCoreRolesRoleIdEditIndexRoute
 }
@@ -449,6 +533,12 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppCoreRolesIndexRoute: AppCoreRolesIndexRoute,
   AppCoreSettingsIndexRoute: AppCoreSettingsIndexRoute,
   AppCoreUsersIndexRoute: AppCoreUsersIndexRoute,
+  AppCoreNotificationsAddressesIndexRoute:
+    AppCoreNotificationsAddressesIndexRoute,
+  AppCoreNotificationsDeliveriesIndexRoute:
+    AppCoreNotificationsDeliveriesIndexRoute,
+  AppCoreNotificationsRoutesIndexRoute: AppCoreNotificationsRoutesIndexRoute,
+  AppCoreNotificationsSendersIndexRoute: AppCoreNotificationsSendersIndexRoute,
   AppCoreRolesNewIndexRoute: AppCoreRolesNewIndexRoute,
   AppCoreRolesRoleIdEditIndexRoute: AppCoreRolesRoleIdEditIndexRoute,
 }

@@ -26,6 +26,13 @@ export const PERMISSIONS = {
   CORE_ANNOUNCEMENT_MANAGE: 'core.content.announcements.manage',
   CORE_APIKEY_MANAGE: 'core.settings.api_keys.manage',
   CORE_AUDIT_READ: 'core.settings.audit_log.read',
+  NOTIFY_SENDERS_READ: 'core.notifications.senders.read',
+  NOTIFY_SENDERS_UPDATE: 'core.notifications.senders.update',
+  NOTIFY_ADDRESSES_READ: 'core.notifications.addresses.read',
+  NOTIFY_ADDRESSES_UPDATE: 'core.notifications.addresses.update',
+  NOTIFY_ROUTES_READ: 'core.notifications.routes.read',
+  NOTIFY_ROUTES_UPDATE: 'core.notifications.routes.update',
+  NOTIFY_DELIVERIES_READ: 'core.notifications.deliveries.read',
 } as const
 
 /** A settings page's own permission: `core.settings.<section>.<action>` (section = settings group key). */

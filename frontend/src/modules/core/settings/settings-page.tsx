@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo } from "react";
 import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, HardDrive, Info, RotateCcw, Save, Send } from "lucide-react";
+import { HardDrive, Info, RotateCcw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { submitHandler, useAppForm } from "@/components/form";
@@ -43,7 +43,6 @@ export function SettingsPage({ section }: { section: string }) {
   const save = $api.useMutation("put", "/api/internal/settings");
   const testEmail = $api.useMutation("post", "/api/internal/settings/email/test");
   const testStorage = $api.useMutation("post", "/api/internal/settings/storage/test");
-  const testNotifications = $api.useMutation("post", "/api/internal/settings/notifications/test");
 
   const group = page.data?.groups.find((g) => g.key === section);
 
@@ -151,35 +150,6 @@ export function SettingsPage({ section }: { section: string }) {
       >
         <HardDrive className="mr-2 size-4" />
         {testStorage.isPending ? "Menguji…" : "Uji koneksi"}
-      </Button>
-    ) : group?.key === "notifications" && canUpdate ? (
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={changed.length > 0 || testNotifications.isPending}
-        title={changed.length > 0 ? "Simpan perubahan terlebih dahulu" : "Kirim notifikasi uji ke akun Anda"}
-        onClick={() =>
-          testNotifications.mutate(
-            {},
-            {
-              onSuccess: (results) => {
-                void queryClient.invalidateQueries({
-                  queryKey: ["get", "/api/internal/notifications"],
-                });
-                for (const r of results) {
-                  const show = r.ok ? toast.success : toast.error;
-                  show(`${r.channel}: ${r.message}`);
-                }
-              },
-              onError: (e: unknown) =>
-                toast.error(e instanceof ApiClientError ? e.userMessage : "Uji notifikasi gagal."),
-            },
-          )
-        }
-      >
-        <Bell className="mr-2 size-4" />
-        {testNotifications.isPending ? "Mengirim…" : "Kirim notifikasi uji"}
       </Button>
     ) : undefined;
 

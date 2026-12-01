@@ -20,7 +20,11 @@ import type { AuditLogResponse } from "@/bindings/AuditLogResponse";
 import type { MediaPath } from "@/bindings/MediaPath";
 import type { MediaResponse } from "@/bindings/MediaResponse";
 import type { MediaTree } from "@/bindings/MediaTree";
+import type { AddressResponse } from "@/bindings/AddressResponse";
 import type { ChannelResult } from "@/bindings/ChannelResult";
+import type { DeliveryResponse } from "@/bindings/DeliveryResponse";
+import type { EventRoutes } from "@/bindings/EventRoutes";
+import type { SenderResponse } from "@/bindings/SenderResponse";
 import type { MfaStatus } from "@/bindings/MfaStatus";
 import type { NotificationFeed } from "@/bindings/NotificationFeed";
 import type { Page } from "@/bindings/Page";
@@ -60,6 +64,22 @@ type Item<T extends Partial<Record<Method, unknown>>> = {
 
 type Id = { id: string };
 type UserId = { userId: string };
+
+/** Body of creating or changing a notification sender (an empty secret keeps the stored one). */
+type SenderBody = {
+  name: string;
+  provider: string;
+  phoneNumberId: string;
+  baseUrl: string;
+  username: string;
+  deviceId: string;
+  secret: string;
+  personal: boolean;
+  active: boolean;
+};
+
+/** Body of creating or changing a notification address. */
+type AddressBody = { name: string; senderId: string; target: string; threadId: string | null; active: boolean };
 
 /** Body of creating or changing an announcement. */
 type AnnouncementBody = {
@@ -215,7 +235,37 @@ export interface paths {
   "/api/internal/settings/storage/test": Item<{ post: Op<{ driver: string }> }>;
   "/api/internal/settings/storage/usage": Item<{ get: Op<StorageUsage> }>;
   "/api/internal/settings/storage/migrate": Item<{ post: Op<{ queued: number }> }>;
-  "/api/internal/settings/notifications/test": Item<{ post: Op<ChannelResult[]> }>;
+
+  // ── notification pages (src/controllers/notify.rs) ──
+  "/api/internal/notify/senders": Item<{ get: Op<SenderResponse[]>; post: Op<SenderResponse, SenderBody> }>;
+  "/api/internal/notify/senders/{id}": Item<{
+    put: Op<SenderResponse, SenderBody, Id>;
+    delete: Op<Empty, never, Id>;
+  }>;
+  "/api/internal/notify/addresses": Item<{ get: Op<AddressResponse[]>; post: Op<AddressResponse, AddressBody> }>;
+  "/api/internal/notify/addresses/{id}": Item<{
+    put: Op<AddressResponse, AddressBody, Id>;
+    delete: Op<Empty, never, Id>;
+  }>;
+  "/api/internal/notify/addresses/{id}/test": Item<{ post: Op<ChannelResult, never, Id> }>;
+  "/api/internal/notify/events": Item<{ get: Op<EventRoutes[]> }>;
+  "/api/internal/notify/events/{key}": Item<{ put: Op<Empty, { addressIds: string[] }, { key: string }> }>;
+  "/api/internal/notify/deliveries": Item<{
+    get: Op<
+      Page<DeliveryResponse>,
+      never,
+      never,
+      {
+        page?: number;
+        pageSize?: number;
+        status?: string;
+        channel?: string;
+        event?: string;
+        from?: string;
+        to?: string;
+      }
+    >;
+  }>;
 
   // ── dev only (src/controllers/dev.rs; absent in production) ──
   "/api/internal/dev/users": Item<{ get: Op<UserInfo[]> }>;
